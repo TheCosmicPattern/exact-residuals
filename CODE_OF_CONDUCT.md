@@ -27,7 +27,7 @@ Examples of unacceptable behavior include:
 
 Project maintainers are responsible for clarifying and applying standards of acceptable behavior and will take appropriate and fair corrective action in response to any behavior that they deem inappropriate, threatening, offensive, or harmful.
 
-Instances of abusive, harassing, or otherwise unacceptable behavior may be reported via GitHub repository moderation channels on <https://github.com/TheCosmicPattern/relative-perspectives>. All complaints will be reviewed and investigated promptly and fairly.
+Instances of abusive, harassing, or otherwise unacceptable behavior may be reported via GitHub repository moderation channels on <https://github.com/TheCosmicPattern/exact-residuals>. All complaints will be reviewed and investigated promptly and fairly.
 
 ## Attribution
 

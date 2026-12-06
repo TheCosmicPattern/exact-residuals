@@ -8,7 +8,7 @@
 
 ## Threat Model & Guarantees
 
-- **Zero Third-Party Dependencies**: `relative-perspectives` runs exclusively on the Python standard library, avoiding transitive supply-chain risk.
+- **Zero Third-Party Dependencies**: `exact-residuals` (import package `relative_perspectives`) runs exclusively on the Python standard library, avoiding transitive supply-chain risk.
 - **Typed Exact Core Paths**: Exact algebraic, causal, Diophantine, and coding interfaces use arbitrary-precision integers and `Fraction` values, separating out-of-domain states (`VOID`) and one-sided bounds (`AtLeast`/`AtMost`) from scalar equality; limited IEEE-754 float/complex helpers are isolated and documented explicitly in `docs/SPECIFICATION.md`.
 - **Safe Local Parsing & Bounded Header Reads**: `SafetensorsBinaryScanner` validates header lengths against buffer/file size before slicing and streams tensors incrementally without importing PyTorch/NumPy or using `pickle`/`eval`/`exec`.
 
