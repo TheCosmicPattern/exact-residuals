@@ -160,3 +160,7 @@ python3 -B -O -m exact_residuals verify --lean
 - **Modular-complement operator placement verifier:** [`docs/COLLATZ_OPERATORS_DISSOLVED.md`](docs/COLLATZ_OPERATORS_DISSOLVED.md)
 - **Backward compatibility:** [`PRCT_TOOL_a1.py`](PRCT_TOOL_a1.py) and `import relative_perspectives` retain 100% compatibility with all historical symbols.
 - **License & governance:** [Apache-2.0](LICENSE) · [`NOTICE`](NOTICE) (defensive prior-art disclosure) · [`CITATION.cff`](CITATION.cff) · [`AI_USE.md`](AI_USE.md) · [`CONTRIBUTING.md`](CONTRIBUTING.md) · [`SECURITY.md`](SECURITY.md) · [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md)
+
+## Living Open-Source Engineering
+
+*"The universe is open source now."* This is an iterative software and analytical-engineering project, not a frozen academic paper — continuously improved following the minimal packing relations until no findings remain. Anyone is welcome to use, fork, or adapt this work; please **reference back** and **feed findings, counterexamples, or improvements back in**.
