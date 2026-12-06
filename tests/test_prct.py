@@ -1,0 +1,791 @@
+"""Zero-dependency stdlib unit test suite for unified Relative Perspectives (`THE ONE`)."""
+from __future__ import annotations
+
+from fractions import Fraction
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+import unittest
+
+ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+import PRCT_TOOL_a1  # noqa: E402
+import relative_perspectives as rp  # noqa: E402
+from relative_perspectives import (  # noqa: E402
+    BF16SecdedInplace, BoundedContextEngine, CarrierKind,
+    CertifiedCompletionEngine, ClosureEngine, ExactDotF40,
+    GF16ZeroByteECC, GapNotSpaceCodec, InformationAndCausationEngine,
+    JewelGemvEngine, MersenneTessLocalizer, ObservationPacket, Persistence,
+    SafetensorsBinaryScanner, SubstrateWitness4Polarity, Wind13Codec,
+    analyze, audit_carrier_bias, causal_effect, check_interval, compare,
+    dissolve_collatz_operators, generate_report, heal_weights, infer_domain, inspect,
+    make_report_httpd, map_domains, mod_not_field, protect_weights, scan_safetensors,
+    scope_enlargement_audit, showcase, showcase_plain_summary, solve,
+    solve_diophantine_Z, stream_table_audit, verify_snf_torsion_failing_twin,
+)
+
+
+class TestRelativePerspectivesUnified(unittest.TestCase):
+    """Verify full 97-suite engine, domain lens mapping, silicon engines, AXIOMS/RH/Collatz frontiers, and Lean 4."""
+
+    def test_full_97_suites(self) -> None:
+        res = rp.verify_all()
+        self.assertEqual(res["status"], "ALL_PASS")
+        self.assertEqual(res["suite_count"], 97)
+        self.assertGreaterEqual(res["total_checks"], 41068)
+
+    def test_backward_compatibility_shim(self) -> None:
+        import exact_residuals as er
+
+        self.assertEqual(len(rp.PRCTSwissMultitool.aspects()), 21)
+        self.assertIn("21 FOLD-OUT BLADES", rp.PRCTSwissMultitool.format_aspects_text())
+        self.assertEqual(rp.glossary()["count"], 47)
+        self.assertIs(er.inspect, rp.inspect)
+        self.assertIs(er.solve, rp.solve)
+        self.assertIs(er.verify_all, rp.verify_all)
+        with self.assertRaises(AttributeError):
+            _ = getattr(er, "json")
+        self.assertIs(PRCT_TOOL_a1.analyze, rp.analyze)
+        self.assertIs(PRCT_TOOL_a1.run_self_test, rp.verify_all)
+        # Verify lazy resolution across all shim exports without leaking stdlib imports
+        for sym in PRCT_TOOL_a1.__all__:
+            self.assertIs(getattr(rp, sym), getattr(PRCT_TOOL_a1, sym), sym)
+        with self.assertRaises(AttributeError):
+            _ = getattr(rp, "json")
+        self.assertEqual(PRCT_TOOL_a1.main(["self-test", "--summary"]), 0)
+        cli_er = subprocess.run(
+            [sys.executable, "-B", "-O", "-m", "exact_residuals", "solve", "2x + 4y = 1; 6y = 6"],
+            cwd=str(ROOT),
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        self.assertEqual(cli_er.returncode, 0, cli_er.stderr)
+        self.assertIn("mod-2", cli_er.stdout)
+
+    def test_carrier_bias_and_wind13(self) -> None:
+        bias = audit_carrier_bias()
+        self.assertTrue(bias["all_exact"])
+        self.assertEqual(bias["recommended_carrier"], CarrierKind.ORDERED)
+        self.assertEqual(bias["cliff_jump_0x7F_to_0x80_hamming_bits"], 8)
+        self.assertLess(bias["max_wind13_rel_error"], bias["max_hamming_snap_rel_error"])
+        # Exact exponent preservation across boundary
+        tok = Wind13Codec.encode_u16(0x3F80)
+        self.assertEqual(tok, (0, 127, 0))
+        self.assertEqual(Wind13Codec.decode_to_fraction(tok), Fraction(1))
+
+    def test_gap_not_space_with_failing_twin(self) -> None:
+        pkt = GapNotSpaceCodec.encode([10, 11, 15, 22])
+        self.assertEqual(GapNotSpaceCodec.decode(pkt), (10, 11, 15, 22))
+        with self.assertRaises(rp.PRCTInputError):
+            GapNotSpaceCodec.encode([10, 10, 15])
+
+    def test_gf16_zero_byte_ecc(self) -> None:
+        msg = [1, 4, 9, 2, 15, 7, 0, 12, 5, 11, 3]
+        cw = GF16ZeroByteECC.encode_11_into_15_nibbles(msg)
+        self.assertEqual(GF16ZeroByteECC.syndromes(cw), (0, 0, 0, 0))
+        corrupt = list(cw)
+        corrupt[1] ^= 0x3
+        corrupt[14] ^= 0xD
+        dec = GF16ZeroByteECC.decode_15(corrupt)
+        self.assertEqual(dec["status"], "CORRECTED_2")
+        self.assertEqual(list(dec["data"]), msg)
+        # Beyond the radius: this particular triple error is flagged (some other triples miscorrect; see suite 69)
+        corrupt[5] ^= 0x8
+        dec3 = GF16ZeroByteECC.decode_15(corrupt)
+        self.assertEqual(dec3["status"], "UNCORRECTABLE")
+
+    def test_exact_dot_f40_and_mersenne_tess(self) -> None:
+        dot = ExactDotF40.dot_exact([1, 2, 3], [Fraction(1, 2), Fraction(1, 3), Fraction(1, 4)], quantum=Fraction(1, 8))
+        self.assertEqual(dot["exact"], Fraction(23, 12))
+        self.assertEqual(dot["tail_trit"], 1)
+        ee_prune = ExactDotF40.certified_early_exit([1, 1, 1, 1], [1, 1, 0, 0], threshold=5, prefix_len=2)
+        ee_keep = ExactDotF40.certified_early_exit([1, 1, 10, 10], [1, 1, 1, 1], threshold=5, prefix_len=2)
+        self.assertTrue(ee_prune["pruned"] and ee_prune["certificate_sound"])
+        self.assertTrue((not ee_keep["pruned"]) and ee_keep["certificate_sound"])
+
+        raw = b"RELATIONAL_M61_CHECK"
+        tampered = bytearray(raw)
+        tampered[2] ^= 1
+        tampered[15] ^= 8
+        loc = MersenneTessLocalizer.localize_tamper(raw, bytes(tampered))
+        self.assertEqual(loc["tamper_indices"], (2, 15))
+
+    def test_bounded_context_engine_and_collatz_zero_sympy(self) -> None:
+        bce = BoundedContextEngine.audit_end_to_end()
+        self.assertTrue(bce["all_exact"])
+        col = dissolve_collatz_operators(modulus=24)
+        self.assertTrue(col["all_exact"] and col["zero_external_deps"])
+        self.assertEqual(mod_not_field(0, 24), 23)
+
+    def test_unified_analyze_and_showcase(self) -> None:
+        pkt = ObservationPacket(
+            whole=Fraction(10),
+            view_for=Fraction(7),
+            lift_aft=Fraction(2),
+            residual_un=Fraction(1),
+            carrier_kind=CarrierKind.ORDERED,
+            persistence=Persistence.DISPLACEABLE,
+            recomposed_exact=True,
+            minimal_discriminator="exact split",
+            provenance="unit_test",
+        )
+        self.assertTrue(pkt.verify_double_entry())
+        self.assertEqual(analyze("collatz")["persistence"], Persistence.CLOSED)
+        self.assertTrue(showcase()["all_exact"])
+
+    def test_real_silicon_upgrades(self) -> None:
+        w = [0x3F80, 0x3FC0, 0x4000, 0x4040, 0xBF80]
+        packed = Wind13Codec.pack_row(w)
+        self.assertEqual(Wind13Codec.unpack_row(packed, len(w)), tuple(w))
+        with self.assertRaises(rp.PRCTInputError):
+            Wind13Codec.pack_row([0x0080, 0x1080])
+
+        sd = BF16SecdedInplace.verify_560_triples_and_crc_twin()
+        self.assertTrue(sd["all_exact"] and sd["triple_words_detected"] == 560 and sd["partner_crc_twin_rejected"])
+
+        jew = JewelGemvEngine.gemv_certified_interval([[0x3F80, 0x4000], [0x3F00, 0x3F80]], [1, 2])
+        self.assertTrue(jew["winner_matches_exact"])
+        self.assertTrue(JewelGemvEngine.truncation_trap_failing_twin()["trapped_naive_rescued_by_interval"])
+
+        sf = SafetensorsBinaryScanner.build_synthetic_safetensors([("w.0", (2, 2), "BF16", bytes(8))])
+        hit = SafetensorsBinaryScanner.locate(sf, "w.0")
+        self.assertTrue(hit["found"] and hit["shape"] == (2, 2))
+        self.assertFalse(SafetensorsBinaryScanner.locate(sf, "missing.0")["found"])
+
+        fg_on = SubstrateWitness4Polarity.fracture_decode_guard([1, 2, 1, 2, 1, 2], [5, 10, 2, 1], enable_fracture=True)
+        fg_off = SubstrateWitness4Polarity.fracture_decode_guard([1, 2, 1, 2, 1, 2], [5, 10, 2, 1], enable_fracture=False)
+        self.assertTrue(fg_on["fractured"] and fg_on["chosen"] == 0 and fg_off["chosen"] == 1)
+
+    def test_axioms_bridge_and_closure_engine(self) -> None:
+        self.assertTrue(CertifiedCompletionEngine.verify_certified_interval_failing_twin()["separates_sound_from_truncated"])
+        snf_twin = verify_snf_torsion_failing_twin()
+        self.assertTrue(snf_twin["passed"] and snf_twin["torsion_obstructed_twin"]["torsion_modulus"] == 2)
+        self.assertFalse(solve_diophantine_Z([[2, 4], [0, 6]], [1, 6])["solvable"])
+
+        simpson = {
+            (0, 1, 1): 24, (0, 1, 0): 6, (0, 0, 1): 9, (0, 0, 0): 1,
+            (1, 1, 1): 3, (1, 1, 0): 7, (1, 0, 1): 12, (1, 0, 0): 18,
+        }
+        d1 = InformationAndCausationEngine.structural_causal_do_intervention(simpson, 1, 1)
+        d0 = InformationAndCausationEngine.structural_causal_do_intervention(simpson, 0, 1)
+        self.assertGreater(d1["obs_P_y_given_x"], d0["obs_P_y_given_x"])
+        self.assertLess(d1["do_P_y_given_do_x"], d0["do_P_y_given_do_x"])
+
+        sea = scope_enlargement_audit([{"k": 1, "y": 10}], [{"k": 1, "y": 10}, {"k": 1, "y": 99}], "k", "y")
+        self.assertTrue(sea["enlargement_breaks_determination"])
+
+        chain = ClosureEngine.close({"b16_words": [0x3F80, 0x3FC0, 0x4000, 0x4040]})
+        self.assertEqual(chain["rounds"], 2)
+        self.assertTrue(chain["converged"])
+
+    def test_lean4_kernel_zero_sorry(self) -> None:
+        lean_dir = ROOT / "lean"
+        self.assertTrue(lean_dir.is_dir())
+        tc_bin = Path.home() / ".elan" / "toolchains" / "leanprover--lean4---v4.36.0" / "bin"
+        env = dict(os.environ)
+        if (tc_bin / "lake").is_file():
+            env["PATH"] = os.pathsep.join([str(tc_bin)] + ([env["PATH"]] if env.get("PATH") else []))
+        lake_bin = shutil.which("lake", path=env.get("PATH"))
+        if not lake_bin:
+            self.skipTest("Lean 4 toolchain not installed")
+        chk = subprocess.run([lake_bin, "build"], cwd=str(lean_dir), env=env, capture_output=True, text=True, timeout=180)
+        self.assertEqual(chk.returncode, 0, chk.stderr)
+        exe = subprocess.run([lake_bin, "exe", "check"], cwd=str(lean_dir), env=env, capture_output=True, text=True, timeout=180)
+        self.assertEqual(exe.returncode, 0, exe.stderr)
+        self.assertIn("51 core theorems", exe.stdout)
+        self.assertIn("zero sorry", exe.stdout)
+        self.assertNotIn("sorryAx", chk.stdout + chk.stderr + exe.stdout + exe.stderr)
+
+    def test_workbench_real_inputs_and_cli(self) -> None:
+        import tempfile
+
+        s_bad = solve("2x + 4y = 1; 6y = 6")
+        self.assertTrue(s_bad["answer"]["solvable_over_Q"])
+        self.assertFalse(s_bad["answer"]["solvable_over_Z"])
+        self.assertEqual(s_bad["answer"]["torsion_modulus"], 2)
+
+        s_ok = solve("2x + 4y = 6\n6y = 12")
+        self.assertTrue(s_ok["answer"]["solvable_over_Z"])
+        self.assertEqual(s_ok["answer"]["integer_solution"], {"x": -1, "y": 2})
+
+        pw = protect_weights([0.99609375, 1.0, 1.125, -1.0] * 4)
+        self.assertEqual(pw["answer"]["raw_bf16_bytes"], 32)
+        self.assertEqual(pw["answer"]["wind13_packed_bytes"], 27)
+        self.assertTrue(pw["answer"]["wind13_bit_exact"])
+        bad_blk = list(pw["details"]["secded_block16"])
+        bad_blk[1] ^= 0x0020
+        healed = heal_weights(bad_blk, pw["details"]["secded_partner16"])
+        self.assertEqual(healed["answer"]["status"], "REPAIRED")
+
+        pw_wide = protect_weights([0x3F80, 0x4F80, 0x3FC0, 0x4FC0], u16_words=True)
+        self.assertEqual(pw_wide["answer"]["wind13_tiers"], 2)
+        self.assertTrue(pw_wide["answer"]["wind13_bit_exact"])
+        self.assertTrue(pw_wide["double_entry_verified"])
+
+        g_lbl = inspect([("NYC", "BOS", 3), ("BOS", "DC", 7), ("NYC", "DC", 15)])
+        self.assertEqual(g_lbl["kind"], "graph_network")
+        self.assertEqual(g_lbl["answer"]["fault_edge_labels"], ["NYC->BOS"])
+
+        g_close = rp.ClosureEngine.close([(0, 1, 3), (1, 3, 7), (0, 2, 7), (2, 3, 8), (1, 2, 4)])
+        self.assertEqual([t["modality"] for t in g_close["trace"]], ["graph_holonomy", "cographic_fault_repair"])
+        self.assertEqual(g_close["trace"][-1]["persistence"], rp.Persistence.CLOSED)
+
+        xor_rows = (
+            [{"z1": 0, "z2": 0, "x": 1, "y": 1}] * 24 + [{"z1": 0, "z2": 0, "x": 1, "y": 0}] * 6
+            + [{"z1": 0, "z2": 0, "x": 0, "y": 1}] * 9 + [{"z1": 0, "z2": 0, "x": 0, "y": 0}] * 1
+            + [{"z1": 1, "z2": 1, "x": 1, "y": 1}] * 24 + [{"z1": 1, "z2": 1, "x": 1, "y": 0}] * 6
+            + [{"z1": 1, "z2": 1, "x": 0, "y": 1}] * 9 + [{"z1": 1, "z2": 1, "x": 0, "y": 0}] * 1
+            + [{"z1": 0, "z2": 1, "x": 1, "y": 1}] * 3 + [{"z1": 0, "z2": 1, "x": 1, "y": 0}] * 7
+            + [{"z1": 0, "z2": 1, "x": 0, "y": 1}] * 12 + [{"z1": 0, "z2": 1, "x": 0, "y": 0}] * 18
+            + [{"z1": 1, "z2": 0, "x": 1, "y": 1}] * 3 + [{"z1": 1, "z2": 0, "x": 1, "y": 0}] * 7
+            + [{"z1": 1, "z2": 0, "x": 0, "y": 1}] * 12 + [{"z1": 1, "z2": 0, "x": 0, "y": 0}] * 18
+        )
+        ce_pair = causal_effect(xor_rows, "x", "y")
+        self.assertTrue(ce_pair["answer"]["simpson_reversal"])
+        self.assertEqual(ce_pair["answer"]["confounder_used"], "z1, z2")
+
+        rows = (
+            [{"z": 0, "x": 1, "y": 1}] * 24 + [{"z": 0, "x": 1, "y": 0}] * 6
+            + [{"z": 0, "x": 0, "y": 1}] * 9 + [{"z": 0, "x": 0, "y": 0}] * 1
+            + [{"z": 1, "x": 1, "y": 1}] * 3 + [{"z": 1, "x": 1, "y": 0}] * 7
+            + [{"z": 1, "x": 0, "y": 1}] * 12 + [{"z": 1, "x": 0, "y": 0}] * 18
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            td = Path(tmp)
+            csv_p = td / "study.csv"
+            lines = ["z,x,y"] + [f"{r['z']},{r['x']},{r['y']}" for r in rows]
+            csv_p.write_text("\n".join(lines), encoding="utf-8")
+            rep_csv = inspect(csv_p, target_col="y")
+            self.assertTrue(rep_csv["double_entry_verified"])
+            self.assertEqual(len(rep_csv["answer"]["simpson_reversals"]), 1)
+
+            w_raw = b"".join((0x3F80).to_bytes(2, "little") for _ in range(16))
+            w_mut = bytearray(w_raw); w_mut[3] ^= 0x10
+            sf_p = td / "weights.safetensors"
+            sf_p2 = td / "weights_mut.safetensors"
+            sf_p.write_bytes(SafetensorsBinaryScanner.build_synthetic_safetensors([("w0", (4, 4), "BF16", w_raw)]))
+            sf_p2.write_bytes(SafetensorsBinaryScanner.build_synthetic_safetensors([("w0", (4, 4), "BF16", bytes(w_mut))]))
+            st = scan_safetensors(sf_p)
+            self.assertEqual(st["tensor_count"], 1)
+            self.assertTrue(st["tw_walk_verified"])
+            aud = rp.audit_safetensors_weights(sf_p)
+            self.assertEqual(aud["answer"]["secded_single_bit_heal"], "REPAIRED")
+            sf_cmp = rp.compare(sf_p, sf_p2)
+            self.assertEqual(sf_cmp["kind"], "safetensors_compare")
+            self.assertEqual(sf_cmp["answer"]["mutated_tensors"][0]["first_rel_byte_offset"], 3)
+
+            html_p = td / "explorer.html"
+            out_h = generate_report(out_path=html_p, source=csv_p)
+            self.assertTrue(html_p.is_file() and out_h["byte_length"] > 10000)
+
+        self.assertTrue(showcase_plain_summary()["all_exact"])
+
+        import contextlib
+        import io
+
+        def _run_cli(args):
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                code = rp.cli_main(args)
+            return code, buf.getvalue()
+
+        c0, out0 = _run_cli([])
+        self.assertEqual(c0, 0)
+        self.assertIn("inspect", out0)
+        self.assertIn("solve", out0)
+
+        c1, out1 = _run_cli(["solve", "2x + 4y = 1; 6y = 6"])
+        self.assertEqual(c1, 0)
+        self.assertIn("-3/2", out1)
+        self.assertIn("2", out1)
+
+        c2, out2 = _run_cli(["inspect", "[[0,1,3],[1,3,7],[0,2,7],[2,3,8],[1,2,4]]"])
+        self.assertEqual(c2, 0)
+        self.assertGreater(len(out2.strip()), 50)
+
+        c3, out3 = _run_cli(["report", "--showcase"])
+        self.assertEqual(c3, 0)
+        self.assertGreater(len(out3.strip()), 200)
+
+        c4, out4 = _run_cli(["inspect", '{"J": [[1, 0], [0, 1]]}', "--close"])
+        self.assertEqual(c4, 0)
+        self.assertIn("[Closure Trace ::", out4)
+        self.assertIn("(physics)", out4)
+
+    def test_unified_transition_graph_streaming_and_http_ui(self) -> None:
+        import json
+        import tempfile
+        import threading
+        import urllib.request
+
+        tbl = ClosureEngine.transition_table()
+        self.assertEqual(len(tbl), 10)
+        r_j = inspect({"J": [[1, 0], [0, 1]]}, close=True)
+        self.assertEqual(r_j["answer"]["chain_modalities"], ["flat_view_stretch", "anti_topography_gate"])
+        r_curve = inspect([(0, Fraction(-1, 3)), (1, -1), (2, -3), (4, 5), (5, Fraction(6, 2))])
+        self.assertEqual(r_curve["kind"], "spectral_thiele_poles")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            td = Path(tmp)
+            d1, d2 = td / "d1", td / "d2"
+            d1.mkdir(); d2.mkdir()
+            (d1 / "a.bin").write_bytes(b"ABCD")
+            (d2 / "a.bin").write_bytes(b"ABXD")
+            dc = compare(d1, d2)
+            self.assertEqual(dc["kind"], "directory_compare")
+            self.assertEqual(dc["answer"]["drifted_files"][0]["file"], "a.bin")
+
+            big_bin = td / "stream.bin"
+            payload_b = bytes(((i * 37 + 11) & 0xFF) for i in range(70_000))
+            big_bin.write_bytes(payload_b)
+            aud_b = inspect(big_bin)
+            self.assertEqual(aud_b["kind"], "binary_file")
+            self.assertTrue(aud_b["answer"]["epoch_inverse_1x"])
+
+            csv_s = td / "stream.csv"
+            csv_s.write_text("k,y\n1,10\n2,20\n", encoding="utf-8")
+            aud_t = stream_table_audit(csv_s, target_col="y")
+            self.assertEqual(aud_t["answer"]["rows_streamed"], 2)
+            self.assertEqual(aud_t["answer"]["zero_collision_single_keys"], ["k"])
+
+        srv = make_report_httpd(source="collatz", port=0)
+        port = srv.server_address[1]
+        thr = threading.Thread(target=srv.serve_forever, daemon=True)
+        thr.start()
+        try:
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=5) as resp:
+                hd = json.loads(resp.read().decode("utf-8"))
+                self.assertEqual(hd["lean_theorems"], 51)
+                self.assertEqual(hd["transition_edges"], 10)
+            req = urllib.request.Request(
+                f"http://127.0.0.1:{port}/api/analyze",
+                data=json.dumps({"input": {"J": [[1, 0], [0, 1]]}, "close": True}).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                aj = json.loads(resp.read().decode("utf-8"))
+                self.assertEqual(len(aj["trace_preview"]["steps"]), 2)
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
+    def test_adaptive_domain_lens_and_cross_domain_map(self) -> None:
+        import contextlib
+        import io
+        import json
+        import tempfile
+        import threading
+        import urllib.request
+
+        self.assertEqual(infer_domain("weights_protection"), "ml")
+        self.assertEqual(infer_domain("tabular_dataset"), "data")
+        self.assertEqual(infer_domain("timing_sequence"), "signal")
+        self.assertEqual(infer_domain("graph_network"), "systems")
+        self.assertEqual(infer_domain("integer_matrix"), "physics")
+        self.assertEqual(infer_domain("collatz_dissolve"), "prct")
+        self.assertEqual(infer_domain("anti_topography_gate"), "prct")
+        self.assertEqual(infer_domain("scalar_equation"), "plain")
+        self.assertEqual(inspect({"J": [[1, 0], [0, 1]]}, close=True)["domain"], "physics")
+
+        dm = map_domains()
+        self.assertEqual(dm["concept_count"], 18)
+        self.assertEqual(len(dm["domains"]), 7)
+        self.assertTrue(any(c["concept"] == "remainder_un" for c in map_domains("UN")["matched_concepts"]))
+
+        rw = protect_weights([0.99609375, 1.0, 1.125, -1.0] * 4)
+        self.assertEqual(rw["domain"], "ml")
+        rw_prct = rw.in_domain("prct")
+        rw_phys = rw.in_domain("physics")
+        self.assertEqual(rw_prct["answer"], rw["answer"])
+        self.assertEqual(rw_phys["packet"], rw["packet"])
+        self.assertIn("FOR_view(", rw_prct["domain_view"]["balance_labeled"])
+        with self.assertRaises(rp.PRCTInputError):
+            rw.in_domain("unknown_domain_xyz")
+
+        ce_schur = ClosureEngine.close({"schur_split": {"e": [1, 2], "C": [[4, 1], [1, 3]], "P": [0]}})
+        self.assertEqual(ce_schur["trace"][0]["modality"], "schur_split")
+        eq_close = inspect("2x + 4y = 1; 6y = 6", close=True)
+        self.assertEqual([t["modality"] for t in eq_close["details"]["trace"]], ["diophantine_z", "smith_normal_form_z"])
+        with tempfile.TemporaryDirectory() as tmp:
+            raw_p = Path(tmp) / "raw_payload.dat"
+            raw_p.write_bytes(b"\x01\x02\x03\x04\x05\x06\x07\x08")
+            raw_close = inspect(raw_p, close=True)
+            self.assertEqual(raw_close["details"]["trace"][0]["modality"], "epoch_inverse_stream")
+
+        buf = io.StringIO()
+        buf_compact = io.StringIO()
+        buf_full = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            code = rp.cli_main(["report", "--map", "remainder_un"])
+        with contextlib.redirect_stdout(buf_compact):
+            code_c = rp.cli_main(["report", "--map"])
+        with contextlib.redirect_stdout(buf_full):
+            code_f = rp.cli_main(["report", "--map", "--full"])
+        self.assertEqual(code, 0)
+        self.assertEqual(code_c, 0)
+        self.assertEqual(code_f, 0)
+        self.assertIn("Cross-Domain Concept Map", buf.getvalue())
+        self.assertLessEqual(len(buf_compact.getvalue().splitlines()), 30)
+        self.assertGreater(len(buf_full.getvalue().splitlines()), 100)
+
+        r_txt = inspect("hello world")
+        r_dict = inspect({"lr": 0.001, "epochs": 3})
+        self.assertEqual(r_txt["title"], "Raw Text Signature")
+        self.assertEqual(r_dict["title"], "Unrecognized JSON / Config Dictionary")
+        self.assertIn("odd-weight", inspect("hello world", domain="prct")["headline"])
+
+        mixed_rows = [
+            {"id": 1, "dept": "eng", "salary": 100, "promoted": 1},
+            {"id": 2, "dept": "eng", "salary": 120, "promoted": 0},
+            {"id": 3, "dept": "sales", "salary": 90, "promoted": 1},
+            {"id": 4, "dept": "sales", "salary": 110, "promoted": 0},
+        ]
+        r_tbl = inspect(mixed_rows, target_col="promoted")
+        self.assertEqual(r_tbl["answer"]["excluded_unique_id_columns"], ["id", "salary"])
+        self.assertIn("stream_table_audit()", r_tbl["headline"])
+        self.assertTrue({"inspect", "analyze", "verify_all"}.issubset(set(rp.__all__)))
+        self.assertTrue({"inspect", "analyze", "verify_all"}.issubset(set(dir(rp))))
+
+        srv = make_report_httpd(source="collatz", port=0, domain="data")
+        port = srv.server_address[1]
+        thr = threading.Thread(target=srv.serve_forever, daemon=True)
+        thr.start()
+        try:
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/domains?concept=torsion", timeout=5) as resp:
+                dm_http = json.loads(resp.read().decode("utf-8"))
+                self.assertTrue(any(c["concept"] == "torsion_obstruction" for c in dm_http["matched_concepts"]))
+            req = urllib.request.Request(
+                f"http://127.0.0.1:{port}/api/analyze",
+                data=json.dumps({"input": {"J": [[1, 0], [0, 1]]}, "close": True, "domain": "physics"}).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=5) as resp2:
+                aj = json.loads(resp2.read().decode("utf-8"))
+                self.assertEqual(aj["domain"], "physics")
+                self.assertEqual(aj["trace_preview"]["active_domain"], "physics")
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
+    def test_unit_packets_adapters_and_sharded_index(self) -> None:
+        import json
+        import struct
+        import tempfile
+
+        # Pure commensurable ObservationPacket units & non-negative splits
+        r_snf = inspect([[2, 0], [0, 4]])
+        r_col = inspect("collatz")
+        r_w13 = analyze({"wind13_row": [0x3F80, 0x4F80]})
+        self.assertEqual(r_snf["packet"]["unit"], "snf_rows")
+        self.assertEqual(r_snf["packet"]["UN_residual"], 0)
+        self.assertEqual(r_col["packet"]["unit"], "commutator_gap")
+        self.assertEqual(r_w13["packet"]["unit"], "exp_levels")
+
+        # Duck-typed DataFrame + Tensor zero-import integration
+        class _DuckDF:
+            columns = ["z", "x", "y"]
+            def to_dict(self, orient: str = "records"):
+                return [{"z": 0, "x": 1, "y": 1}] * 2 + [{"z": 1, "x": 0, "y": 0}] * 2
+
+        class _DuckTensor:
+            dtype = "torch.float32"
+            shape = (4, 4)
+            def detach(self): return self
+            def cpu(self): return self
+            def tolist(self): return [[1.0, 1.125, -1.0, 0.5]] * 4
+
+        self.assertEqual(inspect(_DuckDF(), target_col="y", close=True)["kind"], "relational_table")
+        self.assertEqual(inspect(_DuckTensor(), domain="ml")["kind"], "weights_protection")
+
+        # Sharded *.safetensors.index.json + Wind13 chunk pack
+        with tempfile.TemporaryDirectory() as tmp:
+            td = Path(tmp)
+            words = [0x3F80 + (i % 16) for i in range(512)]
+            raw = b"".join(w.to_bytes(2, "little") for w in words)
+            hdr = json.dumps({"w.0": {"dtype": "BF16", "shape": [16, 32], "data_offsets": [0, len(raw)]}}).encode("utf-8")
+            sh = td / "model-00001-of-00001.safetensors"
+            sh.write_bytes(struct.pack("<Q", len(hdr)) + hdr + raw)
+            idx_p = td / "model.safetensors.index.json"
+            idx_p.write_text(json.dumps({"metadata": {"total_size": len(raw)}, "weight_map": {"w.0": sh.name}}), encoding="utf-8")
+            r_idx = inspect(idx_p, domain="ml")
+            self.assertEqual(r_idx["kind"], "safetensors_index")
+            self.assertEqual(r_idx["packet"]["unit"], "shards")
+            aud = rp.audit_safetensors_weights(idx_p, "w.0", full_tensor=True, domain="ml")
+            self.assertTrue(aud["answer"]["wind13_bit_exact"])
+            self.assertEqual(aud["answer"]["sampled_raw_bytes"], len(raw))
+
+    def test_happy_medium_capabilities_cli_visibility_and_html_ui(self) -> None:
+        import contextlib
+        import io
+        import json
+        import tempfile
+
+        cap = rp.capabilities()
+        self.assertEqual(len(cap["pillars"]), 7)
+        self.assertEqual(cap["transition_edges"], 10)
+        self.assertEqual(cap["lean_theorems"], 51)
+        self.assertEqual(len(cap["domains"]), 7)
+        self.assertIn("ml", cap["domains"])
+
+        # Curated top-level exports + frontier solvers + 100% preserved lazy historical symbols.
+        for pub_sym in (
+            "capabilities",
+            "hodge_helmholtz_graph_solve",
+            "dissolve_collatz_operators",
+            "PRCTSwissMultitool",
+            "simplicial_hodge_and_torsion",
+            "persistent_homology_Q",
+            "audit_quantum_stabilizer",
+            "graph_tutte_polynomial",
+            "tropical_max_cycle_mean",
+            "lll_reduce_Z",
+            "congruence_obstruction_transfer",
+            "gram_loop_phase_coherence",
+            "v4_klein_projector_syzygy",
+            "collatz_2adic_valuation_inverse",
+            "frontiers",
+        ):
+            self.assertIn(pub_sym, rp.__all__)
+        self.assertIs(rp.cowork, rp.cowork_auto_pipeline)
+        self.assertIs(rp.cowork, rp.one.cowork_auto_pipeline)
+        self.assertIs(rp.unfold, rp.reveal_from_nots_and_nts)
+        self.assertIs(rp.unfold, rp.one.reveal_from_nots_and_nts)
+        self.assertIsNotNone(rp.VOID)
+        self.assertTrue(callable(rp.PRCTWhole))
+        self.assertIsInstance(rp.DOMAIN_ALIASES, dict)
+
+        # CLI open visibility: `capabilities`, welcome guide, and full grouped `--help`.
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            c_cap = rp.cli_main(["capabilities"])
+        self.assertEqual(c_cap, 0)
+        cap_txt = buf.getvalue()
+        self.assertIn("7 Capability Pillars", cap_txt)
+        self.assertIn("51 Lean 4 Theorems", cap_txt)
+        self.assertIn("holonomy-mesh", cap_txt)
+
+        buf_json = io.StringIO()
+        with contextlib.redirect_stdout(buf_json):
+            c_cap_j = rp.cli_main(["capabilities", "--json"])
+        self.assertEqual(c_cap_j, 0)
+        cap_json = json.loads(buf_json.getvalue())
+        self.assertEqual(len(cap_json["pillars"]), 7)
+        self.assertEqual(cap_json["lean_theorems"], 51)
+
+        buf_welcome = io.StringIO()
+        with contextlib.redirect_stdout(buf_welcome):
+            c_w = rp.cli_main([])
+        self.assertEqual(c_w, 0)
+        self.assertIn("capabilities", buf_welcome.getvalue())
+
+        buf_help = io.StringIO()
+        with contextlib.redirect_stdout(buf_help):
+            with self.assertRaises(SystemExit) as ex:
+                rp.cli_main(["--help"])
+        self.assertEqual(ex.exception.code, 0)
+        help_txt = buf_help.getvalue()
+        for expected_cmd in (
+            "inspect",
+            "capabilities",
+            "holonomy-mesh",
+            "cyclotomic-shear",
+            "perspective",
+            "multitool",
+        ):
+            self.assertIn(expected_cmd, help_txt)
+
+        # Direct inspect routing on cross-disk frontier specs
+        r_tutte = rp.inspect({"num_vertices": 4, "edges": [(0, 1), (0, 2), (0, 3), (1, 2), (1, 3), (2, 3)]})
+        self.assertEqual(r_tutte["answer"]["spanning_trees"], 16)
+        r_stab = rp.inspect({"stabilizer": ["XZZXI", "IXZZX", "XIXZZ", "ZXIXZ"]})
+        self.assertEqual(r_stab["answer"]["distinct_weight1_syndromes"], 15)
+
+        # Separated _html_ui explorer preserves all interactive widgets and theorem counts.
+        with tempfile.TemporaryDirectory() as tmp:
+            html_p = Path(tmp) / "explorer.html"
+            out_h = rp.generate_report(out_path=html_p, domain="ml")
+            html_txt = html_p.read_text(encoding="utf-8")
+            self.assertGreater(out_h["byte_length"], 10000)
+            for marker in (
+                "PRCT_TRACE_INIT",
+                "updateWeights",
+                "updateGraph",
+                "GF16_CUBE",
+                "setDomain(",
+                "51 Lean 4 zero-sorry theorems",
+            ):
+                self.assertIn(marker, html_txt)
+
+    def test_cross_ecosystem_bridge_standalone_and_cli(self) -> None:
+        import contextlib
+        import io
+        import json
+
+        # Standalone clean-clone guarantee: missing sibling roots report UNAVAILABLE cleanly.
+        standalone = rp.audit_ecosystem(roots={})
+        self.assertEqual(standalone["mode"], "STANDALONE_ONLY")
+        self.assertTrue(standalone["all_available_passed"])
+        self.assertEqual(standalone["available_count"], 0)
+        self.assertEqual(standalone["unavailable_count"], 6)
+
+        cap = rp.capabilities()
+        self.assertIn("ecosystem", cap)
+        self.assertIn("ecosystem", cap["pillars"][6]["cli_commands"])
+
+        buf_disc = io.StringIO()
+        with contextlib.redirect_stdout(buf_disc):
+            rc_disc = rp.cli_main(["ecosystem", "--discover", "--json"])
+        self.assertEqual(rc_disc, 0)
+        disc_json = json.loads(buf_disc.getvalue())
+        self.assertEqual(set(disc_json.keys()), {"axioms", "dossiers", "kernels", "cards", "prism", "assemble"})
+
+        live = rp.audit_ecosystem()
+        self.assertTrue(live["all_available_passed"])
+        self.assertEqual(live["failed_count"], 0)
+        if live["available_count"] > 0:
+            buf_eco = io.StringIO()
+            with contextlib.redirect_stdout(buf_eco):
+                rc_v = rp.cli_main(["verify", "--ecosystem", "--json"])
+            self.assertEqual(rc_v, 0)
+            v_json = json.loads(buf_eco.getvalue())
+            self.assertTrue(v_json["all_passed"])
+            self.assertEqual(v_json["ecosystem"]["mode"], "ECOSYSTEM_CONNECTED")
+
+    def test_directory_audit_and_failing_twin(self) -> None:
+        from pathlib import Path
+        import tempfile
+
+        rep_ex = rp.inspect(Path(__file__).resolve().parent.parent / "examples")
+        self.assertEqual(rep_ex["kind"], "directory_audit")
+        self.assertEqual(rep_ex["packet"]["unit"], "files")
+        self.assertTrue(rep_ex["packet"]["double_entry_verified"])
+        self.assertTrue(rep_ex["packet"]["recomposed_exact"])
+        self.assertGreaterEqual(rep_ex["answer"]["files_scanned"], 2)
+        self.assertEqual(rep_ex["answer"]["errors"], [])
+
+        with tempfile.TemporaryDirectory() as tmp:
+            td = Path(tmp)
+            (td / "clean.csv").write_text("k,y\n1,10\n2,20\n", encoding="utf-8")
+            (td / "ok.safetensors").write_bytes(
+                rp.SafetensorsBinaryScanner.build_synthetic_safetensors([("w0", (2, 2), "BF16", bytes(8))])
+            )
+            rep_clean = rp.inspect(td)
+            self.assertEqual(rep_clean["kind"], "directory_audit")
+            self.assertTrue(rep_clean["packet"]["recomposed_exact"])
+            self.assertEqual(len(rep_clean["answer"]["safetensors_files"]), 1)
+            self.assertEqual(len(rep_clean["answer"]["tables"]), 1)
+
+            # Failing twin: truncated safetensors shard inside directory triggers flagged residual
+            (td / "broken.safetensors").write_bytes(b"\xff\x00\x00\x00\x00\x00\x00\x00abc")
+            rep_bad = rp.inspect(td)
+            self.assertEqual(rep_bad["kind"], "directory_audit")
+            self.assertEqual(rep_bad["packet"]["persistence"], rp.Persistence.INCOMPATIBLE)
+            self.assertFalse(rep_bad["packet"]["recomposed_exact"])
+            self.assertEqual(rep_bad["packet"]["UN_residual"], 1)
+            self.assertTrue(rep_bad["packet"]["double_entry_verified"])
+
+        rep_str = rp.inspect("no_such_dir_xyz_12345")
+        self.assertNotEqual(rep_str["kind"], "directory_audit")
+
+    def test_strict_cli_and_reusable_action_files(self) -> None:
+        import contextlib
+        import io
+        from pathlib import Path
+        import tempfile
+
+        root = Path(__file__).resolve().parent.parent
+        action_txt = (root / "action.yml").read_text(encoding="utf-8")
+        hooks_txt = (root / ".pre-commit-hooks.yaml").read_text(encoding="utf-8")
+        self.assertIn("using: 'composite'", action_txt)
+        self.assertIn("INPUT_STRICT", action_txt)
+        self.assertIn("id: exact-residuals-inspect", hooks_txt)
+        self.assertIn("id: exact-residuals-weights", hooks_txt)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            td = Path(tmp)
+            csv_p = td / "ok.csv"
+            sf_p = td / "ok.safetensors"
+            bad_p = td / "bad.safetensors"
+            csv_p.write_text("k,y\n1,10\n2,20\n", encoding="utf-8")
+            sf_p.write_bytes(rp.SafetensorsBinaryScanner.build_synthetic_safetensors([("w0", (2, 2), "BF16", bytes(8))]))
+            bad_p.write_bytes(b"\xff\x00\x00\x00\x00\x00\x00\x00abc")
+
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(rp.cli_main(["inspect", str(csv_p), str(sf_p), "--strict"]), 0)
+                self.assertEqual(rp.cli_main(["weights", str(sf_p), str(sf_p), "--strict"]), 0)
+                self.assertEqual(rp.cli_main(["inspect", str(td), "--strict"]), 1)
+                self.assertEqual(rp.cli_main(["inspect", str(td)]), 0)
+
+    def test_audit_regressions(self) -> None:
+        import contextlib
+        import io
+        import tempfile
+        from unittest import mock
+
+        import exact_residuals as er
+        from relative_perspectives.tables import PreparedScene, load_any_dataset, make_cleave_pair
+        from relative_perspectives.workbench import _pick_binary_or_first_two
+
+        # 1. Lazy alias hygiene on exact_residuals
+        self.assertIs(er.inspect, rp.inspect)
+        self.assertNotIn("sys", vars(er))
+        self.assertEqual(er.__version__, rp.__version__)
+
+        # 2. stream_table_audit(..., max_rows=2) exercises positive_int import
+        with tempfile.TemporaryDirectory() as tmp:
+            csv_p = Path(tmp) / "four_rows.csv"
+            csv_p.write_text("k,y\n1,10\n2,20\n3,30\n4,40\n", encoding="utf-8")
+            aud = stream_table_audit(csv_p, target_col="y", max_rows=2)
+            self.assertEqual(aud["answer"]["rows_streamed"], 2)
+            self.assertEqual(aud["answer"]["zero_collision_single_keys"], ["k"])
+
+        # 3. make_cleave_pair(mode="round") exact Fraction without float overflow/loss + step <= 0 guards
+        fwd_r, lift_r = make_cleave_pair("round", Fraction(1, 1))
+        huge = Fraction(10 ** 400) + Fraction(1, 3)
+        self.assertEqual(fwd_r(huge), 10 ** 400)
+        self.assertEqual(lift_r(fwd_r(huge)), Fraction(10 ** 400))
+        big_half = Fraction(10 ** 30 + 1, 2)
+        self.assertEqual(fwd_r(big_half), round(big_half))
+        for bad_mode in ("quantize", "round", "rebin"):
+            with self.assertRaises(rp.PRCTInputError):
+                make_cleave_pair(bad_mode, Fraction(0))
+            with self.assertRaises(rp.PRCTInputError):
+                make_cleave_pair(bad_mode, Fraction(-1, 2))
+
+        # 4. Bool vs int separation, empty input guard, zero-matrix not_not_calibration_audit
+        self.assertEqual(_pick_binary_or_first_two([False, True]), (True, False))
+        self.assertIs(_pick_binary_or_first_two([False, True])[0], True)
+        self.assertEqual(_pick_binary_or_first_two([0, 1]), (1, 0))
+        self.assertIs(type(_pick_binary_or_first_two([0, 1])[0]), int)
+        bool_mat_rep = rp.inspect([[True, False], [False, True]])
+        self.assertNotEqual(bool_mat_rep["kind"], "integer_matrix")
+        with self.assertRaises(rp.PRCTInputError):
+            load_any_dataset("   \n  ")
+        zero_nn = PreparedScene([[0, 0], [0, 0]], ["a", "b"]).not_not_calibration_audit()
+        self.assertTrue(zero_nn["first_not_equals_row_A"])
+        self.assertTrue(zero_nn["second_not_returns_ker_A"])
+
+        # 5. CLI self-test exit code propagation & negative leading weights vector
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(rp.cli_main(["weights", "-1.0,1.0"]), 0)
+            with mock.patch(
+                "relative_perspectives.verify.run_self_test",
+                return_value={"status": "FAIL", "suite_count": 1, "total_checks": 1, "suites": []},
+            ):
+                self.assertEqual(rp.cli_main(["self-test"]), 1)
+            with mock.patch(
+                "relative_perspectives.verify.run_self_test",
+                return_value={"status": "ALL_PASS", "suite_count": 1, "total_checks": 1, "suites": []},
+            ):
+                self.assertEqual(rp.cli_main(["self-test"]), 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

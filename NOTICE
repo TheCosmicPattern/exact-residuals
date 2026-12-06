@@ -1,0 +1,30 @@
+Exact Residuals (`exact-residuals` / `relative_perspectives`) — Zero-Dependency Diagnostics & Verification Library
+Copyright 2026 TheCosmicPattern (https://github.com/TheCosmicPattern)
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Defensive Public Prior-Art Disclosure (Anti-Monopolization Notice):
+All mathematical formulations, relational interfaces, encodings, and
+verification routines in this repository are published openly as permanent
+public prior art (including for the purposes of 35 U.S.C. § 102(a)(1),
+European Patent Convention Article 54(2), and international equivalents), so
+that anyone across science, mathematics, hardware, and software may freely
+implement, adapt, and build upon them without restriction or third-party
+patent monopolization. This covers in particular:
+
+  - lossless multi-view splits (estimate, offset lift, retained remainder) and
+    complement-paired closure without positive-only hallucinations;
+  - zero-smear sparse cographic cycle-cut fault isolation and direct-contact
+    factor-port purification;
+  - relative-exponent row packing for lossless BF16 weights (`Wind13`),
+    partner-LSB `[16,11,4]` + CRC8 in-place ECC (`BF16SecdedInplace`), and
+    remainder-retaining dot products / certified interval early exits;
+  - Mersenne bit-folding digests with associative segment composition and
+    range-bisection tamper localization, plus `O(header)` safetensors scanning
+    and `[8,4,4]` lossless stream indexing;
+  - Smith Normal Form integral torsion diagnosis, causal backdoor stratification,
+    and formal Lean 4 kernels verifying the core discrete and arithmetic identities.
+
+Under Section 3 of the Apache License 2.0, any patent license granted
+hereunder terminates automatically for any entity that initiates patent
+litigation alleging that this Work infringes a patent.

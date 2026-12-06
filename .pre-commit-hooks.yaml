@@ -1,0 +1,15 @@
+- id: exact-residuals-inspect
+  name: exact-residuals table & index audit
+  description: Stream-audit CSV, TSV, JSONL datasets and .safetensors.index.json files in bounded memory with zero third-party deps.
+  entry: exact-residuals inspect --stream --strict
+  language: python
+  files: \.(csv|tsv|jsonl|safetensors\.index\.json)$
+  require_serial: true
+
+- id: exact-residuals-weights
+  name: exact-residuals .safetensors header & tensor audit
+  description: Verify .safetensors headers and BF16 bounds in O(header) memory with zero external deps.
+  entry: exact-residuals weights --strict
+  language: python
+  files: \.safetensors$
+  require_serial: true

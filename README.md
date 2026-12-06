@@ -1,0 +1,162 @@
+# Exact Residuals
+
+**Solve `2x + 4y = 1; 6y = 6`, pool a two-hospital study, fit least-squares over one broken network link, or quantize a `bfloat16` weight across `2.0`: ordinary tools hand back a clean, confident wrong answer on every one—because they discard the remainder.**
+
+This zero-dependency Python 3.9+ library and CLI (`exact-residuals` / `relative_perspectives`, backed by standalone Lean 4 proofs) keeps the exact `int` or `Fraction` remainder beside every estimate, shows *which* shortcut misled you, and returns a witness small enough to check by hand.
+
+```bash
+git clone https://github.com/TheCosmicPattern/exact-residuals.git
+cd exact-residuals
+python3 -B -O examples/catch_four_lies.py
+```
+
+```text
+Exact Residuals — Four Everyday Shortcuts Caught Live
+============================================================
+
+1) Integer vs. Rational Trap: `2x + 4y = 1; 6y = 6`
+   Naive R/Q solver : {'x': '-3/2', 'y': '1'}
+   Exact integer Z  : Rational solution exists ({x=-3/2, y=1}), cleanly blocked over Z by mod-2 torsion.
+
+2) Pooled Study Reversal (`drug` -> `ok`)
+   Pooled average   : 27/40 vs 21/40 (diff=3/20)
+   Causal P(Y|do(X)): 11/20 vs 13/20 (diff=-1/10)
+   Finding          : SIMPSON'S REVERSAL via [dept]: observational gap 3/20 flips to causal gap -1/10.
+
+3) Single Broken Sensor Link (`0->1->3->2->0`)
+   L2 smeared nodes : ['0', '29/8', '51/8', '25/2']
+   Zero-smear nodes : ['0', '3', '7', '15'] (isolated edge [1])
+
+4) BF16 Power-of-Two Cliff (exp `0x7F -> 0x80` at `2.0`) & Interval Truncation
+   Naive Hamming    : flips 8 exponent bits (15 word bits across 0x3FFF -> 0x4000; up to 3x relative snap error)
+   Wind13 + SECDED  : Packed 16 weights: 32B -> 27B Wind13 (bit-exact=True), plus 16.0 bpw SECDED fault protection.
+   Interval guard   : TRUNCATION TRAP (AMBIGUOUS): naive estimate says > 1, but true value can fall anywhere in [991/1000, 1011/1000].
+```
+
+## How to read those four catches
+
+1. **Rational elimination vs. integer counts (`solve`).** Over fractions, `2x + 4y = 1; 6y = 6` solves cleanly to `x = -3/2, y = 1`. When your variables are whole items (`Z`), `numpy` and rational RREF miss the obstruction that `2x + 4y` is always even while the right side is `1`. Computing exact Smith Normal Form over integers surfaces `mod-2 torsion` directly instead of silently emitting halves.
+2. **Pooled averages vs. stratified cause (`causal_effect`).** Pooling all patients makes the drug look `+15%` better (`27/40` vs `21/40`, difference `+3/20`). Stratifying by `dept` (or scanning pairwise XOR confounders automatically) evaluates the exact rational backdoor formula `P(Y | do(X))` and catches the reversal to `-10%` (`-1/10`).
+3. **Least squares vs. localized faults (`inspect`).** On that four-node cycle, edge `1` carries a `-5` error while every other edge matches clean potentials `[0, 3, 7, 15]`. Least-squares smoothing spreads that `-5` across all three non-anchor vertices (`29/8, 51/8, 25/2`), blaming healthy links. Cycle-cut isolation recovers `[0, 3, 7, 15]` and tags edge `[1]` alone.
+4. **Unordered Hamming distances vs. magnitude boundaries (`protect_weights`, `check_interval`).** Crossing `1.0` (`0x3F7F -> 0x3F80`, exponent `0x7E -> 0x7F`) toggles `8` word bits in a single value step, and crossing `2.0` (`0x3FFF -> 0x4000`, exponent `0x7F -> 0x80`) toggles all `8` exponent bits (`15` word bits total), so unweighted binary Hamming snapping introduces huge relative errors—while `Wind13` packs weights losslessly (`32B -> 27B`, zero bit loss) and keeps parity checks strictly inside partner-LSB SECDED error healing (`16.0 bpw`). Meanwhile, `check_interval("1001/1000", "1/100", threshold=1)` catches that `1.001 +- 0.01` straddles `1` before code branches on point estimates.
+
+---
+
+## Start With What You're Working On
+
+| If you work with... | Run one command right now | Python entrypoint (`import exact_residuals as er`) |
+| :--- | :--- | :--- |
+| **Tabular data & causal audits** (Simpson's paradox, pairwise XOR confounders, CSV key breaks) | `python3 -m exact_residuals causal study.csv -t drug -o recovery` | `causal_effect(...)`, `stream_table_audit(...)`, `compare(left, right)` |
+| **Exact solvers & sensor graphs** ($\mathbb{Z}$-torsion, zero-smear cut faults, edge bounds) | `python3 -m exact_residuals solve "2x + 4y = 1; 6y = 6"` | `solve(...)`, `inspect(...)`, `hodge_helmholtz_graph_solve(...)` |
+| **Neural weights & `.safetensors`** (bit-exact `Wind13`, `0`-added-RAM SECDED ECC, sharded diffing) | `python3 -m exact_residuals weights --demo` | `protect_weights(...)`, `heal_weights(...)`, `audit_safetensors_weights(...)` |
+| **Numerical bounds, binaries & formal math** (interval guards, byte bisection, Simplicial Hodge, LLL, Hensel) | `python3 -m exact_residuals report --serve` | `check_interval(...)`, `compare(bin1, bin2)`, `relative_perspectives.frontiers` |
+
+**Interactive browser workbench (`0` JS/Python dependencies):** Run `python3 -B -O -m exact_residuals report --serve` to play with all six traps interactively with live sliders, cycle graphs, and BF16 bit flips.
+
+---
+
+## One Simple Rule Underneath All of Them
+
+Every check splits what you measured into three commuting parts (`int` / `Fraction` / `int` XOR, with explicit units):
+
+```text
+estimate + offset + remainder == whole
+```
+
+- **Why terminology adapts to your field (`--domain`):** A remainder means an **ECC bit residual / quantization gap** in ML, a **confounder / collision discrepancy** in CSV pipelines, a **sub-cycle phase slip** in control & timing, or an **isolated edge defect** in networks.
+- Add `--domain {plain,ml,data,signal,systems,physics,prct}` on any CLI command (or call `.in_domain(...)` on any report) to translate status labels and balance rows into your field's terms **without changing a single computed number**, or inspect the full alignment table via `python3 -m exact_residuals report --map`.
+
+```python
+import exact_residuals as er  # `import relative_perspectives` also works identically
+
+eq = er.solve("2x + 4y = 1; 6y = 6")
+assert eq["answer"]["solvable_over_Q"] and not eq["answer"]["solvable_over_Z"]
+
+g = er.inspect([("NYC", "BOS", 3), ("BOS", "DC", 7), ("NYC", "DC", 15)])
+print(g.in_domain("systems"))  # -> fault edge NYC->BOS isolated with zero L2 smear
+
+iv = er.check_interval("1001/1000", "1/100", threshold=1)
+assert iv["answer"]["truncation_misleads"]
+```
+
+*(Install as a package locally via `pip install -e .` to add the `exact-residuals`, `prct`, and `rp` CLI commands directly to your `PATH`.)*
+
+---
+
+## Use on Any Repository (CLI, GitHub Action, or pre-commit)
+
+Audit your repository tree—stream-checking `.csv`/`.tsv`/`.jsonl` tables, verifying `.safetensors` and `*.safetensors.index.json` headers in $O(\text{header})$ memory, and computing an associative Mersenne-61 tree digest—with zero third-party dependencies:
+
+```bash
+python3 -B -O -m exact_residuals inspect .
+```
+
+Add [`action.yml`](action.yml) in any GitHub Actions workflow:
+
+```yaml
+- uses: TheCosmicPattern/exact-residuals@v2.2.0
+  with:
+    target: .   # directory, data.csv, model.safetensors, or weights.safetensors.index.json
+```
+
+Or add [`pre-commit`](https://pre-commit.com/) hooks ([`.pre-commit-hooks.yaml`](.pre-commit-hooks.yaml)) in `.pre-commit-config.yaml`:
+
+```yaml
+- repo: https://github.com/TheCosmicPattern/exact-residuals
+  rev: v2.2.0
+  hooks:
+    - id: exact-residuals-inspect
+    - id: exact-residuals-weights
+```
+
+---
+
+## What Broke on the Way Here — And What This Does Not Do
+
+Following the empirical standard of sibling C99 repository [`TheCosmicPattern/kernels`](https://github.com/TheCosmicPattern/kernels), negative results and scope limits sit next to the passing checks:
+
+- **Why binary `[7,4,3]` weight snapping fails:** Snapping 7-bit `bfloat16` mantissas to nearest `[7,4,3]` Hamming codewords ignores positional bit significance (LSB moves a weight by `0.78%`, bit 6 moves it by `50%`—both Hamming distance `1`). Tested on a real 30-layer transformer in [`TheCosmicPattern/kernels`](https://github.com/TheCosmicPattern/kernels), naive snapping drove perplexity from `188.54` to `2,254.94`. Here, ordered exponent-tier packing (`Wind13`) preserves every weight bit-exactly (`18.55%` measured reduction on `65,536` weights across `256` chunks), while finite-field parity stays strictly in error recovery (`BF16SecdedInplace`: `224/224` 1-bit heals, `560/560` 3-word detections, and partner-LSB CRC tamper rejection).
+- **Measured real-world benchmarks (`benchmarks/real_world_audit.py`):** Reproduces classic Simpson reversals on **UC Berkeley 1973 Admissions** (`Bickel et al., Science 1975`, `N = 4,526`: `+14.16% -> -4.26%`) and **Charig et al. (1986) Kidney Stones** (`BMJ 1986`, `N = 700`: `-4.57% (-8/175) -> +5.37% (3274803/61016000)`), scans sharded `*.safetensors.index.json` checkpoints in $O(\text{header})$ RAM, and streams `20,000`-row CSV key audits in bounded memory.
+- **Not a float GPU matrix runtime:** Core math runs exclusively in exact Python `int` and `Fraction` (with duck-typed zero-import support for live PyTorch tensors, NumPy arrays, and Pandas/Polars DataFrames); `7` explicitly isolated helper/test routines using `float`/`cmath` are enumerated in [`docs/SPECIFICATION.md`](docs/SPECIFICATION.md).
+- **Finite algorithms only on open conjectures:** Modules in [`relative_perspectives/frontiers.py`](relative_perspectives/frontiers.py) and [`collatz_operators_dissolved.py`](collatz_operators_dissolved.py) prove exact finite algebraic identities (such as the `2(q - 1)` commutator law separating `3x + 1` from `3x + q` at modulus `24`), leaving classical open conjectures such as Collatz and RH explicitly open.
+
+---
+
+## Verify Everything Locally (Python + Lean 4)
+
+```bash
+# Run all 97 verification suites (41,068 checks, non-strippable under -B -O)
+python3 -B -O -m exact_residuals verify --python
+
+# Run UC Berkeley 1973, Charig 1986 & 65K-weight sharded BF16 benchmarks
+python3 -B -O benchmarks/real_world_audit.py
+
+# Run zero-dependency unittest suite and end-to-end walkthroughs
+python3 -B -O -m unittest discover -s tests -v
+python3 -B -O examples/the_one_walkthrough.py
+python3 -B -O collatz_operators_dissolved.py
+
+# Verify all 51 Lean 4.36 theorems (zero sorry, standard axioms only) if `lake` is installed
+python3 -B -O -m exact_residuals verify --lean
+```
+
+---
+
+## Part of [`TheCosmicPattern`](https://github.com/TheCosmicPattern)
+
+`exact-residuals` is the zero-dependency Python + Lean 4 applied-diagnostics workbench (causal reversals, integer torsion, graph fault isolation, and BF16 weight audits) inside `TheCosmicPattern`. Sibling public repositories apply the same exact-remainder discipline in their native domains:
+
+- **[`TheCosmicPattern/kernels`](https://github.com/TheCosmicPattern/kernels)** — Standalone single-header C99 kernels (`bf16_wind13.h`, `exact_dot_f40.h`, `argmax_prescreen.h`, `tier_gemv.h`, `bf16_secded_inplace.h`, `mersenne_tess.h`, `epoch_stream.h`) benchmarked directly against `SmolLM2-135M-Instruct` checkpoints.
+- **[`TheCosmicPattern/prismatic-lens`](https://github.com/TheCosmicPattern/prismatic-lens)** — Exact integer channel decomposition on repeating decimal blocks such as `1/7 = 0.142857...` with OEIS sequence matching.
+- **[`TheCosmicPattern/riemann-masullo`](https://github.com/TheCosmicPattern/riemann-masullo)** — Open formalization in Lean 4 tracking gaps and repairs cleanly in public.
+
+---
+
+## Documentation, Navigation & Licensing
+
+- **Developer navigation & module map:** [`ARCHITECTURE.md`](ARCHITECTURE.md) · [`llms.txt`](llms.txt)
+- **Mathematical spec & 18 safeguards:** [`docs/SPECIFICATION.md`](docs/SPECIFICATION.md)
+- **Proofs, 97-suite index & 11 CLI playbooks:** [`docs/PROOFS_AND_PLAYBOOKS.md`](docs/PROOFS_AND_PLAYBOOKS.md)
+- **Modular-complement operator placement verifier:** [`docs/COLLATZ_OPERATORS_DISSOLVED.md`](docs/COLLATZ_OPERATORS_DISSOLVED.md)
+- **Backward compatibility:** [`PRCT_TOOL_a1.py`](PRCT_TOOL_a1.py) and `import relative_perspectives` retain 100% compatibility with all historical symbols.
+- **License & governance:** [Apache-2.0](LICENSE) · [`NOTICE`](NOTICE) (defensive prior-art disclosure) · [`CITATION.cff`](CITATION.cff) · [`AI_USE.md`](AI_USE.md) · [`CONTRIBUTING.md`](CONTRIBUTING.md) · [`SECURITY.md`](SECURITY.md) · [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md)

@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "If you use Exact Residuals (`exact-residuals` / `relative_perspectives`) in research or engineering work, cite using the metadata below."
+type: software
+title: "Exact Residuals (`exact-residuals`): Zero-Dependency Exact Integer/Rational Diagnostics & Lean 4 Invariants"
+abstract: "Zero-dependency Python 3.9+ exact integer, rational, and interval diagnostic library with 97 verification suites, BF16 Wind13 & 16.0 bpw partner-LSB SECDED ECC, causal do-calculus stratification, Smith Normal Form Z-torsion solvers, zero-smear graph fault isolation, domain-adaptive reporting across 7 lenses, and 51 zero-sorry Lean 4 theorems."
+authors:
+  - name: "TheCosmicPattern"
+license: "Apache-2.0"
+version: "2.2.0"
+date-released: "2026-12-04"
+repository-code: "https://github.com/TheCosmicPattern/exact-residuals"
+url: "https://github.com/TheCosmicPattern"
+keywords:
+  - "exact-arithmetic"
+  - "bfloat16"
+  - "error-correcting-codes"
+  - "causal-inference"
+  - "simpsons-paradox"
+  - "smith-normal-form"
+  - "graph-fault-isolation"
+  - "lean4"
+  - "zero-dependencies"

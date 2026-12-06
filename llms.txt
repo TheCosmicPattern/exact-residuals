@@ -1,0 +1,49 @@
+# Exact Residuals (`exact-residuals` / `exact_residuals` / `relative_perspectives`)
+
+> Zero-dependency Python 3.9+ standard-library library, CLI (`exact-residuals`, `prct`, `rp`), interactive trace UI, and Lean 4 formal kernel built around one rule: keep the exact remainder (`estimate + offset + remainder == whole`) beside every answer instead of discarding carries, pooling subgroups, or smearing faults across clean neighbors.
+
+## Concrete Problems Solved Out of the Box
+- **Catch integer Z-torsion hidden by float / rational linear solvers:** `solve("2x + 4y = 1; 6y = 6")` / `exact-residuals solve "2x + 4y = 1; 6y = 6"` -> `solvable_over_Q=True`, `solvable_over_Z=False` (`mod-2` obstruction).
+- **Detect Simpson's paradox & pairwise XOR confounders in CSV/JSON data:** `causal_effect(source, treatment, outcome)` / `exact-residuals causal data.csv -t drug -o recovery`
+- **Isolate sparse network/sensor faults with zero L2 smearing:** `inspect([(0,1,3), (1,3,7), (0,2,7), (2,3,8), (1,2,4)])` -> pinpoints fault `edge [1]` (`-5`), preserving `[0, 3, 7, 15]` instead of smeared `(0, 29/8, 51/8, 25/2)`.
+- **Bit-exact BF16 weight packing (`~18.6%` smaller), `16.0 bpw` partner-LSB SECDED self-healing & `[emin, emax]` `MISS` recovery + zero-`sqrt` prescreened argmax:** `protect_weights(...)`, `heal_weights(...)`, `audit_safetensors_weights(...)` / `exact-residuals weights`
+- **Stream large CSV/TSV/JSONL key collisions in bounded RAM & locate binary byte tampering:** `stream_table_audit(...)`, `compare(left, right)`
+- **Avoid truncation & rounding traps with exact rational interval certificates:** `check_interval("1001/1000", "1/100", threshold=1)`
+- **Simplicial Hodge & Z-torsion, persistent homology over Q, F2 quantum stabilizers, Tutte polynomial, tropical cycle mean, LLL, Hensel, Faddeev-Leverrier inertia, finite RH Theorem T/8A/§6B & pure-order Collatz:** `relative_perspectives.frontiers` & `ClosureEngine` / `inspect(...)`
+- **Adaptive terminology & cross-domain concept mapping (`7` domains):** `map_domains()`, `report.in_domain("ml" | "data" | "signal" | "systems" | "physics" | "plain" | "prct")`
+
+## Key Python Entrypoints (`import exact_residuals as er` or `import relative_perspectives as rp`)
+- `er.inspect(target, *, target_col=None, bounds=None, threshold=None, close=False, stream=False, domain="auto")`
+- `er.compare(left, right, *, key_cols=None, target_col=None, domain="auto")`
+- `er.solve(problem, rhs=None, *, domain="auto")`
+- `er.causal_effect(source, treatment, outcome, confounders=None, *, domain="auto")`
+- `er.protect_weights(values, *, u16_words=False, domain="auto")`
+- `er.heal_weights(block16, partner16, *, domain="auto")`
+- `er.audit_safetensors_weights(path, tensor_name=None, *, domain="auto")`
+- `er.check_interval(approx_val, err_bound, threshold, *, domain="auto")`
+- `er.stream_table_audit(path, *, target_col=None, domain="auto")`
+- `er.map_domains(concept=None, *, domains=None)`
+- `er.capabilities() -> dict` (structured index of all `7` capability pillars, specialist solvers, companion discovery, and `7` domains)
+- `er.discover_ecosystem()` / `er.audit_ecosystem()` -> optional bidirectional cross-verification with sibling `AXIOMS`, `dossiers`, `kernels`, `cards`, `prism`, and `assemble` repositories (`"UNAVAILABLE"` cleanly when standalone)
+- `er.generate_report(out_path=None, source=None, *, domain="auto")`
+- `er.serve_report_http(out_path=None, source=None, *, port=8765, domain="auto")`
+- `er.verify_all()` -> `97` Python verification suites (`41,068` exact checks) & `lean/PRCTOne` (`51` Lean 4 theorems across `8` modules, zero `sorry`)
+
+## Honest Scope & Measured Benchmarks
+- Zero pip/NumPy/SymPy/SciPy dependencies (`python3 >= 3.9` stdlib only); zero-import duck-typed interoperability with live PyTorch tensors, NumPy arrays, Pandas/Polars DataFrames, and sharded HuggingFace `*.safetensors.index.json` checkpoints.
+- Exact integer (`int`) and rational (`Fraction`) core across relational, causal, Diophantine, graph, and coding engines (`ObservationPacket`: `FOR + AFT + UN == WHOLE` in explicit commensurable `unit`); not a GPU dense float BLAS/SVD framework. Seven non-core helper groups using IEEE-754 `float`/`cmath` are documented explicitly in `docs/SPECIFICATION.md` Section 7.
+- `GF16ZeroByteECC` implements `RS(15, 11)` over `GF(16)` on 15-nibble arrays (correcting all `225` single-nibble and `23,625` double-nibble errors; triple errors beyond distance `d_min = 5` either flag `UNCORRECTABLE` or decode to the nearest codeword); packing parity into BF16 exponent bits is separate from that nibble class.
+- `16.0 bpw` partner-LSB SECDED (`BF16SecdedInplace`) stores ECC in the bottom 2 mantissa LSBs of a companion 16-word partner block (`0` added RAM, top `14` bits untouched); proven universally in Lean 4 across all valid 16-bit lanes (`secded16_single_bit_heal_exact`, `secded16_double_bit_rejected`, `miss_single_word_xor_recover`).
+- `frontiers.py` modules originating alongside RH/Collatz research (`congruence_obstruction_transfer`, `v4_klein_projector_syzygy`, `gram_loop_phase_coherence`, `collatz_pure_order_inversions`, `collatz_2adic_valuation_inverse`) are unconditional finite algebraic algorithms over `Z`/`Q`, not proofs of open infinite conjectures.
+- `Wind13Codec.pack_tensor_chunks` compresses full arbitrary-span tensors bit-exactly (`131,072B -> 106,752B`, `18.55%` measured savings on `65,536` weights across `256` chunks in `benchmarks/real_world_audit.py`).
+- `benchmarks/real_world_audit.py`: reproduces Simpson reversals on UC Berkeley 1973 (`N=4,526`, `Bickel et al. 1975`) and Charig 1986 (`N=700`) with exact rational backdoor shifts.
+
+## Documentation & Ecosystem Map
+- `README.md`: Concrete 4-lie quickstart, annotated output, progressive paths by domain, honest negative results, benchmarks.
+- `ARCHITECTURE.md`: Open 7-pillar capability map (`er.capabilities()`), package layout, invariant dataflow, and 1-to-1 formal shorthand key.
+- `docs/SPECIFICATION.md`: Mathematical specification, 18 safeguards, exact float/external-run scope disclosure.
+- `docs/PROOFS_AND_PLAYBOOKS.md`: Inline proofs, verification suites `01-97`, Lean 4 kernel inventory (`51` theorems), 11 CLI playbooks.
+- `examples/catch_four_lies.py` & `examples/the_one_walkthrough.py`: Executable quickstart and full-surface walkthroughs.
+- `benchmarks/real_world_audit.py`: Peer-reviewed UC Berkeley / Charig tables & sharded 65,536-weight BF16 stress suite.
+- `NOTICE` / `LICENSE` / `AI_USE.md` / `CITATION.cff` / `CONTRIBUTING.md` / `SECURITY.md` / `CODE_OF_CONDUCT.md`: Apache-2.0, `35 U.S.C. § 102(a)(1)` & `EPC Art. 54(2)` prior-art notice, entity metadata (`TheCosmicPattern`).
+- Sibling repositories under `TheCosmicPattern`: `https://github.com/TheCosmicPattern/kernels` (standalone C99 BF16/dot-product kernels), `https://github.com/TheCosmicPattern/prismatic-lens` (cyclotomic repeating-decimal channels & OEIS), `https://github.com/TheCosmicPattern/riemann-masullo` (Lean 4 formalization).

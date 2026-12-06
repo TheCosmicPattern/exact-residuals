@@ -1,0 +1,77 @@
+name: PRCT Zero-Dep Exact Kernel CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  python-matrix:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        python-version: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Verify zero-dependency unittest suite
+        run: python3 -B -W error::ResourceWarning -m unittest discover -s tests -v
+      - name: Dogfood composite GitHub Action on repo tree
+        uses: ./
+        with:
+          target: .
+          strict: "true"
+      - name: Verify -B -O bytecode-stripped parity
+        run: |
+          python3 -B PRCT_TOOL_a1.py self-test --summary
+          python3 -B -O -m unittest discover -s tests -v
+          python3 -B -O PRCT_TOOL_a1.py self-test --summary
+          python3 -B -O collatz_operators_dissolved.py
+          python3 -B -O examples/catch_four_lies.py
+          python3 -B -O examples/the_one_walkthrough.py
+          python3 -B -O benchmarks/real_world_audit.py
+      - name: Verify clean packaging (isolated wheel/install & no tracked bytecode)
+        run: |
+          python -m pip install .
+          (cd "$RUNNER_TEMP" && python3 -B -O -c "$(printf 'import exact_residuals as er, relative_perspectives as rp\nif er.inspect is not rp.inspect: raise SystemExit("alias mismatch")\nprint(er.__all__[:8])')")
+          (cd "$RUNNER_TEMP" && python3 -B -O -m exact_residuals verify --python)
+          (cd "$RUNNER_TEMP" && python3 -B -O -m relative_perspectives verify --python)
+          bad=$(git ls-files | grep -E '(\.pyc|__pycache__)' || true)
+          if [ -n "$bad" ]; then echo "compiled files must not be tracked: $bad"; exit 1; fi
+
+  python-39-oldest:
+    runs-on: ubuntu-latest
+    container: python:3.9
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify minimum supported Python 3.9 runtime
+        run: |
+          python3 -B -O -m unittest discover -s tests -v
+          python3 -B -O PRCT_TOOL_a1.py self-test --summary
+          python3 -B -O collatz_operators_dissolved.py
+          python3 -B -O examples/catch_four_lies.py
+          python3 -B -O examples/the_one_walkthrough.py
+          python3 -B -O -m relative_perspectives verify --python --benchmarks
+
+  lean4-kernel:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install elan & Lean 4 toolchain
+        run: |
+          curl https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -sSf | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Build and check PRCTOne Lean 4 proofs (zero sorry)
+        working-directory: lean
+        run: |
+          lake build
+          lake exe check

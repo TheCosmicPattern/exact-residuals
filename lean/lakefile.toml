@@ -1,0 +1,10 @@
+name = "prct_one"
+version = "2.2.0"
+defaultTargets = ["PRCTOne", "check"]
+
+[[lean_lib]]
+name = "PRCTOne"
+
+[[lean_exe]]
+name = "check"
+root = "Main"

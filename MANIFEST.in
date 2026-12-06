@@ -1,0 +1,23 @@
+include LICENSE
+include NOTICE
+include AI_USE.md
+include CITATION.cff
+include CONTRIBUTING.md
+include SECURITY.md
+include CODE_OF_CONDUCT.md
+include README.md
+include ARCHITECTURE.md
+include llms.txt
+include pyproject.toml
+include action.yml
+include .pre-commit-hooks.yaml
+include collatz_operators_dissolved.py
+include exact_residuals.py
+include PRCT_TOOL_a1.py
+recursive-include docs *.md
+recursive-include examples *.py
+recursive-include benchmarks *.py
+recursive-include tests *.py
+recursive-include lean *.lean *.toml *.json lean-toolchain
+recursive-include relative_perspectives *.py
+global-exclude __pycache__ *.pyc *.pyo .DS_Store

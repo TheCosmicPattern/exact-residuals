@@ -1,0 +1,22 @@
+# Bytecode & build outputs
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+wheels/
+.coverage
+htmlcov/
+.pytest_cache/
+
+# Lean 4 build cache
+lean/.lake/
+
+# Editor / OS artifacts
+.DS_Store
+.vscode/
+.idea/
+*.swp
+*.tmp

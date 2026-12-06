@@ -1,0 +1,130 @@
+name: 'Exact Residuals Audit'
+description: 'Zero-dependency exact Z/Q integrity audit for repositories, .safetensors checkpoints, CSV tables, and causal/graph data.'
+branding:
+  icon: 'check-circle'
+  color: 'blue'
+inputs:
+  target:
+    description: 'File path (.csv, .tsv, .jsonl, .safetensors, .safetensors.index.json), directory (default "."), or inline payload'
+    required: false
+    default: '.'
+  command:
+    description: 'Audit mode: inspect (default) or weights'
+    required: false
+    default: 'inspect'
+  target-col:
+    description: 'Optional target column name when auditing tabular files'
+    required: false
+    default: ''
+  domain:
+    description: 'Domain vocabulary lens: auto, plain, ml, data, signal, systems, physics, or prct'
+    required: false
+    default: 'auto'
+  strict:
+    description: 'Exit non-zero if incompatible residuals or file errors are detected (true/false)'
+    required: false
+    default: 'true'
+  json:
+    description: 'Emit raw JSON report to stdout alongside summary output (true/false)'
+    required: false
+    default: 'false'
+outputs:
+  kind:
+    description: 'Detected artifact or dataset kind'
+    value: ${{ steps.audit.outputs.kind }}
+  persistence:
+    description: 'Exact persistence verdict (CLOSED, REPAIRABLE, DISPLACEABLE, or INCOMPATIBLE)'
+    value: ${{ steps.audit.outputs.persistence }}
+  errors:
+    description: 'Number of errors flagged during directory or index verification'
+    value: ${{ steps.audit.outputs.errors }}
+  report-json:
+    description: 'Path to the full JSON audit report'
+    value: ${{ steps.audit.outputs.report-json }}
+runs:
+  using: 'composite'
+  steps:
+    - id: audit
+      shell: bash
+      env:
+        ACTION_ROOT: ${{ github.action_path }}
+        INPUT_TARGET: ${{ inputs.target }}
+        INPUT_COMMAND: ${{ inputs.command }}
+        INPUT_TARGET_COL: ${{ inputs.target-col }}
+        INPUT_DOMAIN: ${{ inputs.domain }}
+        INPUT_STRICT: ${{ inputs.strict }}
+        INPUT_JSON: ${{ inputs.json }}
+      run: |
+        PY=$(command -v python3 || command -v python)
+        if [ -z "$PY" ]; then
+          echo "Python 3.9+ is required to run exact-residuals." >&2
+          exit 1
+        fi
+        "$PY" -B -O - <<'PY'
+        import json
+        import os
+        from pathlib import Path
+        import sys
+        import tempfile
+
+        sys.path.insert(0, os.environ["ACTION_ROOT"])
+        import exact_residuals as er
+
+        target = os.environ.get("INPUT_TARGET", ".").strip() or "."
+        command = os.environ.get("INPUT_COMMAND", "inspect").strip().lower() or "inspect"
+        target_col = os.environ.get("INPUT_TARGET_COL", "").strip() or None
+        domain = os.environ.get("INPUT_DOMAIN", "auto").strip() or "auto"
+        strict = os.environ.get("INPUT_STRICT", "true").strip().lower() == "true"
+        emit_json = os.environ.get("INPUT_JSON", "false").strip().lower() == "true"
+
+        p = Path(target)
+        if command == "weights":
+            if p.is_file() and str(p).lower().endswith((".safetensors", ".safetensors.index.json")):
+                rep = er.audit_safetensors_weights(p, domain=domain)
+            else:
+                vals = json.loads(target) if target.startswith("[") else [s.strip() for s in target.split(",") if s.strip()]
+                rep = er.protect_weights(vals, domain=domain)
+        else:
+            payload = json.loads(target) if (not p.exists() and target.startswith(("[", "{"))) else target
+            rep = er.inspect(payload, target_col=target_col, domain=domain)
+
+        print(rep.summary())
+        if emit_json:
+            print(json.dumps(rep, indent=2, default=str))
+
+        out_dir = Path(os.environ.get("RUNNER_TEMP", tempfile.gettempdir()))
+        report_path = out_dir / "exact-residuals-report.json"
+        report_path.write_text(json.dumps(rep, indent=2, default=str), encoding="utf-8")
+
+        pkt = rep["packet"]
+        ans = rep.get("answer") or {}
+        err_list = ans.get("errors") if isinstance(ans, dict) else []
+        err_count = len(err_list) if isinstance(err_list, list) else 0
+        persistence = str(pkt["persistence"])
+
+        gh_out = os.environ.get("GITHUB_OUTPUT")
+        if gh_out:
+            with open(gh_out, "a", encoding="utf-8") as fh:
+                fh.write(f"kind={rep['kind']}\n")
+                fh.write(f"persistence={persistence}\n")
+                fh.write(f"errors={err_count}\n")
+                fh.write(f"report-json={report_path}\n")
+
+        gh_sum = os.environ.get("GITHUB_STEP_SUMMARY")
+        if gh_sum:
+            lines = [
+                f"### Exact Residuals Audit (`{rep['kind']}`)",
+                "",
+                f"- **Persistence:** `{persistence}`",
+                f"- **Double-entry verified:** `{pkt['double_entry_verified']}`",
+                f"- **Finding:** {rep['headline']}",
+            ]
+            if err_count:
+                lines.append(f"- **Errors:** `{err_count}`")
+            lines.append("")
+            with open(gh_sum, "a", encoding="utf-8") as fh:
+                fh.write("\n".join(lines))
+
+        if strict and (persistence == "INCOMPATIBLE" or err_count > 0):
+            sys.exit(1)
+        PY

@@ -1,0 +1,61 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "exact-residuals"
+version = "2.2.0"
+description = "Exact integer and rational diagnostics in pure Python 3.9+ and Lean 4: catch Simpson reversals, integer torsion, BF16 rounding cliffs, and graph fault smearing without dropping remainders."
+readme = "README.md"
+authors = [{ name = "TheCosmicPattern" }]
+requires-python = ">=3.9"
+license = { text = "Apache-2.0" }
+dependencies = []
+keywords = [
+  "exact-arithmetic",
+  "exact-computation",
+  "residuals",
+  "causal-inference",
+  "simpsons-paradox",
+  "diophantine",
+  "smith-normal-form",
+  "graph-algorithms",
+  "hodge-theory",
+  "bf16",
+  "bfloat16",
+  "safetensors",
+  "secded",
+  "lean4",
+  "zero-dependencies",
+]
+classifiers = [
+  "Development Status :: 5 - Production/Stable",
+  "Intended Audience :: Developers",
+  "Intended Audience :: Science/Research",
+  "License :: OSI Approved :: Apache Software License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.9",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Scientific/Engineering :: Mathematics",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+  "Topic :: Software Development :: Quality Assurance",
+  "Topic :: System :: Recovery Tools",
+]
+
+[project.urls]
+Homepage = "https://github.com/TheCosmicPattern/exact-residuals"
+Documentation = "https://github.com/TheCosmicPattern/exact-residuals/tree/main/docs"
+Repository = "https://github.com/TheCosmicPattern/exact-residuals"
+Issues = "https://github.com/TheCosmicPattern/exact-residuals/issues"
+
+[project.scripts]
+rp = "relative_perspectives:cli_main"
+prct = "relative_perspectives:cli_main"
+exact-residuals = "relative_perspectives:cli_main"
+
+[tool.setuptools]
+py-modules = ["exact_residuals", "PRCT_TOOL_a1", "collatz_operators_dissolved"]
+packages = ["relative_perspectives"]
