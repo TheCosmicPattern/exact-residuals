@@ -30,7 +30,7 @@ from relative_perspectives import (  # noqa: E402
 
 
 class TestRelativePerspectivesUnified(unittest.TestCase):
-    """Verify full 99-suite engine, domain lens mapping, silicon engines, AXIOMS/RH/Collatz/Tessellation frontiers, and Lean 4."""
+    """Verify full 100-suite engine, domain lens mapping, silicon engines, AXIOMS/RH/Collatz/Tessellation frontiers, and Lean 4."""
 
     def test_full_100_suites(self) -> None:
         res = rp.verify_all()
@@ -197,7 +197,7 @@ class TestRelativePerspectivesUnified(unittest.TestCase):
         self.assertEqual(chk.returncode, 0, chk.stderr)
         exe = subprocess.run([lake_bin, "exe", "check"], cwd=str(lean_dir), env=env, capture_output=True, text=True, timeout=180)
         self.assertEqual(exe.returncode, 0, exe.stderr)
-        self.assertIn("69 core theorems", exe.stdout)
+        self.assertIn("70 core theorems", exe.stdout)
         self.assertIn("zero sorry", exe.stdout)
         self.assertNotIn("sorryAx", chk.stdout + chk.stderr + exe.stdout + exe.stderr)
 
@@ -360,7 +360,7 @@ class TestRelativePerspectivesUnified(unittest.TestCase):
         try:
             with urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=5) as resp:
                 hd = json.loads(resp.read().decode("utf-8"))
-                self.assertEqual(hd["lean_theorems"], 69)
+                self.assertEqual(hd["lean_theorems"], 70)
                 self.assertEqual(hd["transition_edges"], 10)
             req = urllib.request.Request(
                 f"http://127.0.0.1:{port}/api/analyze",
@@ -530,7 +530,7 @@ class TestRelativePerspectivesUnified(unittest.TestCase):
         cap = rp.capabilities()
         self.assertEqual(len(cap["pillars"]), 7)
         self.assertEqual(cap["transition_edges"], 10)
-        self.assertEqual(cap["lean_theorems"], 69)
+        self.assertEqual(cap["lean_theorems"], 70)
         self.assertEqual(len(cap["domains"]), 7)
         self.assertIn("ml", cap["domains"])
 
@@ -568,7 +568,7 @@ class TestRelativePerspectivesUnified(unittest.TestCase):
         self.assertEqual(c_cap, 0)
         cap_txt = buf.getvalue()
         self.assertIn("7 Capability Pillars", cap_txt)
-        self.assertIn("69 Lean 4 Theorems", cap_txt)
+        self.assertIn("70 Lean 4 Theorems", cap_txt)
         self.assertIn("holonomy-mesh", cap_txt)
 
         buf_json = io.StringIO()
@@ -577,7 +577,7 @@ class TestRelativePerspectivesUnified(unittest.TestCase):
         self.assertEqual(c_cap_j, 0)
         cap_json = json.loads(buf_json.getvalue())
         self.assertEqual(len(cap_json["pillars"]), 7)
-        self.assertEqual(cap_json["lean_theorems"], 69)
+        self.assertEqual(cap_json["lean_theorems"], 70)
 
         buf_welcome = io.StringIO()
         with contextlib.redirect_stdout(buf_welcome):
@@ -619,7 +619,7 @@ class TestRelativePerspectivesUnified(unittest.TestCase):
                 "updateGraph",
                 "GF16_CUBE",
                 "setDomain(",
-                "69 Lean 4 zero-sorry theorems",
+                "70 Lean 4 zero-sorry theorems",
             ):
                 self.assertIn(marker, html_txt)
 
@@ -929,12 +929,33 @@ class TestRelativePerspectivesUnified(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             csv_p = Path(tmp) / "mirrors.csv"
-            csv_p.write_text("m4,m2,flag\n0,0,1\n1,1,0\n2,0,0\n3,1,0\n0,0,1\n1,1,0\n", encoding="utf-8")
+            csv_p.write_text("row_id,const_c,m4,m2,flag\n1,K,0,0,1\n2,K,1,1,0\n3,K,2,0,0\n4,K,3,1,0\n5,K,0,0,1\n6,K,1,1,0\n", encoding="utf-8")
             buf_c = io.StringIO()
             with contextlib.redirect_stdout(buf_c):
                 rc_c = rp.cli_main(["anti-mirror", "--csv", str(csv_p), "--summary"])
             self.assertEqual(rc_c, 0)
             self.assertIn("DOWNSTREAM_CONSENSUS_MIRAGE", buf_c.getvalue())
+            self.assertIn("skipped_addr=['row_id']", buf_c.getvalue())
+            self.assertIn("skipped_const=['const_c']", buf_c.getvalue())
+
+            # Workbench inspect() automatically flags READER echoes while skipping ADDRESS & CONSTANT columns
+            rep_csv = rp.inspect(csv_p, target_col="flag")
+            em = rep_csv["answer"]["downstream_echo_mirrors"]
+            self.assertTrue(em["mirage_detected"])
+            self.assertEqual(em["skipped_address_views"], ("row_id",))
+            self.assertEqual(em["skipped_constant_views"], ("const_c",))
+            self.assertEqual(em["effective_reader_basis"], ("m4",))
+
+        # 4. Operating Operators (Order, Offset, Ordinal, Others) API + CLI --operators
+        ops = rp.audit_operating_operators()
+        self.assertTrue(ops["all_exact"])
+        self.assertTrue(ops["order"]["exact"] and ops["offset"]["exact"] and ops["ordinal"]["exact"] and ops["others"]["exact"])
+        buf_op = io.StringIO()
+        with contextlib.redirect_stdout(buf_op):
+            rc_op = rp.cli_main(["anti-mirror", "--operators", "--summary"])
+        self.assertEqual(rc_op, 0)
+        self.assertIn("all_exact    : True", buf_op.getvalue())
+        self.assertIn("ordinal      : exact=True", buf_op.getvalue())
 
 
 if __name__ == "__main__":

@@ -55,7 +55,7 @@ def render_explorer_html(
   <h1>Exact Residuals</h1>
   <p class="subtitle">
     One exact rule everywhere: <strong>Split into Estimate + Offset + Exact Remainder — never throw away the remainder or smear faults into clean data.</strong>
-    <br /><span class="pill">Zero external dependencies</span><span class="pill">Exact Z/Q checks</span><span class="pill">69 Lean 4 zero-sorry theorems</span><span class="pill" id="active_dom_badge">Domain Lens: Auto</span>
+    <br /><span class="pill">Zero external dependencies</span><span class="pill">Exact Z/Q checks</span><span class="pill">70 Lean 4 zero-sorry theorems</span><span class="pill" id="active_dom_badge">Domain Lens: Auto</span>
   </p>
   <div class="domain-bar" id="domain_bar">
     <span class="lbl">Terminology Lens:</span>

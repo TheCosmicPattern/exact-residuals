@@ -69,6 +69,7 @@ import PRCTOne
 #print axioms PRCTOne.transverse_view_breaks_mirror
 #print axioms PRCTOne.mirror_roundtrip_zero_drift_if_congruent
 #print axioms PRCTOne.vacuous_check_cannot_separate
+#print axioms PRCTOne.ordinal_address_trivially_refines_all
 
 def main : IO Unit :=
-  IO.println "Lean 4 PRCTOne kernel: all 69 core theorems verified (zero sorry, standard axioms only)."
+  IO.println "Lean 4 PRCTOne kernel: all 70 core theorems verified (zero sorry, standard axioms only)."

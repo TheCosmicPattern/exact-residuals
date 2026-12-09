@@ -218,6 +218,7 @@ __all__ = [
     "audit_reflexive_echo_drift",
     "audit_falsifier_non_vacuity",
     "audit_anti_hall_of_mirrors",
+    "audit_operating_operators",
 ]
 
 

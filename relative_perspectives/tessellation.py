@@ -1472,26 +1472,26 @@ def detect_downstream_consensus_mirage(
     *,
     raw_ids: Optional[Sequence[Any]] = None,
     max_pairs_display: int = 16,
+    filter_trivial_roles: bool = True,
 ) -> dict[str, Any]:
     """Detect hall-of-mirrors consensus where multiple views are downstream echoes of one shared kernel.
 
-    Mathematical law (Safeguard #1):
+    Mathematical law (Safeguard #1 + Ordinal/Address separation):
       If `Eq(u) <= Eq(v)` (`v(x) == v(x')` whenever `u(x) == u(x')`), then `v` factors through `u`
       (`v = f o u`) and adds ZERO resolving power beyond `u` — unanimity between `u` and `v` is an
       echo-chamber mirage, never independent confirmation. Only a **transverse view** `w` with
       `Eq(u) </= Eq(w)` can split pairs merged by `u`.
 
-    Returns:
-      - `apparent_view_count` vs `effective_basis_count` vs `redundant_mirror_count`
-      - `identical_mirrors` (`Eq(u) == Eq(v)`) & `strict_downstream_mirrors` (`Eq(u) < Eq(v)`)
-      - `minimal_independent_basis` (smallest subset of views achieving the full joint partition)
-      - `total_shared_blind_pair_count` & sample `shared_blind_pairs` missed by ALL views together
+      When `filter_trivial_roles=True` (default), `CONSTANT` views (`|im| <= 1`) and `ADDRESS` /
+      ordinal row-ID views (`|im| == n` for `n > 1`, which trivially refine EVERY view because
+      injective maps satisfy `a(x) == a(x') => x == x' => v(x) == v(x')`) are separated out first
+      and reported explicitly, so echo detection audits strictly genuine classifying `READER` views.
     """
     if not isinstance(views, Mapping) or not views:
         raise PRCTInputError("views must be a non-empty mapping {view_name: sequence_of_values}")
-    names = [str(k) for k in views.keys()]
+    all_names = [str(k) for k in views.keys()]
     cols: dict[str, list[Any]] = {str(k): list(v) for k, v in views.items()}
-    n = len(cols[names[0]])
+    n = len(cols[all_names[0]])
     if n == 0:
         raise PRCTInputError("views sequences must be non-empty")
     for nm, seq in cols.items():
@@ -1502,11 +1502,48 @@ def detect_downstream_consensus_mirage(
     if len(ids) != n:
         raise PRCTInputError("raw_ids length must match view length")
 
-    # O(n) typed equivalence partition keys per view
-    keyed: dict[str, tuple[Any, ...]] = {
+    # O(n) typed equivalence partition keys per view + exact CONSTANT / ADDRESS / READER role classification
+    keyed_all: dict[str, tuple[Any, ...]] = {
         nm: tuple(typed_reading_key(v) for v in cols[nm])
-        for nm in names
+        for nm in all_names
     }
+    view_roles: dict[str, str] = {}
+    skipped_constant: list[str] = []
+    skipped_address: list[str] = []
+    reader_names: list[str] = []
+    for nm in all_names:
+        distinct_c = len(set(keyed_all[nm]))
+        if distinct_c <= 1:
+            view_roles[nm] = "CONSTANT"
+            skipped_constant.append(nm)
+        elif n > 1 and distinct_c == n:
+            view_roles[nm] = "ADDRESS"
+            skipped_address.append(nm)
+        else:
+            view_roles[nm] = "READER"
+            reader_names.append(nm)
+
+    names = reader_names if filter_trivial_roles else all_names
+    keyed = {nm: keyed_all[nm] for nm in names}
+    if not names:
+        return {
+            "occurrence_count": n,
+            "apparent_view_count": 0,
+            "effective_basis_count": 0,
+            "redundant_mirror_count": 0,
+            "minimal_independent_basis": (),
+            "redundant_mirror_views": (),
+            "mirage_detected": False,
+            "identical_mirrors": (),
+            "strict_downstream_mirrors": (),
+            "joint_partition_buckets": 1,
+            "total_shared_blind_pair_count": n * (n - 1) // 2,
+            "sample_shared_blind_pairs": (),
+            "view_roles": view_roles,
+            "skipped_constant_views": tuple(skipped_constant),
+            "skipped_address_views": tuple(skipped_address),
+            "verdict": "NO_READER_VIEWS",
+        }
 
     def _refines(u_nm: str, v_nm: str) -> bool:
         """Return True iff Eq(u) <= Eq(v), i.e., v factors functionally through u."""
@@ -1539,7 +1576,7 @@ def detect_downstream_consensus_mirage(
                 strict_downstream.append({"upstream": u, "downstream_mirror": v})
                 redundant_views.add(v)
 
-    # Full joint partition across all views
+    # Full joint partition across audited views
     joint_buckets: dict[tuple[Any, ...], list[int]] = defaultdict(list)
     for i in range(n):
         sig = tuple(keyed[nm][i] for nm in names)
@@ -1577,18 +1614,23 @@ def detect_downstream_consensus_mirage(
                 break
 
     redundant_count = len(names) - len(minimal_basis)
+    redundant_mirror_views = tuple(nm for nm in names if nm not in minimal_basis)
     return {
         "occurrence_count": n,
         "apparent_view_count": len(names),
         "effective_basis_count": len(minimal_basis),
         "redundant_mirror_count": redundant_count,
         "minimal_independent_basis": minimal_basis,
+        "redundant_mirror_views": redundant_mirror_views,
         "mirage_detected": redundant_count > 0,
         "identical_mirrors": tuple(identical_mirrors),
         "strict_downstream_mirrors": tuple(strict_downstream),
         "joint_partition_buckets": full_bucket_count,
         "total_shared_blind_pair_count": total_blind_pairs,
         "sample_shared_blind_pairs": tuple(sample_blind_pairs),
+        "view_roles": view_roles,
+        "skipped_constant_views": tuple(skipped_constant),
+        "skipped_address_views": tuple(skipped_address),
         "verdict": "DOWNSTREAM_CONSENSUS_MIRAGE" if redundant_count > 0 else "INDEPENDENT_VIEWS",
     }
 
@@ -1806,6 +1848,134 @@ def audit_anti_hall_of_mirrors() -> dict[str, Any]:
     }
 
 
+def audit_operating_operators() -> dict[str, Any]:
+    """Audit the four Operating Operators (Order, Offset, Ordinal, Others) with paired failing twins.
+
+    1. Order   -- evaluation/observation order: raw-then-observe telescopes identically (UT1) while
+                  premature collapse fails UT2 (`floor(0.6) + floor(0.6) != floor(1.2)`), and
+                  reassociation of subtraction shifts the endpoint exactly by the defect difference (UT3).
+    2. Offset  -- window origin shift: covariant `[7,4,3]` transport holds across all 35 shifted origins
+                  of the `(7, 10)` asymmetric window while a frozen-origin check disagrees.
+    3. Ordinal -- injective row-address vs quotient reader vs constant: `filter_trivial_roles=True`
+                  separates `ADDRESS` (`|im| == n`) and `CONSTANT` (`|im| <= 1`) from `READER` views,
+                  preventing an injective ordinal ID from falsely claiming every column as an echo
+                  (failing twin: `filter_trivial_roles=False`).
+    4. Others  -- transverse external witnesses: three echoes of one base share 24 blind pairs
+                  (`DOWNSTREAM_CONSENSUS_MIRAGE`), broken cleanly to 0 blind pairs (`INDEPENDENT_VIEWS`)
+                  by one independent external source view.
+    """
+    # 1. Order: raw-then-observe (UT1) + reassociation (UT3) vs premature collapse twin (UT2)
+    q_floor = lambda x: int(x // 1)
+    add_ops = {"add": lambda a, b: a + b}
+    t_frac = RawNode(
+        "add",
+        RawNode("add", RawLeaf(Fraction(3, 5)), RawLeaf(Fraction(3, 5))),
+        RawLeaf(Fraction(3, 5)),
+    )
+    order_telescoping = verify_root_telescoping(t_frac, add_ops, q_floor)
+    order_early_trap = check_early_collapse_trap("quantize:1", "add")
+    sub_ops = {"sub": lambda a, b: a - b}
+    order_reassoc = compare_reassociation_chords(
+        RawNode("sub", RawNode("sub", RawLeaf(10), RawLeaf(6)), RawLeaf(2)),
+        RawNode("sub", RawLeaf(10), RawNode("sub", RawLeaf(6), RawLeaf(2))),
+        sub_ops,
+        lambda x: x,
+    )
+    order_ok = (
+        order_telescoping["ut1_exact"] is True
+        and order_telescoping["root_observed"] == 1
+        and order_telescoping["leaf_boundary_sum"] == 0
+        and order_telescoping["total_defect_residual"] == 1
+        and order_early_trap["observation_recursion_admissible"] is False
+        and order_early_trap["verdict"] == "DELAY_OBSERVATION_UNTIL_TERMINAL"
+        and order_reassoc["ut3_exact"] is True
+        and order_reassoc["endpoint_observed_displacement"] != 0
+    )
+
+    # 2. Offset: covariant shifted-window transport vs frozen-origin failing twin
+    offset_win = audit_asymmetric_window_resolution(7, 10)
+    offset_cov = offset_win["covariant_743_window_transport"]
+    offset_ok = (
+        offset_cov["covariant_743_transport_exact"] is True
+        and offset_cov["frozen_h_failing_twin_disagrees"] is True
+    )
+
+    # 3. Ordinal: injective ADDRESS + CONSTANT filtered out vs unfiltered failing twin
+    xs = list(range(8))
+    ordinal_views = {
+        "row_id": list(xs),
+        "mod4": [x % 4 for x in xs],
+        "half": [x // 4 for x in xs],
+        "const": [1 for _ in xs],
+    }
+    ordinal_clean = detect_downstream_consensus_mirage(ordinal_views, filter_trivial_roles=True)
+    ordinal_unfiltered_twin = detect_downstream_consensus_mirage(
+        ordinal_views, filter_trivial_roles=False
+    )
+    ordinal_ok = (
+        ordinal_clean["verdict"] == "INDEPENDENT_VIEWS"
+        and ordinal_clean["mirage_detected"] is False
+        and ordinal_clean["effective_basis_count"] == 2
+        and ordinal_clean["skipped_address_views"] == ("row_id",)
+        and ordinal_clean["skipped_constant_views"] == ("const",)
+        and ordinal_unfiltered_twin["verdict"] == "DOWNSTREAM_CONSENSUS_MIRAGE"
+        and ordinal_unfiltered_twin["effective_basis_count"] == 1
+        and ordinal_unfiltered_twin["minimal_independent_basis"] == ("row_id",)
+    )
+
+    # 4. Others: external transverse witness breaks a closed echo chamber
+    xs_others = list(range(16))
+    others_echo = detect_downstream_consensus_mirage({
+        "base_mod4": [x % 4 for x in xs_others],
+        "echo_label": [f"b{x % 4}" for x in xs_others],
+        "echo_parity": [(x % 4) % 2 for x in xs_others],
+    })
+    others_broken = detect_downstream_consensus_mirage({
+        "base_mod4": [x % 4 for x in xs_others],
+        "external_half": [x // 4 for x in xs_others],
+    })
+    others_ok = (
+        others_echo["mirage_detected"] is True
+        and others_echo["effective_basis_count"] == 1
+        and others_echo["total_shared_blind_pair_count"] == 24
+        and others_broken["mirage_detected"] is False
+        and others_broken["effective_basis_count"] == 2
+        and others_broken["total_shared_blind_pair_count"] == 0
+    )
+
+    return {
+        "order": {
+            "raw_then_observe_ut1_exact": order_telescoping["ut1_exact"],
+            "early_collapse_twin_verdict": order_early_trap["verdict"],
+            "reassociation_endpoint_shift": order_reassoc["endpoint_observed_displacement"],
+            "exact": order_ok,
+        },
+        "offset": {
+            "window": (7, 10),
+            "covariant_transport_all_exact": offset_cov["covariant_743_transport_exact"],
+            "frozen_origin_twin_disagrees": offset_cov["frozen_h_failing_twin_disagrees"],
+            "exact": offset_ok,
+        },
+        "ordinal": {
+            "filtered_verdict": ordinal_clean["verdict"],
+            "filtered_effective_basis": ordinal_clean["effective_basis_count"],
+            "skipped_address_views": ordinal_clean["skipped_address_views"],
+            "skipped_constant_views": ordinal_clean["skipped_constant_views"],
+            "unfiltered_twin_verdict": ordinal_unfiltered_twin["verdict"],
+            "unfiltered_twin_basis": ordinal_unfiltered_twin["minimal_independent_basis"],
+            "exact": ordinal_ok,
+        },
+        "others": {
+            "echo_chamber_verdict": others_echo["verdict"],
+            "echo_chamber_blind_pairs": others_echo["total_shared_blind_pair_count"],
+            "transverse_external_verdict": others_broken["verdict"],
+            "transverse_external_blind_pairs": others_broken["total_shared_blind_pair_count"],
+            "exact": others_ok,
+        },
+        "all_exact": order_ok and offset_ok and ordinal_ok and others_ok,
+    }
+
+
 __all__ = [
     "ChordRecord",
     "DEFAULT_BIT_OPS",
@@ -1817,6 +1987,7 @@ __all__ = [
     "audit_cylinder_tower_ut6",
     "audit_falsifier_non_vacuity",
     "audit_open_mway_interference_striping",
+    "audit_operating_operators",
     "audit_rankfree_bit_chart_ut6_ut7",
     "audit_reflexive_echo_drift",
     "audit_spectral_gap_ut8b",

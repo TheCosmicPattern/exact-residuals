@@ -30,6 +30,10 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from relative_perspectives.silicon import BF16SecdedInplace, Wind13Codec  # noqa: E402
+from relative_perspectives.tessellation import (  # noqa: E402
+    audit_operating_operators,
+    detect_downstream_consensus_mirage,
+)
 from relative_perspectives.workbench import (  # noqa: E402
     audit_safetensors_weights,
     causal_effect,
@@ -289,6 +293,42 @@ def run_all_benchmarks(*, verbose: bool = True) -> dict[str, Any]:
         "elapsed_s": round(dt_alg, 4),
     }
 
+    # 5. Anti-Hall-of-Mirrors & Operating Operators (Order, Offset, Ordinal, Others) on Real UCB 1973 Table
+    t4 = time.perf_counter()
+    ucb_mirror_views: dict[str, list[Any]] = {
+        "row_id": list(range(len(ucb_rows))),
+        "study_year": [1973] * len(ucb_rows),
+        "dept": [r["dept"] for r in ucb_rows],
+        "gender": [r["gender"] for r in ucb_rows],
+        "admitted": [r["admitted"] for r in ucb_rows],
+        "is_dept_A": [1 if r["dept"] == "A" else 0 for r in ucb_rows],
+    }
+    ucb_echo_clean = detect_downstream_consensus_mirage(ucb_mirror_views, filter_trivial_roles=True)
+    ucb_echo_unfiltered = detect_downstream_consensus_mirage(ucb_mirror_views, filter_trivial_roles=False)
+    ops_audit = audit_operating_operators()
+    dt_ops = time.perf_counter() - t4
+    _check(ucb_echo_clean["mirage_detected"] is True, "Expected is_dept_A downstream echo on UCB table")
+    _check(ucb_echo_clean["skipped_address_views"] == ("row_id",), "Expected row_id skipped as ADDRESS")
+    _check(ucb_echo_clean["skipped_constant_views"] == ("study_year",), "Expected study_year skipped as CONSTANT")
+    _check(ucb_echo_clean["effective_basis_count"] == 3, "Expected 3 independent UCB READER columns (dept, gender, admitted)")
+    _check(ucb_echo_clean["redundant_mirror_views"] == ("is_dept_A",), "Expected only is_dept_A flagged as redundant mirror")
+    _check(
+        ucb_echo_unfiltered["effective_basis_count"] == 1
+        and ucb_echo_unfiltered["minimal_independent_basis"] == ("row_id",),
+        "Expected unfiltered failing twin to collapse basis to row_id alone",
+    )
+    _check(ops_audit["all_exact"] is True, "Expected all four Operating Operators exact")
+    results["anti_mirror_and_operating_operators"] = {
+        "ucb_rows": len(ucb_rows),
+        "skipped_address_views": list(ucb_echo_clean["skipped_address_views"]),
+        "skipped_constant_views": list(ucb_echo_clean["skipped_constant_views"]),
+        "effective_reader_basis": ucb_echo_clean["effective_basis_count"],
+        "caught_downstream_mirrors": list(ucb_echo_clean["redundant_mirror_views"]),
+        "unfiltered_twin_basis": list(ucb_echo_unfiltered["minimal_independent_basis"]),
+        "operating_operators_all_exact": ops_audit["all_exact"],
+        "elapsed_s": round(dt_ops, 4),
+    }
+
     if verbose:
         ucb_obs = Fraction(results["ucb_admissions_1973"]["obs_male_minus_female"])
         ucb_do = Fraction(results["ucb_admissions_1973"]["do_male_minus_female"])
@@ -315,6 +355,13 @@ def run_all_benchmarks(*, verbose: bool = True) -> dict[str, Any]:
         )
         print(
             f"  4. Zero-Dep Adapters & Graph Faults: DataFrame/Tensor duck-typed + fault_edges={gr_rep['answer']['fault_edges']} ({dt_alg:.4f}s)"
+        )
+        op_res = results["anti_mirror_and_operating_operators"]
+        print(
+            f"  5. Anti-Mirror & Operating Operators (UCB N={op_res['ucb_rows']}): "
+            f"skipped ADDRESS={op_res['skipped_address_views']}/CONSTANT={op_res['skipped_constant_views']}, "
+            f"caught echo={op_res['caught_downstream_mirrors']}, basis={op_res['effective_reader_basis']}, "
+            f"4-ops={op_res['operating_operators_all_exact']} ({dt_ops:.4f}s)"
         )
     return results
 

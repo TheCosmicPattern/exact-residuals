@@ -3435,7 +3435,7 @@ def run_self_test() -> dict[str, Any]:
             and "updateAntiMirror" in html_txt
             and "loadTrapsPreset" in html_txt
             and "GF16_CUBE" in html_txt
-            and "69 Lean 4 zero-sorry theorems" in html_txt,
+            and "70 Lean 4 zero-sorry theorems" in html_txt,
             "Interactive HTML5 BF16/Graph workbench markers missing",
         )
 
@@ -3658,7 +3658,7 @@ def run_self_test() -> dict[str, Any]:
                 with err:
                     got_404 = (err.code == 404)
             require(
-                h_json["status"] == "OK" and h_json["transition_edges"] == 10 and h_json["lean_theorems"] == 69
+                h_json["status"] == "OK" and h_json["transition_edges"] == 10 and h_json["lean_theorems"] == 70
                 and "PRCT_TRACE_INIT" in idx_html
                 and an_json["kind"] == "anti_topography_gate"
                 and len(an_json["trace_preview"]["steps"]) == 2
@@ -4477,6 +4477,32 @@ def run_self_test() -> dict[str, Any]:
         require(
             rej["verdict"] == "CLEAN_REJECTED" and dr_zero["mirror_drift_free"] is True,
             "Anti-Hall-of-Mirrors edge-case separation failed",
+        )
+
+        # 4. Operating Operators (Order, Offset, Ordinal, Others) + ADDRESS/CONSTANT role filtering + workbench auto-echo audit
+        from .tessellation import audit_operating_operators
+
+        ops = audit_operating_operators()
+        require(
+            ops["all_exact"] is True
+            and ops["order"]["exact"] is True
+            and ops["offset"]["exact"] is True
+            and ops["ordinal"]["exact"] is True
+            and ops["others"]["exact"] is True,
+            "Operating Operators (Order, Offset, Ordinal, Others) audit failed",
+        )
+        tbl_rows = [
+            {"row_id": i, "study": "S1", "dept": "A" if i % 4 == 0 else ("B" if i % 4 == 1 else "C"), "is_dept_A": 1 if i % 4 == 0 else 0, "y": i // 4}
+            for i in range(8)
+        ]
+        rep_echo = wb_inspect(tbl_rows, target_col="y")
+        em = rep_echo["answer"]["downstream_echo_mirrors"]
+        require(
+            em["mirage_detected"] is True
+            and em["redundant_mirror_views"] == ("is_dept_A",)
+            and em["skipped_address_views"] == ("row_id",)
+            and em["skipped_constant_views"] == ("study",),
+            "Workbench automatic READER-only downstream echo detection failed",
         )
 
     run_suite("100_anti_hall_of_mirrors_consensus_echo_vacuity_and_scope", s100)

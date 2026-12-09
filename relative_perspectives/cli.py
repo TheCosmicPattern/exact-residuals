@@ -545,6 +545,12 @@ def _format_summary(cmd: Optional[str], data: Any) -> str:
         return "\n".join(lines)
 
     if cmd == "anti-mirror":
+        if "order" in data and "offset" in data and "ordinal" in data and "others" in data:
+            lines.append(f"  all_exact    : {data.get('all_exact')}")
+            for op_key in ("order", "offset", "ordinal", "others"):
+                op_d = data.get(op_key, {}) if isinstance(data.get(op_key), dict) else {}
+                lines.append(f"  {op_key:<13s}: exact={op_d.get('exact')} | { {k: v for k, v in op_d.items() if k != 'exact'} }")
+            return "\n".join(lines)
         if "all_exact" in data:
             lines.append(f"  all_exact    : {data.get('all_exact')}")
             p1 = data.get("pillar_1_consensus_mirage", {})
@@ -568,7 +574,8 @@ def _format_summary(cmd: Optional[str], data: Any) -> str:
                 f"basis={data.get('effective_basis_count')} ({data.get('redundant_mirror_count')} downstream echoes)"
             )
             lines.append(
-                f"  basis        : {data.get('minimal_independent_basis')} | shared_blind_pairs={data.get('total_shared_blind_pair_count')}"
+                f"  basis        : {data.get('minimal_independent_basis')} | shared_blind_pairs={data.get('total_shared_blind_pair_count')} "
+                f"| skipped_addr={data.get('skipped_address_views')} | skipped_const={data.get('skipped_constant_views')}"
             )
         return "\n".join(lines)
 
@@ -787,7 +794,7 @@ def _print_welcome_guide() -> None:
         "  causal <csv> -t X -o Y  Detect Simpson reversals & pairwise XOR confounders with exact P(Y | do(X))\n"
         "  weights [target]        Bit-exact Wind13 BF16 compression, partner-LSB SECDED healing, .safetensors scan\n"
         "  report [--map|--serve]  Launch interactive local UI (`--serve`), HTML explorer, or concept map (`--map`)\n"
-        "  verify [--lean|--ecosystem]  Run 100 Python suites, 69 Lean 4 theorems, or benchmarks\n"
+        "  verify [--lean|--ecosystem]  Run 100 Python suites, 70 Lean 4 theorems, or benchmarks\n"
         "  capabilities            Browse all 7 capability pillars & domain mappings (add `--help` for specialist solvers)\n"
         "  ecosystem [--discover]  Discover & cross-verify sibling repos (AXIOMS, kernels, dossiers, prism)\n"
     )
@@ -908,7 +915,7 @@ def build_parser(*, show_all: bool = False) -> argparse.ArgumentParser:
     s_cap = sub.add_parser("capabilities", help="Show the full 7-pillar capability catalog across Python API & CLI commands")
     s_cap.add_argument("--json", action="store_true", default=False, help="Emit raw JSON")
 
-    s_vr = sub.add_parser("verify", help="Run all 100 Python suites, 69 Lean 4 theorems, benchmarks, or optional companion checks")
+    s_vr = sub.add_parser("verify", help="Run all 100 Python suites, 70 Lean 4 theorems, benchmarks, or optional companion checks")
     s_vr.add_argument("--python", action="store_true", help="Run only the Python exact Z/Q verification suites")
     s_vr.add_argument("--lean", action="store_true", help="Run only the Lean 4 PRCTOne proof check")
     s_vr.add_argument("--benchmarks", action="store_true", help="Run UC Berkeley 1973, Charig 1986 & sharded BF16 benchmark suite")
@@ -934,7 +941,7 @@ def build_parser(*, show_all: bool = False) -> argparse.ArgumentParser:
     s_rp.add_argument("--json", action="store_true", default=False, help="Emit raw JSON")
 
     # --- Legacy & expert subcommands (hidden from default `--help`, visible with `--help-all`) ---
-    s_st = _lsub("self-test", "Run all 99 verification suites (failing twins, plus Suite 72 illustrations and Suite 74 bookkeeping checks)")
+    s_st = _lsub("self-test", "Run all 100 verification suites (failing twins, plus Suite 72 illustrations and Suite 74 bookkeeping checks)")
     s_st.add_argument("--json", action="store_true")
 
     s_an = _lsub("analyze", "Legacy Push/Pop analyzer over any file, JSON, graph, table, equation, BF16, ECC, AXIOMS, or Collatz")
@@ -1211,9 +1218,10 @@ def build_parser(*, show_all: bool = False) -> argparse.ArgumentParser:
     s_ts.add_argument("--all", action="store_true", help="Run full UT0-UT8b + Q160 + asymmetric window + C09 m-way striping audit")
     s_ts.add_argument("--json", action="store_true", default=True)
 
-    s_am = _lsub("anti-mirror", "Anti-Hall-of-Mirrors audit: downstream consensus mirages, reflexive echo drift & vacuous check gate")
+    s_am = _lsub("anti-mirror", "Anti-Hall-of-Mirrors & Operating Operators audit: downstream consensus mirages, reflexive echo drift & vacuous check gate")
     s_am.add_argument("--views", default=None, help="JSON dict (inline or file) mapping {view_name: [values...]} to detect downstream echoes")
     s_am.add_argument("--csv", default=None, help="CSV/TSV table file path to audit columns for downstream consensus echoes")
+    s_am.add_argument("--operators", action="store_true", help="Run the 4 Operating Operators (Order, Offset, Ordinal, Others) audit with paired failing twins")
     s_am.add_argument("--json", action="store_true", default=True)
     for _sp in sub.choices.values():
         _sp.add_argument("--summary", action="store_true", help=_h("Print concise human-readable terminal verdict"))
@@ -1349,7 +1357,7 @@ def _dispatch_cli(parser: argparse.ArgumentParser, args: argparse.Namespace, *, 
             def _clip(txt: str, n: int = 27) -> str:
                 return txt if len(txt) <= n else txt[: n - 3] + "..."
 
-            print("[Exact Residuals :: Cross-Domain Concept Map (18 invariants -> compact)]")
+            print(f"[Exact Residuals :: Cross-Domain Concept Map ({len(rows_map)} invariants -> compact)]")
             print(f"  {'Concept':<31s} | {'Plain English':<27s} | {'ML / Silicon':<27s} | {'Data / Causal':<27s} | {'Formal PRCT':<24s}")
             print("  " + "-" * 144)
             for entry in rows_map:
@@ -2367,16 +2375,22 @@ def _dispatch_cli(parser: argparse.ArgumentParser, args: argparse.Namespace, *, 
     if args.cmd == "anti-mirror":
         from .tessellation import (
             audit_anti_hall_of_mirrors,
+            audit_operating_operators,
             detect_downstream_consensus_mirage,
         )
 
+        if args.operators:
+            out_am = audit_operating_operators()
+            _emit(out_am)
+            return 0 if out_am.get("all_exact", True) else 1
         if args.views is not None:
             views_obj = _load_json_or_inline(args.views)
             out_am = detect_downstream_consensus_mirage(views_obj)
             _emit(out_am)
             return 0
         if args.csv is not None:
-            sc_am = PreparedScene.from_any(args.csv)
+            csv_src: Any = Path(args.csv) if Path(args.csv).exists() else args.csv
+            sc_am = PreparedScene.from_any(csv_src)
             if not sc_am.rows:
                 raise PRCTInputError(f"no rows loaded from {args.csv!r}")
             views_csv = {c: [r[i] for r in sc_am.rows] for i, c in enumerate(sc_am.cols)}

@@ -289,4 +289,14 @@ theorem vacuous_check_cannot_separate {X : Type} (c : Bool) (x x_bad : X) :
     (fun _ : X => c) x = (fun _ : X => c) x_bad :=
   rfl
 
+/-- Anti-Hall-of-Mirrors V (Ordinal/Address Trivial Refinement): any injective ordinal/address map
+    `addr : X -> I` trivially refines EVERY view `v : X -> Y`, so ordinal row-IDs must be excluded
+    from READER downstream-echo detection. -/
+theorem ordinal_address_trivially_refines_all {X I Y : Type}
+    (addr : X → I) (v : X → Y)
+    (hinj : ∀ x x', addr x = addr x' → x = x') :
+    ∀ x x', addr x = addr x' → v x = v x' := by
+  intro x x' h
+  rw [hinj x x' h]
+
 end PRCTOne

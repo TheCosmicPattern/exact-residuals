@@ -136,7 +136,7 @@ python3 -B -O -m unittest discover -s tests -v
 python3 -B -O examples/the_one_walkthrough.py
 python3 -B -O collatz_operators_dissolved.py
 
-# Verify all 69 Lean 4.36 theorems (zero sorry, standard axioms only) if `lake` is installed
+# Verify all 70 Lean 4.36 theorems (zero sorry, standard axioms only) if `lake` is installed
 python3 -B -O -m exact_residuals verify --lean
 ```
 

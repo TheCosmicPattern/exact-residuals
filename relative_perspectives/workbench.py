@@ -1973,6 +1973,27 @@ def _audit_table_scene(scene: PreparedScene, *, target_col: Optional[str] = None
     else:
         nkots_status = f"skipped_scope_cap (requires cols<=6 and rows<=250; got {scene.n_rows}x{scene.n_cols})"
 
+    # Anti-Hall-of-Mirrors: detect downstream echo columns strictly across READER columns
+    # (excluding ADDRESS row-IDs and CONSTANT columns so ordinal keys never trigger false echoes).
+    downstream_echo: dict[str, Any] = {
+        "status": "skipped_scope_cap",
+        "mirage_detected": False,
+        "redundant_mirror_views": (),
+    }
+    if 2 <= scene.n_cols <= 32 and 2 <= scene.n_rows <= 50000 and len(set(scene.cols)) == scene.n_cols:
+        from .tessellation import detect_downstream_consensus_mirage
+
+        echo_views = {c: [r[i] for r in scene.rows] for i, c in enumerate(scene.cols)}
+        echo_res = detect_downstream_consensus_mirage(echo_views, filter_trivial_roles=True)
+        downstream_echo = {
+            "verdict": echo_res["verdict"],
+            "mirage_detected": echo_res["mirage_detected"],
+            "effective_reader_basis": echo_res["minimal_independent_basis"],
+            "redundant_mirror_views": echo_res["redundant_mirror_views"],
+            "skipped_address_views": echo_res["skipped_address_views"],
+            "skipped_constant_views": echo_res["skipped_constant_views"],
+        }
+
     if simpson_findings:
         sf0 = simpson_findings[0]
         headline = (
@@ -2024,11 +2045,12 @@ def _audit_table_scene(scene: PreparedScene, *, target_col: Optional[str] = None
             "minimal_determining_column_sets": minimal_keys[:5],
             "excluded_unique_id_columns": addr_zero_cols,
             "simpson_reversals": simpson_findings,
+            "downstream_echo_mirrors": downstream_echo,
             "minimal_impossible_combinations": nkots,
             "nkots_audit_status": nkots_status,
         },
         packet=pkt,
-        details={"roles": roles, "probe_plan": probe_plan, "simpson": simpson_findings, "nkots_audit_status": nkots_status},
+        details={"roles": roles, "probe_plan": probe_plan, "simpson": simpson_findings, "downstream_echo_mirrors": downstream_echo, "nkots_audit_status": nkots_status},
         next_actions=(f"compare('before.csv', 'after.csv', target_col={tgt!r})",),
         domain=domain,
     )
@@ -3210,7 +3232,7 @@ def make_report_httpd(
                 self.wfile.write(html_bytes)
                 return
             if parsed.path == "/health":
-                self._send_json(200, {"status": "OK", "transition_edges": len(ClosureEngine.transition_table()), "lean_theorems": 69, "domains": tuple(PRCT_DOMAIN_PROFILES.keys())})
+                self._send_json(200, {"status": "OK", "transition_edges": len(ClosureEngine.transition_table()), "lean_theorems": 70, "domains": tuple(PRCT_DOMAIN_PROFILES.keys())})
                 return
             if parsed.path == "/api/domains":
                 qs = parse_qs(parsed.query)
@@ -3360,14 +3382,14 @@ def capabilities() -> dict[str, Any]:
             },
             {
                 "name": "Declarative Closure Graph, Implicatory Cartography & Formal Proofs",
-                "summary": "Iterative 10-edge ClosureEngine, 21-blade PRCTSwissMultitool, Q160 typed interpretation atlases, Anti-Hall-of-Mirrors engine, open m-way interference striping, 7-domain terminology lenses, interactive HTML/HTTP UI, optional 6-repo cross-ecosystem bridges, 100 Python suites & 69 zero-sorry Lean 4 theorems.",
-                "python_api": ("ClosureEngine", "PRCTSwissMultitool", "audit_typed_interpretation_atlas", "audit_open_mway_interference_striping", "audit_unbounded_tessellation_and_cartography", "audit_anti_hall_of_mirrors", "detect_downstream_consensus_mirage", "audit_reflexive_echo_drift", "audit_falsifier_non_vacuity", "audit_spectral_gap_ut8b", "audit_cylinder_tower_ut6", "enumerate_reassociation_fan_ut3", "check_early_collapse_trap", "map_domains", "generate_report", "serve_report_http", "verify_all", "discover_ecosystem", "audit_ecosystem"),
+                "summary": "Iterative 10-edge ClosureEngine, 21-blade PRCTSwissMultitool, Q160 typed interpretation atlases, Anti-Hall-of-Mirrors & Operating Operators engine, open m-way interference striping, 7-domain terminology lenses, interactive HTML/HTTP UI, optional 6-repo cross-ecosystem bridges, 100 Python suites & 70 zero-sorry Lean 4 theorems.",
+                "python_api": ("ClosureEngine", "PRCTSwissMultitool", "audit_typed_interpretation_atlas", "audit_open_mway_interference_striping", "audit_unbounded_tessellation_and_cartography", "audit_anti_hall_of_mirrors", "audit_operating_operators", "detect_downstream_consensus_mirage", "audit_reflexive_echo_drift", "audit_falsifier_non_vacuity", "audit_spectral_gap_ut8b", "audit_cylinder_tower_ut6", "enumerate_reassociation_fan_ut3", "check_early_collapse_trap", "map_domains", "generate_report", "serve_report_http", "verify_all", "discover_ecosystem", "audit_ecosystem"),
                 "cli_commands": ("inspect --close", "analyze --close", "tessellate", "anti-mirror", "multitool", "cowork", "reveal", "engines", "report --map/--serve", "ecosystem", "verify --ecosystem"),
             },
         ),
         "domains": tuple(PRCT_DOMAIN_PROFILES.keys()),
         "transition_edges": len(ClosureEngine.transition_table()),
-        "lean_theorems": 69,
+        "lean_theorems": 70,
         "ecosystem": discover_ecosystem(),
     }
 
