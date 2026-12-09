@@ -4024,6 +4024,133 @@ class ClosureEngine:
             "frontiers.collatz_2adic_valuation_inverse", "steps", res,
         )
 
+    @classmethod
+    def _handle_tessellation_and_cartography(
+        cls,
+        payload: Mapping[str, Any],
+        *,
+        carrier_hint: Optional[str],
+        **_: Any,
+    ) -> dict[str, Any]:
+        from . import tessellation as _ts
+
+        if "tessellation_tree" in payload:
+            spec = payload["tessellation_tree"]
+            if isinstance(spec, Mapping):
+                tree = spec["tree"]
+                ops = spec.get("ops", _ts.DEFAULT_BIT_OPS)
+                obs_h = spec.get("obs_h", _ts.h_inf_rankfree)
+                add_fn = spec.get("add_fn", (lambda a, b: a ^ b) if obs_h is _ts.h_inf_rankfree else None)
+                sub_fn = spec.get("sub_fn", (lambda a, b: a ^ b) if obs_h is _ts.h_inf_rankfree else None)
+                zero_v = spec.get("zero", 0)
+            else:
+                tree = spec
+                ops = _ts.DEFAULT_BIT_OPS
+                obs_h = _ts.h_inf_rankfree
+                add_fn = lambda a, b: a ^ b
+                sub_fn = lambda a, b: a ^ b
+                zero_v = 0
+            rec = _ts.verify_root_telescoping(tree, ops, obs_h, add_fn=add_fn, sub_fn=sub_fn, zero=zero_v)
+            ok = bool(rec["ut1_exact"])
+            lc = rec["leaf_count"]
+            return cls._frontier_packet(
+                "unbounded_tessellation_tree", ("Face I", "Face II", "Face IV"),
+                lc, lc if ok else 0, 0, 0 if ok else lc,
+                carrier_hint or CarrierKind.MIXED,
+                Persistence.CLOSED if ok else Persistence.INCOMPATIBLE,
+                ok,
+                f"UT1 root telescoping over {lc} leaf(s): h(raw)={rec['root_observed']} (exact={ok})",
+                "tessellation.verify_root_telescoping", "leaves", rec,
+            )
+
+        if "delayed_observation" in payload:
+            spec = payload["delayed_observation"]
+            res = _ts.check_delayed_observation_congruence(
+                spec["obs_q"],
+                spec["op_star"],
+                spec["samples"],
+            )
+            ok = bool(res["congruence_holds_on_samples"])
+            sc = res["sample_count"]
+            return cls._frontier_packet(
+                "delayed_observation_ut2", ("Face I", "Face IV"),
+                sc, sc if ok else 0, 0, 0 if ok else sc,
+                carrier_hint or CarrierKind.PARITY,
+                Persistence.CLOSED if ok else Persistence.INCOMPATIBLE,
+                ok,
+                (
+                    f"UT2 congruence PASSED over {sc} sample(s) (verdict={res['verdict']})"
+                    if ok
+                    else f"UT2 congruence FAILED (counterexample={res['minimal_counterexample']}); delay observation to output"
+                ),
+                "tessellation.check_delayed_observation_congruence", "samples", res,
+            )
+
+        if "interpretation_atlas" in payload:
+            spec = payload["interpretation_atlas"]
+            res = _ts.audit_typed_interpretation_atlas(
+                spec["vertices"], spec["edges"], spec["samples_by_vertex"]
+            )
+            ok = bool(res["path_independent"])
+            nd = len(res["discrepancy_vector"])
+            pr = max(res["parallel_route_pairs_checked"], nd)
+            return cls._frontier_packet(
+                "interpretation_atlas_q160", ("Face I", "Face IV"),
+                pr, pr - nd, 0, nd,
+                carrier_hint or CarrierKind.MIXED,
+                Persistence.CLOSED if ok else Persistence.DISPLACEABLE,
+                ok,
+                (
+                    f"Q160 atlas exact: {res['vertex_count']} vertex(es), {pr} parallel pair(s), 0 discrepancies"
+                    if ok
+                    else f"Q160 atlas detected {nd}/{pr} non-commuting parallel route pair(s); uncollapsed discrepancy preserved"
+                ),
+                "tessellation.audit_typed_interpretation_atlas", "parallel_routes", res,
+            )
+
+        if "asymmetric_window" in payload:
+            spec = payload["asymmetric_window"]
+            m_w = int(spec.get("m", 7)) if isinstance(spec, Mapping) else 7
+            b_w = int(spec.get("b", 10)) if isinstance(spec, Mapping) else 10
+            res = _ts.audit_asymmetric_window_resolution(m=m_w, b=b_w)
+            ok = bool(res["all_exact"])
+            fwd = int(res["forward_contacts_to_resolve_phase"] or 0)
+            bwd = int(res["backward_contacts_to_resolve_phase"] or 0)
+            cov = res.get("covariant_743_window_transport")
+            frozen_note = cov["frozen_h_failing_twin_disagrees"] if isinstance(cov, Mapping) else None
+            return cls._frontier_packet(
+                "asymmetric_window_resolution", ("Face II", "Face III", "Face IV"),
+                fwd + bwd, fwd, bwd if ok else 0, 0 if ok else bwd,
+                carrier_hint or CarrierKind.MIXED,
+                Persistence.CLOSED if ok else Persistence.INCOMPATIBLE,
+                ok,
+                f"Asymmetric ({m_w},{b_w}) window: fwd={fwd} vs bwd={bwd}, flux/det exact={ok}, frozen-H disagrees={frozen_note}",
+                "tessellation.audit_asymmetric_window_resolution", "resolution_contacts", res,
+            )
+
+        spec = payload["interference_striping"]
+        if isinstance(spec, Mapping):
+            res = _ts.audit_open_mway_interference_striping(
+                spec["binary_stripings"],
+                target_values=spec.get("target_values"),
+            )
+        else:
+            res = _ts.audit_open_mway_interference_striping(spec[0], spec[1] if len(spec) > 1 else None)
+        det = res["target_determined_without_absolute_labels"]
+        ok = bool(res["relative_fibers_strictly_polarity_duals"] and (det is None or det is True))
+        defects = int(res["target_relative_defect_count"] or 0)
+        occ_n = res["occurrence_count_n"]
+        un_c = min(occ_n, defects)
+        return cls._frontier_packet(
+            "open_mway_interference_striping", ("Face I", "Face IV"),
+            occ_n, occ_n - un_c, 0, un_c,
+            carrier_hint or CarrierKind.MIXED,
+            Persistence.CLOSED if ok else Persistence.DISPLACEABLE,
+            ok,
+            f"Open {res['striping_count_m']}-way striping: prefix ties={res['prefix_tie_pairs_by_m']}, shrinks_past_triad={res['shrinks_past_triad']}, defects={defects}",
+            "tessellation.audit_open_mway_interference_striping", "occurrences", res,
+        )
+
     _KEY_DISPATCH: tuple[tuple[str, str], ...] = (
         ("collatz_dissolve", "_handle_collatz"),
         ("wind13_row", "_handle_wind13_row"),
@@ -4064,6 +4191,11 @@ class ClosureEngine:
         ("anti_topography", "_handle_anti_topography"),
         ("bilinear_probe", "_handle_bilinear_probe"),
         ("tabular_scene", "_handle_tabular_scene"),
+        ("tessellation_tree", "_handle_tessellation_and_cartography"),
+        ("delayed_observation", "_handle_tessellation_and_cartography"),
+        ("interpretation_atlas", "_handle_tessellation_and_cartography"),
+        ("asymmetric_window", "_handle_tessellation_and_cartography"),
+        ("interference_striping", "_handle_tessellation_and_cartography"),
         ("simplicial_complex", "_handle_frontier"),
         ("filtration", "_handle_frontier"),
         ("pauli_generators", "_handle_frontier"),
@@ -4350,12 +4482,14 @@ def analyze(
 
 
 def showcase() -> dict[str, Any]:
-    """Run THE ONE at full potential: 4 Faces + AXIOMS Bridges + Hardware/Silicon + Collatz Dissolution."""
+    """Run THE ONE at full potential: 4 Faces + AXIOMS Bridges + Hardware/Silicon + Collatz + Unbounded Tessellation."""
     from .discrete import dissolve_collatz_operators
+    from .tessellation import audit_unbounded_tessellation_and_cartography
 
     sil = run_one_maximum_potential_showcase()
     collatz = dissolve_collatz_operators()
     anti = audit_anti_topography_principle()
+    tess = audit_unbounded_tessellation_and_cartography()
 
     samples = {
         "bf16_ordered": analyze({"b16_words": [0x3F7F, 0x3F80, 0x3F95, 0x4049]}),
@@ -4376,6 +4510,7 @@ def showcase() -> dict[str, Any]:
         "equation_aha": analyze("x + 1/7*x = 19"),
         "graph_holonomy": analyze([[0, 1, 5], [1, 2, 7], [0, 2, 14]]),
         "collatz_dissolve": analyze("collatz"),
+        "asymmetric_window_7_10": analyze({"asymmetric_window": {"m": 7, "b": 10}}),
     }
     all_packets_verified = all(v["packet"]["double_entry_verified"] for v in samples.values())
 
@@ -4384,6 +4519,7 @@ def showcase() -> dict[str, Any]:
         "silicon_engines": sil,
         "collatz_operators_dissolved": collatz,
         "anti_topography_gate": anti,
+        "unbounded_tessellation_and_cartography": tess,
         "unified_analyze_samples": {
             k: {
                 "modality": v["modality"],
@@ -4398,6 +4534,7 @@ def showcase() -> dict[str, Any]:
             sil["all_exact"]
             and collatz["all_exact"]
             and anti["all_exact"]
+            and tess["all_exact"]
             and all_packets_verified
         ),
     }

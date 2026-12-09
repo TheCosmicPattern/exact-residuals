@@ -3210,7 +3210,7 @@ def make_report_httpd(
                 self.wfile.write(html_bytes)
                 return
             if parsed.path == "/health":
-                self._send_json(200, {"status": "OK", "transition_edges": len(ClosureEngine.transition_table()), "lean_theorems": 51, "domains": tuple(PRCT_DOMAIN_PROFILES.keys())})
+                self._send_json(200, {"status": "OK", "transition_edges": len(ClosureEngine.transition_table()), "lean_theorems": 62, "domains": tuple(PRCT_DOMAIN_PROFILES.keys())})
                 return
             if parsed.path == "/api/domains":
                 qs = parse_qs(parsed.query)
@@ -3348,26 +3348,26 @@ def capabilities() -> dict[str, Any]:
             },
             {
                 "name": "Spectral Poles, Periodic Base-Shear, V4 & Timing/Control",
-                "summary": "Thiele/Jacobi rational poles, O(m) cyclotomic base-shear unblinding, flat-view stretch+curl, Klein-4 syzygies, arrival jitter & lag-flush stabilization.",
-                "python_api": ("analyze", "thiele_rational_aha", "v4_klein_projector_syzygy", "invert_base_shear_eq75", "analyze_flat_view_stretch", "analyze_timing_and_jitter_differentials"),
-                "cli_commands": ("perspective", "cyclotomic-shear", "timing-jitter", "analyze-residuals", "wrap-cleave", "postlinear"),
+                "summary": "Thiele/Jacobi rational poles, O(m) cyclotomic base-shear unblinding, asymmetric window resolution & flux, flat-view stretch+curl, Klein-4 syzygies, arrival jitter & lag-flush stabilization.",
+                "python_api": ("analyze", "thiele_rational_aha", "v4_klein_projector_syzygy", "invert_base_shear_eq75", "audit_asymmetric_window_resolution", "analyze_flat_view_stretch", "analyze_timing_and_jitter_differentials"),
+                "cli_commands": ("perspective", "tessellate", "cyclotomic-shear", "timing-jitter", "analyze-residuals", "wrap-cleave", "postlinear"),
             },
             {
                 "name": "Discrete Parity Codes, Streams & Collatz Order/Inverse",
-                "summary": "1.000x [8,4,4] EpochInverse O(1) journaling, Mersenne-61 associative file diffs, Golay [24,12,8], pure-order downward inversions & O(k) 2-adic Collatz inverse.",
-                "python_api": ("dissolve_collatz_operators", "collatz_pure_order_inversions", "collatz_2adic_valuation_inverse", "MersenneTessLocalizer", "EpochInverse844", "GapNotSpaceCodec", "golay24_encode"),
-                "cli_commands": ("automaton-256", "automaton-4096", "vision", "appose", "inspect collatz"),
+                "summary": "1.000x [8,4,4] EpochInverse O(1) journaling, Mersenne-61 associative file diffs, Golay [24,12,8], rank-free H_inf unbounded tessellation (UT0-UT8), pure-order downward inversions & O(k) 2-adic Collatz inverse.",
+                "python_api": ("dissolve_collatz_operators", "collatz_pure_order_inversions", "collatz_2adic_valuation_inverse", "check_delayed_observation_congruence", "audit_rankfree_bit_chart_ut6_ut7", "MersenneTessLocalizer", "EpochInverse844", "GapNotSpaceCodec", "golay24_encode"),
+                "cli_commands": ("tessellate", "automaton-256", "automaton-4096", "vision", "appose", "inspect collatz"),
             },
             {
-                "name": "Declarative Closure Graph, Cross-Domain Maps & Formal Proofs",
-                "summary": "Iterative 10-edge ClosureEngine, 21-blade PRCTSwissMultitool, 7-domain terminology lenses, interactive HTML/HTTP UI, optional 6-repo cross-ecosystem bridges, 97 Python suites & 51 zero-sorry Lean 4 theorems.",
-                "python_api": ("ClosureEngine", "PRCTSwissMultitool", "map_domains", "generate_report", "serve_report_http", "verify_all", "discover_ecosystem", "audit_ecosystem"),
-                "cli_commands": ("inspect --close", "analyze --close", "multitool", "cowork", "reveal", "engines", "report --map/--serve", "ecosystem", "verify --ecosystem"),
+                "name": "Declarative Closure Graph, Implicatory Cartography & Formal Proofs",
+                "summary": "Iterative 10-edge ClosureEngine, 21-blade PRCTSwissMultitool, Q160 typed interpretation atlases, open m-way interference striping, 7-domain terminology lenses, interactive HTML/HTTP UI, optional 6-repo cross-ecosystem bridges, 99 Python suites & 62 zero-sorry Lean 4 theorems.",
+                "python_api": ("ClosureEngine", "PRCTSwissMultitool", "audit_typed_interpretation_atlas", "audit_open_mway_interference_striping", "audit_unbounded_tessellation_and_cartography", "map_domains", "generate_report", "serve_report_http", "verify_all", "discover_ecosystem", "audit_ecosystem"),
+                "cli_commands": ("inspect --close", "analyze --close", "tessellate", "multitool", "cowork", "reveal", "engines", "report --map/--serve", "ecosystem", "verify --ecosystem"),
             },
         ),
         "domains": tuple(PRCT_DOMAIN_PROFILES.keys()),
         "transition_edges": len(ClosureEngine.transition_table()),
-        "lean_theorems": 51,
+        "lean_theorems": 62,
         "ecosystem": discover_ecosystem(),
     }
 

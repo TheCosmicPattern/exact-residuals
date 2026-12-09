@@ -5,7 +5,8 @@ This repository has been decomposed out of its monolithic prototype into the
 modular zero-dependency package ``relative_perspectives`` (see README.md & ARCHITECTURE.md).
 
 All original public APIs, internal CLI helpers, CLI subcommands, and verification suites
-(Suites 01-97, plus THE ONE unified facade, frontier solvers, and hardware/silicon engines) remain importable
+(Suites 01-99, plus THE ONE unified facade, unbounded nonsymmetric tessellation & implicatory
+cartography, frontier solvers, and hardware/silicon engines) remain importable
 and executable identically via ``PRCT_TOOL_a1.py`` or ``python3 -m relative_perspectives``.
 """
 from __future__ import annotations
@@ -20,6 +21,7 @@ from relative_perspectives.discrete import *  # noqa: F401,F403
 from relative_perspectives.tables import *  # noqa: F401,F403
 from relative_perspectives.geometry import *  # noqa: F401,F403
 from relative_perspectives.closure import *  # noqa: F401,F403
+from relative_perspectives.tessellation import *  # noqa: F401,F403
 from relative_perspectives.axioms_bridge import *  # noqa: F401,F403
 from relative_perspectives.frontiers import *  # noqa: F401,F403
 from relative_perspectives.silicon import *  # noqa: F401,F403
@@ -192,6 +194,22 @@ __all__ = [
     "v4_klein_projector_syzygy",
     "collatz_pure_order_inversions",
     "collatz_2adic_valuation_inverse",
+    # Unbounded Nonsymmetric Tessellation (UT0-UT8) & Implicatory Cartography
+    "RawLeaf",
+    "RawNode",
+    "ChordRecord",
+    "raw_eval",
+    "terminal_chord",
+    "verify_root_telescoping",
+    "check_delayed_observation_congruence",
+    "compare_reassociation_chords",
+    "trace_unbounded_self_feedback",
+    "h_inf_rankfree",
+    "audit_rankfree_bit_chart_ut6_ut7",
+    "audit_typed_interpretation_atlas",
+    "audit_asymmetric_window_resolution",
+    "audit_open_mway_interference_striping",
+    "audit_unbounded_tessellation_and_cartography",
 ]
 
 

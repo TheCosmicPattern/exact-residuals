@@ -51,6 +51,17 @@ import PRCTOne
 #print axioms PRCTOne.gram_3cycle_factorization
 #print axioms PRCTOne.miss_single_word_xor_recover
 #print axioms PRCTOne.inv_down_odd_exact
+#print axioms PRCTOne.ut1_tree_root_telescoping
+#print axioms PRCTOne.ut2_congruence_necessary
+#print axioms PRCTOne.ut2_congruence_sufficient
+#print axioms PRCTOne.ut3_reassociation_displacement
+#print axioms PRCTOne.ut4_dynamic_self_feedback_telescoping
+#print axioms PRCTOne.ut6_window7_complement_blind
+#print axioms PRCTOne.ut6_window7_xor_linear
+#print axioms PRCTOne.ut7_or_and_duality_window7
+#print axioms PRCTOne.ut7_add_counterexample_ut2_fails
+#print axioms PRCTOne.cartographic_window_flux_symmetric
+#print axioms PRCTOne.cartographic_window_flux_oriented
 
 def main : IO Unit :=
-  IO.println "Lean 4 PRCTOne kernel: all 51 core theorems verified (zero sorry, standard axioms only)."
+  IO.println "Lean 4 PRCTOne kernel: all 62 core theorems verified (zero sorry, standard axioms only)."

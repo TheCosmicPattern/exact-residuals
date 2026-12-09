@@ -1242,6 +1242,8 @@ def check_topography_necessity(kind: str, payload: Any) -> dict[str, Any]:
       - `"roots"`          : sequence of distinct rational roots
       - `"periodic_shear"` : `{"m": 6, "b": 2, "h": 1, "non_multiple_delta": 1}`
       - `"jacobian"`       : square rational matrix `J` (optional `{"J": ..., "metric_g": ...}`)
+      - `"delayed_observation"` : `{"obs_q": fn, "op_star": fn, "samples": [...]}` (UT2 congruence gate)
+      - `"atlas"`          : `{"vertices": [...], "edges": [...], "samples_by_vertex": {...}}` (Q160 path independence)
     """
     from .geometry import analyze_flat_view_stretch, compute_neighbor_gap_equipoise, hodge_helmholtz_graph_solve, sparse_cographic_fault_decode, verify_shear_zero_gamma_bridge
     from .tables import decompose_empirical_laws
@@ -1353,7 +1355,59 @@ def check_topography_necessity(kind: str, payload: Any) -> dict[str, Any]:
             },
         }
 
-    raise PRCTInputError(f"unsupported kind {kind!r}; choose table, network, roots, periodic_shear, or jacobian")
+    if k == "delayed_observation":
+        from .tessellation import check_delayed_observation_congruence
+
+        if not isinstance(payload, Mapping):
+            raise PRCTInputError("delayed_observation payload must be a mapping with 'obs_q', 'op_star', and 'samples'")
+        res = check_delayed_observation_congruence(
+            payload["obs_q"],
+            payload["op_star"],
+            payload["samples"],
+        )
+        congruent = bool(res["congruence_holds_on_samples"])
+        return {
+            "kind": "delayed_observation",
+            "negative_rendition": "UT2 delayed-observation congruence check: ker(q) invariance under binary composition",
+            "dispersed_whole_input": f"raw domain of {res['sample_count']} sample(s) across {res['fiber_count']} fiber(s) evaluated before terminal lens q",
+            "positive_form_fixed_by_negative_and_whole": congruent,
+            "ut2_congruence_passed": congruent,
+            "minimal_counterexample": res["minimal_counterexample"],
+            "verdict": "DISSUADE_ADDED_TOPOGRAPHY" if congruent else "MINIMAL_SURVIVING_RESIDUAL_ONLY",
+            "minimal_surviving_residual": None if congruent else {
+                "counterexample": res["minimal_counterexample"],
+                "rule": "UT2 forbids early collapse to q(raw); retain full raw relation and delay observation to output",
+            },
+        }
+
+    if k == "atlas":
+        from .tessellation import audit_typed_interpretation_atlas
+
+        if not isinstance(payload, Mapping):
+            raise PRCTInputError("atlas payload must be a mapping with 'vertices', 'edges', and 'samples_by_vertex'")
+        res = audit_typed_interpretation_atlas(
+            payload["vertices"],
+            payload["edges"],
+            payload["samples_by_vertex"],
+        )
+        commutes = bool(res["path_independent"])
+        return {
+            "kind": "atlas",
+            "negative_rendition": "Q160 parallel-route discrepancy vector and fiber-refinement check Eq(q) <= Eq(f)",
+            "dispersed_whole_input": f"{res['vertex_count']} typed chart(s), {res['edge_count']} edge(s), cycle rank {res['fundamental_cycle_rank']}",
+            "positive_form_fixed_by_negative_and_whole": commutes,
+            "parallel_route_pairs_checked": res["parallel_route_pairs_checked"],
+            "discrepancy_count": len(res["discrepancy_vector"]),
+            "verdict": "DISSUADE_ADDED_TOPOGRAPHY" if commutes else "MINIMAL_SURVIVING_RESIDUAL_ONLY",
+            "minimal_surviving_residual": None if commutes else {
+                "discrepancy_count": len(res["discrepancy_vector"]),
+                "discrepancy_vector": res["discrepancy_vector"],
+            },
+        }
+
+    raise PRCTInputError(
+        f"unsupported kind {kind!r}; choose table, network, roots, periodic_shear, jacobian, delayed_observation, or atlas"
+    )
 
 
 def audit_anti_topography_principle() -> dict[str, Any]:

@@ -1,4 +1,4 @@
-"""Exhaustive zero-dependency self-test harness (Suites 1-97) passing identically under python3 -O."""
+"""Exhaustive zero-dependency self-test harness (Suites 1-99) passing identically under python3 -O."""
 from __future__ import annotations
 
 import argparse
@@ -315,7 +315,7 @@ from .workbench import (
 )
 
 def run_self_test() -> dict[str, Any]:
-    """Execute 97 independent exact Z/Q verification suites."""
+    """Execute 99 independent exact Z/Q verification suites."""
     checks_passed = 0
     suites: list[dict[str, Any]] = []
 
@@ -3433,7 +3433,7 @@ def run_self_test() -> dict[str, Any]:
             and "updateGraph" in html_txt
             and "loadTrapsPreset" in html_txt
             and "GF16_CUBE" in html_txt
-            and "51 Lean 4 zero-sorry theorems" in html_txt,
+            and "62 Lean 4 zero-sorry theorems" in html_txt,
             "Interactive HTML5 BF16/Graph workbench markers missing",
         )
 
@@ -3656,7 +3656,7 @@ def run_self_test() -> dict[str, Any]:
                 with err:
                     got_404 = (err.code == 404)
             require(
-                h_json["status"] == "OK" and h_json["transition_edges"] == 10 and h_json["lean_theorems"] == 51
+                h_json["status"] == "OK" and h_json["transition_edges"] == 10 and h_json["lean_theorems"] == 62
                 and "PRCT_TRACE_INIT" in idx_html
                 and an_json["kind"] == "anti_topography_gate"
                 and len(an_json["trace_preview"]["steps"]) == 2
@@ -4181,6 +4181,208 @@ def run_self_test() -> dict[str, Any]:
         )
 
     run_suite("97_rh_transfer_gram_v4_and_collatz_pure_order_inverse", s97)
+
+    def s98() -> None:
+        # 98. Unbounded Nonsymmetric Tessellation (UT0-UT8): rank-free H_inf, delayed-observation congruence,
+        #     reassociation displacement, dynamic feedback, [7,4,3] terminal cylinder & germ factorization
+        from .tessellation import (
+            DEFAULT_BIT_OPS,
+            RawLeaf,
+            RawNode,
+            audit_rankfree_bit_chart_ut6_ut7,
+            check_delayed_observation_congruence,
+            compare_reassociation_chords,
+            exact_germ_order_ut8,
+            h_inf_rankfree,
+            terminal_chord_ratios,
+            trace_unbounded_self_feedback,
+            verify_root_telescoping,
+        )
+
+        xor_fn = lambda a, b: a ^ b
+
+        # 1. UT1 tree telescoping over rank-free H_inf
+        t_left = RawNode("add", RawNode("or", RawLeaf(35), RawLeaf(17)), RawLeaf(9))
+        t_right = RawNode("add", RawLeaf(35), RawNode("or", RawLeaf(17), RawLeaf(9)))
+        rec_l = verify_root_telescoping(t_left, DEFAULT_BIT_OPS, h_inf_rankfree, add_fn=xor_fn, sub_fn=xor_fn, zero=0)
+        rec_r = verify_root_telescoping(t_right, DEFAULT_BIT_OPS, h_inf_rankfree, add_fn=xor_fn, sub_fn=xor_fn, zero=0)
+        require(
+            rec_l["ut1_exact"] and rec_r["ut1_exact"] and rec_l["root_raw"] == 60 and rec_r["root_raw"] == 60,
+            "UT1 tree root telescoping failed",
+        )
+
+        # 2. UT2 delayed-observation congruence gate (XOR passes; ADD fails with explicit counterexample)
+        dom16 = tuple(range(16))
+        ut2_xor = check_delayed_observation_congruence(h_inf_rankfree, DEFAULT_BIT_OPS["xor"], dom16)
+        ut2_add = check_delayed_observation_congruence(h_inf_rankfree, DEFAULT_BIT_OPS["add"], dom16)
+        require(
+            ut2_xor["congruence_holds_on_samples"] is True
+            and ut2_xor["minimal_counterexample"] is None
+            and ut2_add["congruence_holds_on_samples"] is False
+            and ut2_add["minimal_counterexample"] is not None,
+            "UT2 congruence gate (XOR pass vs ADD failing twin) failed",
+        )
+
+        # 3. UT3 reassociation displacement (associative route retention vs non-associative endpoint shift)
+        t_add_l = RawNode("add", RawNode("add", RawLeaf(3), RawLeaf(5)), RawLeaf(7))
+        t_add_r = RawNode("add", RawLeaf(3), RawNode("add", RawLeaf(5), RawLeaf(7)))
+        re_assoc = compare_reassociation_chords(t_add_l, t_add_r, DEFAULT_BIT_OPS, h_inf_rankfree, add_fn=xor_fn, sub_fn=xor_fn, zero=0)
+        t_nand_l = RawNode("nand", RawNode("nand", RawLeaf(1), RawLeaf(2)), RawLeaf(3))
+        t_nand_r = RawNode("nand", RawLeaf(1), RawNode("nand", RawLeaf(2), RawLeaf(3)))
+        re_nonassoc = compare_reassociation_chords(t_nand_l, t_nand_r, DEFAULT_BIT_OPS, h_inf_rankfree, add_fn=xor_fn, sub_fn=xor_fn, zero=0)
+        require(
+            re_assoc["ut3_exact"]
+            and re_assoc["endpoint_invariant"] is True
+            and re_assoc["route_retained_despite_endpoint_invariance"] is True
+            and re_nonassoc["ut3_exact"]
+            and re_nonassoc["endpoint_invariant"] is False,
+            "UT3 reassociation route retention / non-associative shift failed",
+        )
+
+        # 4. UT4 dynamic unbounded self-feedback & UT5 exact chord ratios
+        op_cycle = ("xor", "or", "and", "nand", "add")
+        step_specs = [
+            (op_cycle[j % 5], DEFAULT_BIT_OPS[op_cycle[j % 5]], (lambda s, jj=j: ((s ^ (jj * 7)) & 31) - 16))
+            for j in range(25)
+        ]
+        fb = trace_unbounded_self_feedback(-11, step_specs, h_inf_rankfree, add_fn=xor_fn, sub_fn=xor_fn)
+        ratios = terminal_chord_ratios(
+            fb["chord_trace"],
+            {"add_steps": lambda ch: ch.op == "add", "nonzero_defect": lambda ch: ch.defect != 0},
+        )
+        require(
+            fb["ut4_exact_every_step"]
+            and fb["steps_executed"] == 25
+            and ratios["internal_count"] == 25
+            and ratios["ratios"]["add_steps"]["ratio"] == Fraction(5, 25),
+            "UT4 self-feedback telescoping or UT5 chord ratio failed",
+        )
+
+        # 5. UT6-UT7 rank-free bit chart: [7,4,3] is terminal cylinder of H_inf; all 5 ops + full GF(2) spans
+        u67 = audit_rankfree_bit_chart_ut6_ut7()
+        require(
+            u67["all_exact"]
+            and u67["window7_is_hamming743_cylinder"]
+            and u67["window7_complement_blind"]
+            and u67["ut6_complement_invariant"]
+            and u67["ut2_non_xor_forbid_observation_recursion"]
+            and u67["spans_exact"]
+            and u67["defect_gf2_spans"]["xor"] == 0,
+            "UT6-UT7 rank-free bit chart / [7,4,3] terminal cylinder audit failed",
+        )
+
+        # 6. UT8a exact germ factorization + ClosureEngine & Anti-Topography Gate wiring
+        germ = exact_germ_order_ut8([3, -2, 5, 1], 4)
+        an_tree = analyze({"tessellation_tree": t_left})
+        an_ut2_bad = analyze({"delayed_observation": {"obs_q": h_inf_rankfree, "op_star": DEFAULT_BIT_OPS["add"], "samples": dom16}})
+        at_ut2_ok = check_topography_necessity("delayed_observation", {"obs_q": h_inf_rankfree, "op_star": DEFAULT_BIT_OPS["xor"], "samples": dom16})
+        at_ut2_bad = check_topography_necessity("delayed_observation", {"obs_q": h_inf_rankfree, "op_star": DEFAULT_BIT_OPS["add"], "samples": dom16})
+        require(
+            germ["germ_factorization_exact"]
+            and an_tree["packet"]["double_entry_verified"] and an_tree["persistence"] == Persistence.CLOSED
+            and an_ut2_bad["packet"]["double_entry_verified"] and an_ut2_bad["persistence"] == Persistence.INCOMPATIBLE
+            and at_ut2_ok["verdict"] == "DISSUADE_ADDED_TOPOGRAPHY"
+            and at_ut2_bad["verdict"] == "MINIMAL_SURVIVING_RESIDUAL_ONLY",
+            "UT8a germ or ClosureEngine/Anti-Topography delayed_observation wiring failed",
+        )
+
+    run_suite("98_unbounded_nonsymmetric_tessellation_ut0_to_ut8", s98)
+
+    def s99() -> None:
+        # 99. Implicatory Cartography: Q160 typed interpretation atlas, asymmetric (ell_-, ell_+) window resolution,
+        #     unequal-window flux, covariant [7,4,3] window transport + frozen-H twin, & C09 open m-way striping
+        from .tessellation import (
+            audit_asymmetric_window_resolution,
+            audit_unbounded_tessellation_and_cartography,
+        )
+
+        # 1. Full combined audit (UT0-UT8 + Q160 + (7,10) asymmetric window + C09 4-way striping)
+        full_ut = audit_unbounded_tessellation_and_cartography()
+        require(
+            full_ut["all_exact"]
+            and full_ut["ut1_root_telescoping"]["ut1_exact"]
+            and full_ut["ut2_congruence_gate"]["xor_admissible"]["congruence_holds_on_samples"]
+            and not full_ut["ut2_congruence_gate"]["add_rejected_twin"]["congruence_holds_on_samples"]
+            and full_ut["ut3_reassociation"]["both_exact"]
+            and full_ut["ut4_self_feedback"]["ut4_exact_every_step"]
+            and full_ut["ut5_terminal_ratios"]["internal_count"] == 25
+            and full_ut["ut6_ut7_rankfree_chart"]["all_exact"]
+            and full_ut["ut8_germ_order"]["germ_factorization_exact"]
+            and full_ut["q160_typed_atlas"]["commuting_diamond"]["path_independent"]
+            and not full_ut["q160_typed_atlas"]["noncommuting_twin"]["path_independent"]
+            and full_ut["asymmetric_window_resolution"]["all_exact"]
+            and full_ut["c09_open_mway_striping"]["asymmetric_determined"]["shrinks_past_triad"]
+            and full_ut["c09_open_mway_striping"]["polarity_conflict_twin"]["target_relative_defect_count"] == 1,
+            "Combined unbounded tessellation & implicatory cartography audit failed",
+        )
+
+        # 2. Asymmetric window (7, 10) specifics: 3 forward vs 8 backward, flux, det, covariant [7,4,3] vs frozen-H twin
+        aw = audit_asymmetric_window_resolution(m=7, b=10)
+        require(
+            aw["forward_contacts_to_resolve_phase"] == 3
+            and aw["backward_contacts_to_resolve_phase"] == 8
+            and aw["asymmetric_direction_disambiguation"] is True
+            and aw["stabilizer_exact"] is True
+            and aw["unequal_window_flux"]["both_flux_identities_exact"] is True
+            and aw["determinants"]["abs_det_law_exact"] is True
+            and abs(aw["determinants"]["det_X"]) == 7
+            and abs(aw["determinants"]["det_Y"]) == 3
+            and aw["determinants"]["scaled_2m_2b_det_twin"] == 0
+            and aw["covariant_743_window_transport"]["covariant_743_transport_exact"] is True
+            and aw["covariant_743_window_transport"]["frozen_h_failing_twin_disagrees"] is True,
+            "Asymmetric (7, 10) window resolution / flux / covariant transport check failed",
+        )
+
+        # 3. Q160 typed interpretation atlas via ClosureEngine & Anti-Topography Gate (commuting vs non-commuting twin)
+        verts_q = ["A", "B", "C", "D"]
+        edges_ok = [
+            {"id": "ab", "u": "A", "v": "B", "map": lambda x: x + 2, "retained": ["mod4"], "forgotten": []},
+            {"id": "bd", "u": "B", "v": "D", "map": lambda x: x % 4, "retained": ["mod4"], "forgotten": ["quotient"]},
+            {"id": "ac", "u": "A", "v": "C", "map": lambda x: x % 4, "retained": ["mod4"], "forgotten": ["quotient"]},
+            {"id": "cd", "u": "C", "v": "D", "map": lambda x: (x + 2) % 4, "retained": ["mod4"], "forgotten": []},
+        ]
+        edges_bad = [
+            {"id": "ab", "u": "A", "v": "B", "map": lambda x: x + 1, "retained": ["parity"], "forgotten": []},
+            {"id": "bd", "u": "B", "v": "D", "map": lambda x: x % 4, "retained": ["mod4"], "forgotten": ["quotient"]},
+            {"id": "ac", "u": "A", "v": "C", "map": lambda x: x % 2, "retained": ["parity"], "forgotten": ["bit1", "quotient"]},
+            {"id": "cd", "u": "C", "v": "D", "map": lambda x: (x + 1) % 4, "retained": ["parity"], "forgotten": []},
+        ]
+        samp_q = {"A": list(range(8))}
+        an_atlas_ok = analyze({"interpretation_atlas": {"vertices": verts_q, "edges": edges_ok, "samples_by_vertex": samp_q}})
+        an_atlas_bad = analyze({"interpretation_atlas": {"vertices": verts_q, "edges": edges_bad, "samples_by_vertex": samp_q}})
+        at_atlas_ok = check_topography_necessity("atlas", {"vertices": verts_q, "edges": edges_ok, "samples_by_vertex": samp_q})
+        at_atlas_bad = check_topography_necessity("atlas", {"vertices": verts_q, "edges": edges_bad, "samples_by_vertex": samp_q})
+        require(
+            an_atlas_ok["persistence"] == Persistence.CLOSED
+            and an_atlas_bad["persistence"] == Persistence.DISPLACEABLE
+            and at_atlas_ok["verdict"] == "DISSUADE_ADDED_TOPOGRAPHY"
+            and at_atlas_bad["verdict"] == "MINIMAL_SURVIVING_RESIDUAL_ONLY",
+            "Q160 atlas ClosureEngine / Anti-Topography Gate separation failed",
+        )
+
+        # 4. C09 open m-way interference striping (4 stripings shrink strictly past triad + polarity-conflict twin)
+        strip4 = [
+            [0, 0, 0, 1, 1],
+            [0, 0, 1, 0, 1],
+            [0, 0, 1, 1, 0],
+            [0, 1, 0, 0, 0],
+        ]
+        an_strip = analyze({"interference_striping": {"binary_stripings": strip4, "target_values": ["t0", "t1", "t2", "t3", "t4"]}})
+        an_strip_bad = analyze({"interference_striping": {"binary_stripings": [r + [1] for r in strip4], "target_values": ["t0", "t1", "t2", "t3", "t4", "t5"]}})
+        an_aw = analyze({"asymmetric_window": {"m": 7, "b": 10}})
+        require(
+            an_strip["packet"]["double_entry_verified"]
+            and an_strip["persistence"] == Persistence.CLOSED
+            and an_strip["details"]["striping_count_m"] == 4
+            and an_strip["details"]["shrinks_past_triad"] is True
+            and an_strip_bad["persistence"] == Persistence.DISPLACEABLE
+            and an_strip_bad["details"]["target_relative_defect_count"] == 1
+            and an_aw["packet"]["double_entry_verified"]
+            and an_aw["persistence"] == Persistence.CLOSED,
+            "C09 open m-way striping or asymmetric_window ClosureEngine check failed",
+        )
+
+    run_suite("99_implicatory_cartography_q160_asymmetric_window_and_mway_striping", s99)
 
     return {
         "status": "ALL_PASS",

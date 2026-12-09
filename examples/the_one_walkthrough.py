@@ -249,7 +249,7 @@ def main() -> int:
     sc = showcase()
     _check(sc["all_exact"], "showcase() failed")
     print(f"ALL_EXACT={sc['all_exact']} | Unified modalities={len(sc['unified_analyze_samples'])}")
-    print("Formal kernel check     : python3 -B -O -m relative_perspectives verify (97 suites + 51 Lean 4 theorems)")
+    print("Formal kernel check     : python3 -B -O -m relative_perspectives verify (99 suites + 62 Lean 4 theorems)")
     print("Interactive web UI      : python3 -B -O -m relative_perspectives report --serve")
     print("Cross-domain map CLI    : python3 -B -O -m relative_perspectives report --map")
     return 0

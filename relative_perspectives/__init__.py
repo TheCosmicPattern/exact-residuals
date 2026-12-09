@@ -7,11 +7,11 @@ Everyday high-level workflow (zero external dependencies):
   * `causal_effect(...)`   — Detect Simpson reversals & compute exact backdoor P(Y | do(X))
   * `protect_weights(...)` — Compress BF16/float rows (Wind13) + arm zero-RAM SECDED bit-flip healing
   * `generate_report(...)` — Emit standalone interactive HTML explorer + diagnostics
-  * `verify_all()`         — Run all 97 exact Z/Q verification suites (paired with failing twins)
+  * `verify_all()`         — Run all 99 exact Z/Q verification suites (paired with failing twins)
 
 Lower-level unified engines & modular layers:
   * `analyze` / `ClosureEngine` / `showcase` (`one`)
-  * `tables` (I) | `discrete` (II) | `geometry` (III) | `closure` (IV) | `axioms_bridge` | `silicon`
+  * `tessellation` (UT0-UT8 & Implicatory Cartography) | `tables` (I) | `discrete` (II) | `geometry` (III) | `closure` (IV) | `axioms_bridge` | `silicon`
 """
 from __future__ import annotations
 
@@ -119,12 +119,13 @@ if TYPE_CHECKING:
     )
 
 _LAZY_SUBMODULES: frozenset[str] = frozenset(
-    ("_html_ui", "axioms_bridge", "closure", "discrete", "ecosystem", "frontiers", "geometry", "one", "silicon", "tables", "verify", "workbench")
+    ("_html_ui", "axioms_bridge", "closure", "discrete", "ecosystem", "frontiers", "geometry", "one", "silicon", "tables", "tessellation", "verify", "workbench")
 )
 
 _COMPAT_EXPORT_MODULES: tuple[str, ...] = (
     "one",
     "workbench",
+    "tessellation",
     "tables",
     "discrete",
     "geometry",
@@ -139,6 +140,22 @@ _COMPAT_EXPORT_MODULES: tuple[str, ...] = (
 )
 
 _LAZY_SYMBOLS: dict[str, tuple[str, str]] = {
+    # tessellation (UT0-UT8 & Implicatory Cartography)
+    "ChordRecord": ("tessellation", "ChordRecord"),
+    "RawLeaf": ("tessellation", "RawLeaf"),
+    "RawNode": ("tessellation", "RawNode"),
+    "audit_asymmetric_window_resolution": ("tessellation", "audit_asymmetric_window_resolution"),
+    "audit_open_mway_interference_striping": ("tessellation", "audit_open_mway_interference_striping"),
+    "audit_rankfree_bit_chart_ut6_ut7": ("tessellation", "audit_rankfree_bit_chart_ut6_ut7"),
+    "audit_typed_interpretation_atlas": ("tessellation", "audit_typed_interpretation_atlas"),
+    "audit_unbounded_tessellation_and_cartography": ("tessellation", "audit_unbounded_tessellation_and_cartography"),
+    "check_delayed_observation_congruence": ("tessellation", "check_delayed_observation_congruence"),
+    "compare_reassociation_chords": ("tessellation", "compare_reassociation_chords"),
+    "h_inf_rankfree": ("tessellation", "h_inf_rankfree"),
+    "raw_eval": ("tessellation", "raw_eval"),
+    "terminal_chord": ("tessellation", "terminal_chord"),
+    "trace_unbounded_self_feedback": ("tessellation", "trace_unbounded_self_feedback"),
+    "verify_root_telescoping": ("tessellation", "verify_root_telescoping"),
     # frontiers (cross-disk mathematical findings)
     "audit_quantum_stabilizer": ("frontiers", "audit_quantum_stabilizer"),
     "collatz_2adic_valuation_inverse": ("frontiers", "collatz_2adic_valuation_inverse"),
@@ -331,6 +348,23 @@ __all__ = [
     "v4_klein_projector_syzygy",
     "collatz_pure_order_inversions",
     "collatz_2adic_valuation_inverse",
+    # Unbounded nonsymmetric tessellation (UT0-UT8) & implicatory cartography (Q160)
+    "RawLeaf",
+    "RawNode",
+    "ChordRecord",
+    "deviation_word",
+    "h_inf_rankfree",
+    "h_inf_window",
+    "terminal_chord",
+    "verify_root_telescoping",
+    "check_delayed_observation_congruence",
+    "compare_reassociation_chords",
+    "trace_unbounded_self_feedback",
+    "audit_rankfree_bit_chart_ut6_ut7",
+    "audit_typed_interpretation_atlas",
+    "audit_asymmetric_window_resolution",
+    "audit_open_mway_interference_striping",
+    "audit_unbounded_tessellation_and_cartography",
     # Hardware / ML compression & ECC
     "Wind13Codec",
     "BF16SecdedInplace",
@@ -346,6 +380,7 @@ __all__ = [
     "discrete",
     "geometry",
     "closure",
+    "tessellation",
     "axioms_bridge",
     "frontiers",
     "silicon",

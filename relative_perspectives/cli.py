@@ -457,9 +457,66 @@ def _format_summary(cmd: Optional[str], data: Any) -> str:
                 f"rotation={ft.get('pure_rotation_jacobian_verdict')} "
                 f"(separates={ft.get('separates_gratuitous_from_genuine')})"
             )
+        ut = data.get("unbounded_tessellation_and_cartography")
+        if isinstance(ut, dict):
+            aw = ut.get("asymmetric_window_resolution", {})
+            ut1 = ut.get("ut1_root_telescoping", {})
+            ut2 = ut.get("ut2_congruence_gate", {})
+            ut8 = ut.get("ut8_germ_order", {})
+            q1 = ut.get("q160_typed_atlas", {})
+            st_c = ut.get("c09_open_mway_striping", {}).get("asymmetric_determined", {})
+            ut2_ok = bool(
+                ut2.get("xor_admissible", {}).get("congruence_holds_on_samples")
+                and not ut2.get("add_rejected_twin", {}).get("congruence_holds_on_samples", True)
+            )
+            q1_twin = not q1.get("noncommuting_twin", {}).get("path_independent", True)
+            lines.append(
+                f"  tessellation : all_exact={ut.get('all_exact')} | "
+                f"UT1/UT2/UT8={ut1.get('ut1_exact')}/{ut2_ok}/{ut8.get('germ_factorization_exact')} | "
+                f"asym({aw.get('m')},{aw.get('b')})=fwd:{aw.get('forward_contacts_to_resolve_phase')}/bwd:{aw.get('backward_contacts_to_resolve_phase')} | "
+                f"Q160_twin={q1_twin} | "
+                f"C09_mway={st_c.get('shrinks_past_triad')}"
+            )
         if len(lines) == 1:
             for k, v in data.items():
                 lines.append(f"  {k}: all_exact={v.get('all_exact') if isinstance(v, dict) else v}")
+        return "\n".join(lines)
+
+    if cmd == "tessellate":
+        lines.append(f"  all_exact    : {data.get('all_exact')}")
+        u67 = data.get("ut6_ut7_rankfree_chart") or data.get("ut6_ut7_rankfree_bit_chart")
+        if isinstance(u67, dict):
+            lines.append(
+                f"  UT6/UT7      : window7=[7,4,3]_cylinder={u67.get('window7_is_hamming743_cylinder')} | "
+                f"complement_blind={u67.get('window7_complement_blind')} | "
+                f"op_spans={u67.get('defect_gf2_spans')} | non_xor_forbids_UT2={u67.get('ut2_non_xor_forbid_observation_recursion')}"
+            )
+        aw = data.get("asymmetric_window_resolution")
+        if isinstance(aw, dict):
+            cv = aw.get("covariant_743_window_transport") or {}
+            fl = aw.get("unequal_window_flux") or {}
+            dt = aw.get("determinants") or {}
+            lines.append(
+                f"  asym_window  : ({aw.get('m')},{aw.get('b')}) fwd={aw.get('forward_contacts_to_resolve_phase')} vs bwd={aw.get('backward_contacts_to_resolve_phase')} | "
+                f"flux_exact={fl.get('both_flux_identities_exact')} | det_exact={dt.get('abs_det_law_exact')} | "
+                f"covariant_743={cv.get('covariant_743_transport_exact')} (frozen_H_disagrees={cv.get('frozen_h_failing_twin_disagrees')})"
+            )
+        q1 = data.get("q160_typed_atlas")
+        if isinstance(q1, dict):
+            lines.append(
+                f"  Q160_atlas   : commuting_ok={q1.get('commuting_diamond', {}).get('path_independent')} | "
+                f"noncommuting_twin_detected={not q1.get('noncommuting_twin', {}).get('path_independent', True)}"
+            )
+        c09 = data.get("c09_open_mway_striping")
+        if isinstance(c09, dict):
+            c_ok = c09.get("asymmetric_determined", {})
+            c_tw = c09.get("polarity_conflict_twin", {})
+            lines.append(
+                f"  C09_striping : {c_ok.get('striping_count_m')}-way ties={c_ok.get('prefix_tie_pairs_by_m')} | "
+                f"shrinks_past_triad={c_ok.get('shrinks_past_triad')} | "
+                f"no_labels_ok={c_ok.get('target_determined_without_absolute_labels')} | "
+                f"polarity_twin_defects={c_tw.get('target_relative_defect_count')}"
+            )
         return "\n".join(lines)
 
     if cmd == "aha":
@@ -677,7 +734,7 @@ def _print_welcome_guide() -> None:
         "  causal <csv> -t X -o Y  Detect Simpson reversals & pairwise XOR confounders with exact P(Y | do(X))\n"
         "  weights [target]        Bit-exact Wind13 BF16 compression, partner-LSB SECDED healing, .safetensors scan\n"
         "  report [--map|--serve]  Launch interactive local UI (`--serve`), HTML explorer, or concept map (`--map`)\n"
-        "  verify [--lean|--ecosystem]  Run 97 Python suites (41,068 checks), 51 Lean 4 theorems, or benchmarks\n"
+        "  verify [--lean|--ecosystem]  Run 99 Python suites, 62 Lean 4 theorems, or benchmarks\n"
         "  capabilities            Browse all 7 capability pillars & domain mappings (add `--help` for specialist solvers)\n"
         "  ecosystem [--discover]  Discover & cross-verify sibling repos (AXIOMS, kernels, dossiers, prism)\n"
     )
@@ -689,7 +746,8 @@ _CLI_EPILOG = """Specialist Solvers & Engines (directly runnable with `<cmd> --h
     inspect <json>     Also auto-routes simplicial Z-torsion/cup, persistent homology, Pauli stabilizers,
                        Tutte polynomials, tropical cycle-means, Q-LLL, Theorem T transfer, Gram loops, V4, Collatz 2-adic inverse
     aha                Inline Egyptian heap, projective Mobius 3-trial & Thiele poles
-    perspective        Flat-view stretch/curl, blind rings, equipoise, Hankel & seam discriminant
+    perspective        Flat-view stretch/curl, blind rings, equipoise, Hankel, seam discriminant & tessellation
+    tessellate         Unbounded nonsymmetric tessellation (UT0-UT8), Q160 atlas, asymmetric windows & m-way striping
     cyclotomic-shear   O(m) periodic base-shear recovery & Dirichlet Green's carry kernel
     timing-jitter      Arrival jitter, 8-lane cycle slips, carry wander & lag-flush control
     postlinear         Mobius/Thiele/power, 2-jet curl, SO(3,Q) holonomy & tropical creases
@@ -742,7 +800,7 @@ def build_parser(*, show_all: bool = False) -> argparse.ArgumentParser:
         epilog=_CLI_EPILOG,
     )
     p.add_argument("--help-all", action="store_true", help="Expand full argparse option listings for all specialist subcommands")
-    p.add_argument("--self-test", action="store_true", help=_h("Run all 97 verification suites (each with failing twins, plus Suite 72 showcase illustrations and Suite 74 bookkeeping checks)"))
+    p.add_argument("--self-test", action="store_true", help=_h("Run all 99 verification suites (each with failing twins, plus Suite 72 showcase illustrations and Suite 74 bookkeeping checks)"))
     p.add_argument("--json", action="store_true", help=_h("Emit machine-readable JSON for --self-test"))
     p.add_argument("--summary", action="store_true", help=_h("Print concise summary verdict for legacy JSON commands"))
     sub = p.add_subparsers(
@@ -796,7 +854,7 @@ def build_parser(*, show_all: bool = False) -> argparse.ArgumentParser:
     s_cap = sub.add_parser("capabilities", help="Show the full 7-pillar capability catalog across Python API & CLI commands")
     s_cap.add_argument("--json", action="store_true", default=False, help="Emit raw JSON")
 
-    s_vr = sub.add_parser("verify", help="Run all 97 Python suites, 51 Lean 4 theorems, benchmarks, or optional companion checks")
+    s_vr = sub.add_parser("verify", help="Run all 99 Python suites, 62 Lean 4 theorems, benchmarks, or optional companion checks")
     s_vr.add_argument("--python", action="store_true", help="Run only the Python exact Z/Q verification suites")
     s_vr.add_argument("--lean", action="store_true", help="Run only the Lean 4 PRCTOne proof check")
     s_vr.add_argument("--benchmarks", action="store_true", help="Run UC Berkeley 1973, Charig 1986 & sharded BF16 benchmark suite")
@@ -822,7 +880,7 @@ def build_parser(*, show_all: bool = False) -> argparse.ArgumentParser:
     s_rp.add_argument("--json", action="store_true", default=False, help="Emit raw JSON")
 
     # --- Legacy & expert subcommands (hidden from default `--help`, visible with `--help-all`) ---
-    s_st = _lsub("self-test", "Run all 97 verification suites (failing twins, plus Suite 72 illustrations and Suite 74 bookkeeping checks)")
+    s_st = _lsub("self-test", "Run all 99 verification suites (failing twins, plus Suite 72 illustrations and Suite 74 bookkeeping checks)")
     s_st.add_argument("--json", action="store_true")
 
     s_an = _lsub("analyze", "Legacy Push/Pop analyzer over any file, JSON, graph, table, equation, BF16, ECC, AXIOMS, or Collatz")
@@ -1081,7 +1139,16 @@ def build_parser(*, show_all: bool = False) -> argparse.ArgumentParser:
     s_per.add_argument("--seam-extra", default="7", help="Comma-separated extra real atoms for --seam-center (default: 7)")
     s_per.add_argument("--shear-bridge", default=None, help="M:B:H or M:B:H:DELTA spec verifying pointwise Gamma_m == 0 base-shear bridge")
     s_per.add_argument("--anti-topography", action="store_true", help="Run the Anti-Topography Gate (Negative Rendition + Dispersed Whole vs. added topography)")
+    s_per.add_argument("--tessellation", action="store_true", help="Run the Unbounded Nonsymmetric Tessellation (UT0-UT8) & Implicatory Cartography (Q160/asymmetric/C09) audit")
     s_per.add_argument("--json", action="store_true", default=True)
+
+    s_ts = _lsub("tessellate", "Unbounded nonsymmetric tessellation (UT0-UT8), Q160 typed atlas, asymmetric (ell_-,ell_+) window & open m-way striping")
+    s_ts.add_argument("--ut6-ut7", action="store_true", help="Run UT6-UT7 rank-free bit chart & [7,4,3] terminal cylinder audit")
+    s_ts.add_argument("--asymmetric", action="store_true", help="Run asymmetric (m,b) window resolution, flux, determinant & covariant [7,4,3] transport audit")
+    s_ts.add_argument("--m", type=int, default=7, help="Modulus m for asymmetric window resolution (default: 7)")
+    s_ts.add_argument("--b", type=int, default=10, help="Base b for asymmetric window resolution (default: 10)")
+    s_ts.add_argument("--all", action="store_true", help="Run full UT0-UT8 + Q160 + asymmetric window + C09 m-way striping audit")
+    s_ts.add_argument("--json", action="store_true", default=True)
     for _sp in sub.choices.values():
         _sp.add_argument("--summary", action="store_true", help=_h("Print concise human-readable terminal verdict"))
     return p
@@ -1108,7 +1175,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     elif raw_argv and raw_argv[0] in ("hunt", "disk-engines"):
         raw_argv[0] = "engines"
     # Allow negative leading number lists (e.g. "-7/3,0,11/5") as positional input or value-flag args
-    if raw_argv and raw_argv[0] in ("inspect", "solve", "weights", "analyze", "silicon", "analyze-residuals", "wrap-cleave", "cowork", "cyclotomic-shear", "holonomy-mesh", "timing-jitter", "glossary", "multitool", "aha", "appose", "postlinear", "vision", "engines", "reveal", "perspective") and "--" not in raw_argv:
+    if raw_argv and raw_argv[0] in ("inspect", "solve", "weights", "analyze", "silicon", "analyze-residuals", "wrap-cleave", "cowork", "cyclotomic-shear", "holonomy-mesh", "timing-jitter", "glossary", "multitool", "aha", "appose", "postlinear", "vision", "engines", "reveal", "perspective", "tessellate") and "--" not in raw_argv:
         value_flags = {
             "--cov", "--summary-p", "--mode", "--step", "--x-nodes", "--rational-pq",
             "--target", "--key", "--rhs", "--tensor", "--out", "--input",
@@ -2156,9 +2223,16 @@ def _dispatch_cli(parser: argparse.ArgumentParser, args: argparse.Namespace, *, 
             )
         if args.anti_topography:
             out_per["anti_topography_gate"] = audit_anti_topography_principle()
+        if args.tessellation:
+            from .tessellation import audit_unbounded_tessellation_and_cartography
+
+            out_per["unbounded_tessellation_and_cartography"] = audit_unbounded_tessellation_and_cartography()
         if not out_per:
+            from .tessellation import audit_unbounded_tessellation_and_cartography
+
             out_per = {
                 "anti_topography_gate": audit_anti_topography_principle(),
+                "unbounded_tessellation_and_cartography": audit_unbounded_tessellation_and_cartography(),
                 "nine_harmonic_perspectives": verify_nine_harmonic_perspective_laws(),
                 "continuous_seam_and_hankel": verify_continuous_seam_and_hankel_substance_relation(),
                 "spectral_seam_thiele_discriminant": audit_spectral_seam_thiele_discriminant(),
@@ -2166,6 +2240,34 @@ def _dispatch_cli(parser: argparse.ArgumentParser, args: argparse.Namespace, *, 
             }
         _emit(out_per)
         return 0
+
+    if args.cmd == "tessellate":
+        from .tessellation import (
+            audit_asymmetric_window_resolution,
+            audit_rankfree_bit_chart_ut6_ut7,
+            audit_unbounded_tessellation_and_cartography,
+        )
+
+        run_all_ts = args.all or not any((args.ut6_ut7, args.asymmetric))
+        if run_all_ts:
+            out_ts = audit_unbounded_tessellation_and_cartography()
+            if (args.m, args.b) != (7, 10):
+                out_ts["asymmetric_window_resolution"] = audit_asymmetric_window_resolution(m=args.m, b=args.b)
+                out_ts["all_exact"] = bool(out_ts["all_exact"] and out_ts["asymmetric_window_resolution"]["all_exact"])
+        else:
+            out_ts = {}
+            ok_ts = True
+            if args.ut6_ut7:
+                u67 = audit_rankfree_bit_chart_ut6_ut7()
+                out_ts["ut6_ut7_rankfree_bit_chart"] = u67
+                ok_ts = ok_ts and bool(u67["all_exact"])
+            if args.asymmetric:
+                aw = audit_asymmetric_window_resolution(m=args.m, b=args.b)
+                out_ts["asymmetric_window_resolution"] = aw
+                ok_ts = ok_ts and bool(aw["all_exact"])
+            out_ts["all_exact"] = ok_ts
+        _emit(out_ts)
+        return 0 if out_ts.get("all_exact", True) else 1
 
     parser.print_help()
     return 0

@@ -49,7 +49,7 @@ Exact Residuals — Four Everyday Shortcuts Caught Live
 | **Tabular data & causal audits** (Simpson's paradox, pairwise XOR confounders, CSV key breaks) | `python3 -m exact_residuals causal study.csv -t drug -o recovery` | `causal_effect(...)`, `stream_table_audit(...)`, `compare(left, right)` |
 | **Exact solvers & sensor graphs** ($\mathbb{Z}$-torsion, zero-smear cut faults, edge bounds) | `python3 -m exact_residuals solve "2x + 4y = 1; 6y = 6"` | `solve(...)`, `inspect(...)`, `hodge_helmholtz_graph_solve(...)` |
 | **Neural weights & `.safetensors`** (bit-exact `Wind13`, `0`-added-RAM SECDED ECC, sharded diffing) | `python3 -m exact_residuals weights --demo` | `protect_weights(...)`, `heal_weights(...)`, `audit_safetensors_weights(...)` |
-| **Numerical bounds, binaries & formal math** (interval guards, byte bisection, Simplicial Hodge, LLL, Hensel) | `python3 -m exact_residuals report --serve` | `check_interval(...)`, `compare(bin1, bin2)`, `relative_perspectives.frontiers` |
+| **Numerical bounds, binaries & formal math** (interval guards, byte bisection, Unbounded Tessellation UT0–UT8, Simplicial Hodge, LLL, Hensel) | `python3 -m exact_residuals tessellate --all --summary` | `check_interval(...)`, `audit_unbounded_tessellation_and_cartography()`, `relative_perspectives.frontiers` |
 
 **Interactive browser workbench (`0` JS/Python dependencies):** Run `python3 -B -O -m exact_residuals report --serve` to play with all six traps interactively with live sliders, cycle graphs, and BF16 bit flips.
 
@@ -125,7 +125,7 @@ Following the empirical standard of sibling C99 repository [`TheCosmicPattern/ke
 ## Verify Everything Locally (Python + Lean 4)
 
 ```bash
-# Run all 97 verification suites (41,068 checks, non-strippable under -B -O)
+# Run all 99 verification suites (non-strippable under -B -O)
 python3 -B -O -m exact_residuals verify --python
 
 # Run UC Berkeley 1973, Charig 1986 & 65K-weight sharded BF16 benchmarks
@@ -136,7 +136,7 @@ python3 -B -O -m unittest discover -s tests -v
 python3 -B -O examples/the_one_walkthrough.py
 python3 -B -O collatz_operators_dissolved.py
 
-# Verify all 51 Lean 4.36 theorems (zero sorry, standard axioms only) if `lake` is installed
+# Verify all 62 Lean 4.36 theorems (zero sorry, standard axioms only) if `lake` is installed
 python3 -B -O -m exact_residuals verify --lean
 ```
 
@@ -156,7 +156,7 @@ python3 -B -O -m exact_residuals verify --lean
 
 - **Developer navigation & module map:** [`ARCHITECTURE.md`](ARCHITECTURE.md) · [`llms.txt`](llms.txt)
 - **Mathematical spec & 18 safeguards:** [`docs/SPECIFICATION.md`](docs/SPECIFICATION.md)
-- **Proofs, 97-suite index & 11 CLI playbooks:** [`docs/PROOFS_AND_PLAYBOOKS.md`](docs/PROOFS_AND_PLAYBOOKS.md)
+- **Proofs, 99-suite index & 11 CLI playbooks:** [`docs/PROOFS_AND_PLAYBOOKS.md`](docs/PROOFS_AND_PLAYBOOKS.md)
 - **Modular-complement operator placement verifier:** [`docs/COLLATZ_OPERATORS_DISSOLVED.md`](docs/COLLATZ_OPERATORS_DISSOLVED.md)
 - **Backward compatibility:** [`PRCT_TOOL_a1.py`](PRCT_TOOL_a1.py) and `import relative_perspectives` retain 100% compatibility with all historical symbols.
 - **License & governance:** [Apache-2.0](LICENSE) · [`NOTICE`](NOTICE) (defensive prior-art disclosure) · [`CITATION.cff`](CITATION.cff) · [`AI_USE.md`](AI_USE.md) · [`CONTRIBUTING.md`](CONTRIBUTING.md) · [`SECURITY.md`](SECURITY.md) · [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md)

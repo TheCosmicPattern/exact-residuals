@@ -30,13 +30,13 @@ from relative_perspectives import (  # noqa: E402
 
 
 class TestRelativePerspectivesUnified(unittest.TestCase):
-    """Verify full 97-suite engine, domain lens mapping, silicon engines, AXIOMS/RH/Collatz frontiers, and Lean 4."""
+    """Verify full 99-suite engine, domain lens mapping, silicon engines, AXIOMS/RH/Collatz/Tessellation frontiers, and Lean 4."""
 
-    def test_full_97_suites(self) -> None:
+    def test_full_99_suites(self) -> None:
         res = rp.verify_all()
         self.assertEqual(res["status"], "ALL_PASS")
-        self.assertEqual(res["suite_count"], 97)
-        self.assertGreaterEqual(res["total_checks"], 41068)
+        self.assertEqual(res["suite_count"], 99)
+        self.assertGreaterEqual(res["total_checks"], 41078)
 
     def test_backward_compatibility_shim(self) -> None:
         import exact_residuals as er
@@ -197,7 +197,7 @@ class TestRelativePerspectivesUnified(unittest.TestCase):
         self.assertEqual(chk.returncode, 0, chk.stderr)
         exe = subprocess.run([lake_bin, "exe", "check"], cwd=str(lean_dir), env=env, capture_output=True, text=True, timeout=180)
         self.assertEqual(exe.returncode, 0, exe.stderr)
-        self.assertIn("51 core theorems", exe.stdout)
+        self.assertIn("62 core theorems", exe.stdout)
         self.assertIn("zero sorry", exe.stdout)
         self.assertNotIn("sorryAx", chk.stdout + chk.stderr + exe.stdout + exe.stderr)
 
@@ -360,7 +360,7 @@ class TestRelativePerspectivesUnified(unittest.TestCase):
         try:
             with urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=5) as resp:
                 hd = json.loads(resp.read().decode("utf-8"))
-                self.assertEqual(hd["lean_theorems"], 51)
+                self.assertEqual(hd["lean_theorems"], 62)
                 self.assertEqual(hd["transition_edges"], 10)
             req = urllib.request.Request(
                 f"http://127.0.0.1:{port}/api/analyze",
@@ -530,7 +530,7 @@ class TestRelativePerspectivesUnified(unittest.TestCase):
         cap = rp.capabilities()
         self.assertEqual(len(cap["pillars"]), 7)
         self.assertEqual(cap["transition_edges"], 10)
-        self.assertEqual(cap["lean_theorems"], 51)
+        self.assertEqual(cap["lean_theorems"], 62)
         self.assertEqual(len(cap["domains"]), 7)
         self.assertIn("ml", cap["domains"])
 
@@ -568,7 +568,7 @@ class TestRelativePerspectivesUnified(unittest.TestCase):
         self.assertEqual(c_cap, 0)
         cap_txt = buf.getvalue()
         self.assertIn("7 Capability Pillars", cap_txt)
-        self.assertIn("51 Lean 4 Theorems", cap_txt)
+        self.assertIn("62 Lean 4 Theorems", cap_txt)
         self.assertIn("holonomy-mesh", cap_txt)
 
         buf_json = io.StringIO()
@@ -577,7 +577,7 @@ class TestRelativePerspectivesUnified(unittest.TestCase):
         self.assertEqual(c_cap_j, 0)
         cap_json = json.loads(buf_json.getvalue())
         self.assertEqual(len(cap_json["pillars"]), 7)
-        self.assertEqual(cap_json["lean_theorems"], 51)
+        self.assertEqual(cap_json["lean_theorems"], 62)
 
         buf_welcome = io.StringIO()
         with contextlib.redirect_stdout(buf_welcome):
@@ -619,7 +619,7 @@ class TestRelativePerspectivesUnified(unittest.TestCase):
                 "updateGraph",
                 "GF16_CUBE",
                 "setDomain(",
-                "51 Lean 4 zero-sorry theorems",
+                "62 Lean 4 zero-sorry theorems",
             ):
                 self.assertIn(marker, html_txt)
 
@@ -785,6 +785,76 @@ class TestRelativePerspectivesUnified(unittest.TestCase):
                 return_value={"status": "ALL_PASS", "suite_count": 1, "total_checks": 1, "suites": []},
             ):
                 self.assertEqual(rp.cli_main(["self-test"]), 0)
+
+    def test_unbounded_tessellation_and_implicatory_cartography(self) -> None:
+        import contextlib
+        import io
+        import json
+
+        from relative_perspectives.tessellation import (
+            DEFAULT_BIT_OPS,
+            RawLeaf,
+            RawNode,
+            audit_unbounded_tessellation_and_cartography,
+            h_inf_rankfree,
+            verify_root_telescoping,
+        )
+
+        # Full UT0-UT8 + Q160 + asymmetric (7,10) + C09 4-way striping audit
+        full = audit_unbounded_tessellation_and_cartography()
+        self.assertTrue(full["all_exact"])
+        self.assertTrue(full["ut6_ut7_rankfree_chart"]["window7_is_hamming743_cylinder"])
+        self.assertTrue(full["ut6_ut7_rankfree_chart"]["ut2_non_xor_forbid_observation_recursion"])
+        self.assertEqual(full["asymmetric_window_resolution"]["forward_contacts_to_resolve_phase"], 3)
+        self.assertEqual(full["asymmetric_window_resolution"]["backward_contacts_to_resolve_phase"], 8)
+        self.assertTrue(full["asymmetric_window_resolution"]["covariant_743_window_transport"]["frozen_h_failing_twin_disagrees"])
+        self.assertFalse(full["q160_typed_atlas"]["noncommuting_twin"]["path_independent"])
+        self.assertTrue(full["c09_open_mway_striping"]["asymmetric_determined"]["shrinks_past_triad"])
+        self.assertEqual(full["c09_open_mway_striping"]["polarity_conflict_twin"]["target_relative_defect_count"], 1)
+
+        # Top-level exports + ClosureEngine analyze() + Anti-Topography Gate
+        for sym in (
+            "RawLeaf",
+            "RawNode",
+            "h_inf_rankfree",
+            "check_delayed_observation_congruence",
+            "audit_typed_interpretation_atlas",
+            "audit_asymmetric_window_resolution",
+            "audit_open_mway_interference_striping",
+            "audit_unbounded_tessellation_and_cartography",
+            "tessellation",
+        ):
+            self.assertIn(sym, rp.__all__)
+            self.assertIsNotNone(getattr(rp, sym))
+
+        tree = RawNode("add", RawLeaf(35), RawLeaf(17))
+        self.assertTrue(
+            verify_root_telescoping(
+                tree, DEFAULT_BIT_OPS, h_inf_rankfree, add_fn=lambda a, b: a ^ b, sub_fn=lambda a, b: a ^ b, zero=0
+            )["ut1_exact"]
+        )
+        an_tree = analyze({"tessellation_tree": tree})
+        self.assertEqual(an_tree["persistence"], Persistence.CLOSED)
+        self.assertTrue(an_tree["packet"]["double_entry_verified"])
+
+        an_aw = analyze({"asymmetric_window": {"m": 7, "b": 10}})
+        self.assertEqual(an_aw["persistence"], Persistence.CLOSED)
+        self.assertTrue(an_aw["packet"]["double_entry_verified"])
+
+        # CLI `tessellate` and `perspective --tessellation`
+        buf_ts = io.StringIO()
+        with contextlib.redirect_stdout(buf_ts):
+            rc_ts = rp.cli_main(["tessellate", "--all", "--summary"])
+        self.assertEqual(rc_ts, 0)
+        self.assertIn("all_exact    : True", buf_ts.getvalue())
+        self.assertIn("fwd=3 vs bwd=8", buf_ts.getvalue())
+
+        buf_per = io.StringIO()
+        with contextlib.redirect_stdout(buf_per):
+            rc_per = rp.cli_main(["perspective", "--tessellation", "--summary"])
+        self.assertEqual(rc_per, 0)
+        self.assertIn("tessellation : all_exact=True", buf_per.getvalue())
+        self.assertIn("asym(7,10)=fwd:3/bwd:8", buf_per.getvalue())
 
 
 if __name__ == "__main__":
