@@ -1211,6 +1211,58 @@ PRCT_CONCEPT_MAP: dict[str, dict[str, Any]] = {
             "prct": "Zero-Smear Sparse Cographic Cut Decoding",
         },
     },
+    "ut2_delayed_observation": {
+        "aliases": ("ut2", "delayed_observation", "early_collapse", "congruence_gate"),
+        "formula": "q(x)=q(x') & q(y)=q(y') => q(x*y)=q(x'*y')",
+        "domains": {
+            "plain": "Rule for when simplifying before combining gives the same answer as after",
+            "ml": "Early quantization / activation bucketing trap (quant(x)+quant(y) != quant(x+y))",
+            "data": "Pre-aggregation / early roll-up congruence check before downstream joins",
+            "signal": "Early decimation / rounding before nonlinear mixing vs terminal readout",
+            "systems": "Hash/checksum homomorphism gate (XOR commutes; ADD carries break early collapse)",
+            "physics": "Quotient two-sided congruence separating descending observables from raw dynamics",
+            "prct": "UT2 Delayed-Observation Congruence Criterion",
+        },
+    },
+    "ut6_cylinder_tower": {
+        "aliases": ("ut6", "h_inf", "cylinder_tower", "rank_free"),
+        "formula": "H_inf(c*1 + w) = XOR_{j-1 in supp(w)} lambda(j);  [7,4,3] = 7-bit cylinder",
+        "domains": {
+            "plain": "Any fixed-size window is a slice of one unbounded readout that settles once wide enough",
+            "ml": "Fixed-width bit/block lens as a finite truncation of exact full-precision support",
+            "data": "Fixed schema/column slice stabilizing once all distinguishing attributes are included",
+            "signal": "Finite aperture window settling identically once support fits inside width 2^r - 1",
+            "systems": "Fixed [7,4,3] syndrome demoted to 7-bit cylinder inside unbounded 3,7,15,31,... ladder",
+            "physics": "Rank-free terminal bit chart on eventually constant sequences E = Z",
+            "prct": "UT6 Rank-Free Terminal Bit Chart & Cylinder Stabilization Tower",
+        },
+    },
+    "q160_interpretation_atlas": {
+        "aliases": ("q160", "interpretation_atlas", "typed_atlas", "discrepancy_vector"),
+        "formula": "D_{P,Q}(x) = (F_P(x), F_Q(x));  Eq(A) <= Eq(B)",
+        "domains": {
+            "plain": "Comparing two conversion routes and keeping every mismatch instead of a pass/fail flag",
+            "ml": "Cross-checkpoint / cross-representation conversion audit preserving exact off-diagonal pairs",
+            "data": "Multi-schema ETL lineage diamond check & functional-dependency refinement Eq(A) <= Eq(B)",
+            "signal": "Parallel transform-path consistency check retaining exact lost-channel witnesses",
+            "systems": "Typed protocol/format translation graph with spanning-forest discrepancy vectors",
+            "physics": "Non-commuting chart transition atlas preserving uncollapsed off-diagonal fiber pairs",
+            "prct": "Q160 Typed Interpretation Atlas & Uncollapsed Discrepancy Vector",
+        },
+    },
+    "asymmetric_window_resolution": {
+        "aliases": ("asymmetric_window", "ell_minus_plus", "window_flux", "covariant_743"),
+        "formula": "C11-C00 = M(I)+M(I+d)-|I|,  C10-C01 = M(I)-M(I+d);  (7,10): fwd=3 vs bwd=8",
+        "domains": {
+            "plain": "Looking ahead vs looking back can take very different numbers of steps to locate where you are",
+            "ml": "Causal forward vs reverse-context disambiguation length asymmetry",
+            "data": "Forward vs backward sequence-window key identification + unequal-window boundary balance",
+            "signal": "Asymmetric look-ahead vs look-back phase lock (3 vs 8 contacts) & covariant window shift",
+            "systems": "Origin-covariant parity window transport (catching frozen-matrix offset bugs)",
+            "physics": "Nonsymmetric ceiling-placement winding fiber r + b_0 Z & oriented boundary flux",
+            "prct": "Asymmetric (ell_-, ell_+) Window Resolution & Covariant Transport",
+        },
+    },
 }
 
 

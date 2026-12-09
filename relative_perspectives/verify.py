@@ -3431,9 +3431,10 @@ def run_self_test() -> dict[str, Any]:
             html_out["byte_length"] > 10000
             and "updateWeights" in html_txt
             and "updateGraph" in html_txt
+            and "updateTessellation" in html_txt
             and "loadTrapsPreset" in html_txt
             and "GF16_CUBE" in html_txt
-            and "62 Lean 4 zero-sorry theorems" in html_txt,
+            and "65 Lean 4 zero-sorry theorems" in html_txt,
             "Interactive HTML5 BF16/Graph workbench markers missing",
         )
 
@@ -3656,7 +3657,7 @@ def run_self_test() -> dict[str, Any]:
                 with err:
                     got_404 = (err.code == 404)
             require(
-                h_json["status"] == "OK" and h_json["transition_edges"] == 10 and h_json["lean_theorems"] == 62
+                h_json["status"] == "OK" and h_json["transition_edges"] == 10 and h_json["lean_theorems"] == 65
                 and "PRCT_TRACE_INIT" in idx_html
                 and an_json["kind"] == "anti_topography_gate"
                 and len(an_json["trace_preview"]["steps"]) == 2
@@ -3676,8 +3677,8 @@ def run_self_test() -> dict[str, Any]:
         from .cli import main as cli_main
 
         require(
-            len(PRCT_DOMAIN_PROFILES) == 7 and len(PRCT_CONCEPT_MAP) == 18,
-            "Expected 7 domain profiles and 18 aligned cross-domain concepts",
+            len(PRCT_DOMAIN_PROFILES) == 7 and len(PRCT_CONCEPT_MAP) == 22,
+            "Expected 7 domain profiles and 22 aligned cross-domain concepts",
         )
         require(
             infer_domain("weights_protection") == "ml"
@@ -3690,7 +3691,7 @@ def run_self_test() -> dict[str, Any]:
             "Automatic domain inference mismatch",
         )
         dm_all = map_domains()
-        require(dm_all["concept_count"] == 18 and len(dm_all["domains"]) == 7, "Full cross-domain map mismatch")
+        require(dm_all["concept_count"] == 22 and len(dm_all["domains"]) == 7, "Full cross-domain map mismatch")
         dm_un = map_domains("UN")
         dm_gate = map_domains("Anti-Topography Gate")
         dm_hol = map_domains("holonomy")
@@ -4271,19 +4272,37 @@ def run_self_test() -> dict[str, Any]:
             "UT6-UT7 rank-free bit chart / [7,4,3] terminal cylinder audit failed",
         )
 
-        # 6. UT8a exact germ factorization + ClosureEngine & Anti-Topography Gate wiring
+        # 6. UT6.4 unbounded cylinder stabilization tower, UT3 Catalan fan, UT8a/UT8b spectral gap, & UT2 everyday traps
+        from .tessellation import (
+            audit_cylinder_tower_ut6,
+            audit_spectral_gap_ut8b,
+            check_early_collapse_trap,
+            enumerate_reassociation_fan_ut3,
+        )
+
         germ = exact_germ_order_ut8([3, -2, 5, 1], 4)
+        u8b = audit_spectral_gap_ut8b((0, 3, 7, 11))
+        ctow = audit_cylinder_tower_ut6(257, max_rank=6)
+        fan_add = enumerate_reassociation_fan_ut3("add", [3, 5, 7, 11])
+        fan_nand = enumerate_reassociation_fan_ut3("nand", [1, 2, 3, 5])
+        trap_q = check_early_collapse_trap("quantize:1", "add")
+        trap_mod = check_early_collapse_trap("mod:7", "add")
         an_tree = analyze({"tessellation_tree": t_left})
         an_ut2_bad = analyze({"delayed_observation": {"obs_q": h_inf_rankfree, "op_star": DEFAULT_BIT_OPS["add"], "samples": dom16}})
         at_ut2_ok = check_topography_necessity("delayed_observation", {"obs_q": h_inf_rankfree, "op_star": DEFAULT_BIT_OPS["xor"], "samples": dom16})
         at_ut2_bad = check_topography_necessity("delayed_observation", {"obs_q": h_inf_rankfree, "op_star": DEFAULT_BIT_OPS["add"], "samples": dom16})
         require(
             germ["germ_factorization_exact"]
+            and u8b["all_exact"] and u8b["spectral_gap_delta"] == 3 and u8b["unprojected_twin_hides_gap"]
+            and ctow["all_exact"] and ctow["exceeds_7bit_cylinder"] and not ctow["window7_matches_h_inf"] and ctow["stabilization_rank_r"] == 4
+            and fan_add["all_exact"] and fan_add["catalan_tree_count"] == 5 and fan_add["endpoint_invariant_across_fan"] and fan_add["route_diversity_preserved"]
+            and fan_nand["all_exact"] and not fan_nand["endpoint_invariant_across_fan"]
+            and not trap_q["congruence_holds_on_samples"] and trap_mod["congruence_holds_on_samples"]
             and an_tree["packet"]["double_entry_verified"] and an_tree["persistence"] == Persistence.CLOSED
             and an_ut2_bad["packet"]["double_entry_verified"] and an_ut2_bad["persistence"] == Persistence.INCOMPATIBLE
             and at_ut2_ok["verdict"] == "DISSUADE_ADDED_TOPOGRAPHY"
             and at_ut2_bad["verdict"] == "MINIMAL_SURVIVING_RESIDUAL_ONLY",
-            "UT8a germ or ClosureEngine/Anti-Topography delayed_observation wiring failed",
+            "UT6 tower / UT3 Catalan fan / UT8a-UT8b / early-collapse trap / ClosureEngine wiring failed",
         )
 
     run_suite("98_unbounded_nonsymmetric_tessellation_ut0_to_ut8", s98)
@@ -4296,22 +4315,29 @@ def run_self_test() -> dict[str, Any]:
             audit_unbounded_tessellation_and_cartography,
         )
 
-        # 1. Full combined audit (UT0-UT8 + Q160 + (7,10) asymmetric window + C09 4-way striping)
+        # 1. Full combined audit (UT0-UT8b + Q160 + (7,10) asymmetric window + C09 4-way striping)
         full_ut = audit_unbounded_tessellation_and_cartography()
         require(
             full_ut["all_exact"]
             and full_ut["ut1_root_telescoping"]["ut1_exact"]
             and full_ut["ut2_congruence_gate"]["xor_admissible"]["congruence_holds_on_samples"]
             and not full_ut["ut2_congruence_gate"]["add_rejected_twin"]["congruence_holds_on_samples"]
+            and not full_ut["ut2_congruence_gate"]["quantize_add_trap"]["congruence_holds_on_samples"]
             and full_ut["ut3_reassociation"]["both_exact"]
+            and full_ut["ut3_reassociation"]["catalan_fan_add"]["catalan_tree_count"] == 5
             and full_ut["ut4_self_feedback"]["ut4_exact_every_step"]
             and full_ut["ut5_terminal_ratios"]["internal_count"] == 25
             and full_ut["ut6_ut7_rankfree_chart"]["all_exact"]
+            and full_ut["ut6_cylinder_tower"]["stabilization_rank_r"] == 4
             and full_ut["ut8_germ_order"]["germ_factorization_exact"]
+            and full_ut["ut8b_spectral_gap"]["all_exact"]
             and full_ut["q160_typed_atlas"]["commuting_diamond"]["path_independent"]
+            and len(full_ut["q160_typed_atlas"]["commuting_diamond"]["pairwise_factorization"]) > 0
             and not full_ut["q160_typed_atlas"]["noncommuting_twin"]["path_independent"]
             and full_ut["asymmetric_window_resolution"]["all_exact"]
+            and full_ut["asymmetric_window_resolution"]["phase_asymmetry_profile"]["asymmetric_phase_count"] > 0
             and full_ut["c09_open_mway_striping"]["asymmetric_determined"]["shrinks_past_triad"]
+            and full_ut["c09_open_mway_striping"]["asymmetric_determined"]["minimal_sufficient_subset"] == (0, 1, 2, 3)
             and full_ut["c09_open_mway_striping"]["polarity_conflict_twin"]["target_relative_defect_count"] == 1,
             "Combined unbounded tessellation & implicatory cartography audit failed",
         )

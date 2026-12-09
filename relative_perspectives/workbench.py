@@ -3210,7 +3210,7 @@ def make_report_httpd(
                 self.wfile.write(html_bytes)
                 return
             if parsed.path == "/health":
-                self._send_json(200, {"status": "OK", "transition_edges": len(ClosureEngine.transition_table()), "lean_theorems": 62, "domains": tuple(PRCT_DOMAIN_PROFILES.keys())})
+                self._send_json(200, {"status": "OK", "transition_edges": len(ClosureEngine.transition_table()), "lean_theorems": 65, "domains": tuple(PRCT_DOMAIN_PROFILES.keys())})
                 return
             if parsed.path == "/api/domains":
                 qs = parse_qs(parsed.query)
@@ -3360,14 +3360,14 @@ def capabilities() -> dict[str, Any]:
             },
             {
                 "name": "Declarative Closure Graph, Implicatory Cartography & Formal Proofs",
-                "summary": "Iterative 10-edge ClosureEngine, 21-blade PRCTSwissMultitool, Q160 typed interpretation atlases, open m-way interference striping, 7-domain terminology lenses, interactive HTML/HTTP UI, optional 6-repo cross-ecosystem bridges, 99 Python suites & 62 zero-sorry Lean 4 theorems.",
-                "python_api": ("ClosureEngine", "PRCTSwissMultitool", "audit_typed_interpretation_atlas", "audit_open_mway_interference_striping", "audit_unbounded_tessellation_and_cartography", "map_domains", "generate_report", "serve_report_http", "verify_all", "discover_ecosystem", "audit_ecosystem"),
+                "summary": "Iterative 10-edge ClosureEngine, 21-blade PRCTSwissMultitool, Q160 typed interpretation atlases, open m-way interference striping, 7-domain terminology lenses, interactive HTML/HTTP UI, optional 6-repo cross-ecosystem bridges, 99 Python suites & 65 zero-sorry Lean 4 theorems.",
+                "python_api": ("ClosureEngine", "PRCTSwissMultitool", "audit_typed_interpretation_atlas", "audit_open_mway_interference_striping", "audit_unbounded_tessellation_and_cartography", "audit_spectral_gap_ut8b", "audit_cylinder_tower_ut6", "enumerate_reassociation_fan_ut3", "check_early_collapse_trap", "map_domains", "generate_report", "serve_report_http", "verify_all", "discover_ecosystem", "audit_ecosystem"),
                 "cli_commands": ("inspect --close", "analyze --close", "tessellate", "multitool", "cowork", "reveal", "engines", "report --map/--serve", "ecosystem", "verify --ecosystem"),
             },
         ),
         "domains": tuple(PRCT_DOMAIN_PROFILES.keys()),
         "transition_edges": len(ClosureEngine.transition_table()),
-        "lean_theorems": 62,
+        "lean_theorems": 65,
         "ecosystem": discover_ecosystem(),
     }
 

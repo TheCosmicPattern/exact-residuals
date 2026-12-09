@@ -514,8 +514,33 @@ def _format_summary(cmd: Optional[str], data: Any) -> str:
             lines.append(
                 f"  C09_striping : {c_ok.get('striping_count_m')}-way ties={c_ok.get('prefix_tie_pairs_by_m')} | "
                 f"shrinks_past_triad={c_ok.get('shrinks_past_triad')} | "
-                f"no_labels_ok={c_ok.get('target_determined_without_absolute_labels')} | "
+                f"min_subset={c_ok.get('minimal_sufficient_subset')} | "
                 f"polarity_twin_defects={c_tw.get('target_relative_defect_count')}"
+            )
+        ct = data.get("ut6_cylinder_tower")
+        if isinstance(ct, dict):
+            lines.append(
+                f"  UT6_tower    : word={ct.get('word')} (dev_bits={ct.get('deviation_bit_length')}) | "
+                f"H_inf={ct.get('h_inf_exact')} | win7_ok={ct.get('window7_matches_h_inf')} | "
+                f"stabilizes_at_r={ct.get('stabilization_rank_r')} | all_ranks_comp_blind={ct.get('all_ranks_complement_blind')}"
+            )
+        u8b = data.get("ut8b_spectral_gap")
+        if isinstance(u8b, dict):
+            lines.append(
+                f"  UT8b_gap     : Delta={u8b.get('spectral_gap_delta')} | log2_slope_exact={u8b.get('pairwise_log2_slope_exact')} | "
+                f"unprojected_twin_hides_gap={u8b.get('unprojected_twin_hides_gap')}"
+            )
+        ec = data.get("early_collapse_ut2")
+        if isinstance(ec, dict):
+            lines.append(
+                f"  UT2_trap     : lens={ec.get('lens')} op={ec.get('op')} -> verdict={ec.get('verdict')} | "
+                f"counterexample={ec.get('minimal_counterexample')}"
+            )
+        rf = data.get("reassociation_fan_ut3")
+        if isinstance(rf, dict):
+            lines.append(
+                f"  UT3_fan      : op={rf.get('op')} leaves={rf.get('leaves')} | C_(n-1)={rf.get('catalan_tree_count')} trees | "
+                f"endpoints={rf.get('distinct_raw_endpoints')} | distinct_chords={rf.get('distinct_chord_traces')}"
             )
         return "\n".join(lines)
 
@@ -734,7 +759,7 @@ def _print_welcome_guide() -> None:
         "  causal <csv> -t X -o Y  Detect Simpson reversals & pairwise XOR confounders with exact P(Y | do(X))\n"
         "  weights [target]        Bit-exact Wind13 BF16 compression, partner-LSB SECDED healing, .safetensors scan\n"
         "  report [--map|--serve]  Launch interactive local UI (`--serve`), HTML explorer, or concept map (`--map`)\n"
-        "  verify [--lean|--ecosystem]  Run 99 Python suites, 62 Lean 4 theorems, or benchmarks\n"
+        "  verify [--lean|--ecosystem]  Run 99 Python suites, 65 Lean 4 theorems, or benchmarks\n"
         "  capabilities            Browse all 7 capability pillars & domain mappings (add `--help` for specialist solvers)\n"
         "  ecosystem [--discover]  Discover & cross-verify sibling repos (AXIOMS, kernels, dossiers, prism)\n"
     )
@@ -854,7 +879,7 @@ def build_parser(*, show_all: bool = False) -> argparse.ArgumentParser:
     s_cap = sub.add_parser("capabilities", help="Show the full 7-pillar capability catalog across Python API & CLI commands")
     s_cap.add_argument("--json", action="store_true", default=False, help="Emit raw JSON")
 
-    s_vr = sub.add_parser("verify", help="Run all 99 Python suites, 62 Lean 4 theorems, benchmarks, or optional companion checks")
+    s_vr = sub.add_parser("verify", help="Run all 99 Python suites, 65 Lean 4 theorems, benchmarks, or optional companion checks")
     s_vr.add_argument("--python", action="store_true", help="Run only the Python exact Z/Q verification suites")
     s_vr.add_argument("--lean", action="store_true", help="Run only the Lean 4 PRCTOne proof check")
     s_vr.add_argument("--benchmarks", action="store_true", help="Run UC Berkeley 1973, Charig 1986 & sharded BF16 benchmark suite")
@@ -1142,12 +1167,19 @@ def build_parser(*, show_all: bool = False) -> argparse.ArgumentParser:
     s_per.add_argument("--tessellation", action="store_true", help="Run the Unbounded Nonsymmetric Tessellation (UT0-UT8) & Implicatory Cartography (Q160/asymmetric/C09) audit")
     s_per.add_argument("--json", action="store_true", default=True)
 
-    s_ts = _lsub("tessellate", "Unbounded nonsymmetric tessellation (UT0-UT8), Q160 typed atlas, asymmetric (ell_-,ell_+) window & open m-way striping")
+    s_ts = _lsub("tessellate", "Unbounded nonsymmetric tessellation (UT0-UT8b), Q160 typed atlas, asymmetric (ell_-,ell_+) window & open m-way striping")
     s_ts.add_argument("--ut6-ut7", action="store_true", help="Run UT6-UT7 rank-free bit chart & [7,4,3] terminal cylinder audit")
     s_ts.add_argument("--asymmetric", action="store_true", help="Run asymmetric (m,b) window resolution, flux, determinant & covariant [7,4,3] transport audit")
     s_ts.add_argument("--m", type=int, default=7, help="Modulus m for asymmetric window resolution (default: 7)")
     s_ts.add_argument("--b", type=int, default=10, help="Base b for asymmetric window resolution (default: 10)")
-    s_ts.add_argument("--all", action="store_true", help="Run full UT0-UT8 + Q160 + asymmetric window + C09 m-way striping audit")
+    s_ts.add_argument("--check-ut2", default=None, help="Check UT2 early-collapse trap for combiner (xor, add, sub, mul, or, and, nand, max, min)")
+    s_ts.add_argument("--lens", default="h_inf", help="Observation lens for --check-ut2 (h_inf, window:N, mod:M, quantize:STEP, sign)")
+    s_ts.add_argument("--reassociate", default=None, help="Enumerate full Catalan C_(n-1) UT3 reassociation fan for op (add, xor, or, and, nand, sub, mul)")
+    s_ts.add_argument("--leaves", default="3,5,7,11", help="Comma-separated integer leaves for --reassociate (2..7 leaves)")
+    s_ts.add_argument("--cylinder-tower", type=lambda s: int(s, 0), default=None, help="Audit UT6.4 cylinder stabilization ladder (3,7,15,31,63) on signed integer WORD")
+    s_ts.add_argument("--ut8b", action="store_true", help="Run UT8b exact spectral-gap log-slope audit + unprojected failing twin")
+    s_ts.add_argument("--spectrum", default="0,3,7,11", help="Comma-separated nonnegative integer eigenvalues for --ut8b")
+    s_ts.add_argument("--all", action="store_true", help="Run full UT0-UT8b + Q160 + asymmetric window + C09 m-way striping audit")
     s_ts.add_argument("--json", action="store_true", default=True)
     for _sp in sub.choices.values():
         _sp.add_argument("--summary", action="store_true", help=_h("Print concise human-readable terminal verdict"))
@@ -2244,11 +2276,23 @@ def _dispatch_cli(parser: argparse.ArgumentParser, args: argparse.Namespace, *, 
     if args.cmd == "tessellate":
         from .tessellation import (
             audit_asymmetric_window_resolution,
+            audit_cylinder_tower_ut6,
             audit_rankfree_bit_chart_ut6_ut7,
+            audit_spectral_gap_ut8b,
             audit_unbounded_tessellation_and_cartography,
+            check_early_collapse_trap,
+            enumerate_reassociation_fan_ut3,
         )
 
-        run_all_ts = args.all or not any((args.ut6_ut7, args.asymmetric))
+        has_specific = any((
+            args.ut6_ut7,
+            args.asymmetric,
+            args.check_ut2 is not None,
+            args.reassociate is not None,
+            args.cylinder_tower is not None,
+            args.ut8b,
+        ))
+        run_all_ts = args.all or not has_specific
         if run_all_ts:
             out_ts = audit_unbounded_tessellation_and_cartography()
             if (args.m, args.b) != (7, 10):
@@ -2265,6 +2309,23 @@ def _dispatch_cli(parser: argparse.ArgumentParser, args: argparse.Namespace, *, 
                 aw = audit_asymmetric_window_resolution(m=args.m, b=args.b)
                 out_ts["asymmetric_window_resolution"] = aw
                 ok_ts = ok_ts and bool(aw["all_exact"])
+            if args.check_ut2 is not None:
+                ec = check_early_collapse_trap(args.lens, args.check_ut2)
+                out_ts["early_collapse_ut2"] = ec
+            if args.reassociate is not None:
+                leaves_int = [int(tok.strip(), 0) for tok in args.leaves.split(",") if tok.strip()]
+                rf = enumerate_reassociation_fan_ut3(args.reassociate, leaves_int)
+                out_ts["reassociation_fan_ut3"] = rf
+                ok_ts = ok_ts and bool(rf["all_exact"])
+            if args.cylinder_tower is not None:
+                ct = audit_cylinder_tower_ut6(args.cylinder_tower)
+                out_ts["ut6_cylinder_tower"] = ct
+                ok_ts = ok_ts and bool(ct["all_exact"])
+            if args.ut8b:
+                eigs_int = [int(tok.strip(), 0) for tok in args.spectrum.split(",") if tok.strip()]
+                u8b = audit_spectral_gap_ut8b(eigs_int)
+                out_ts["ut8b_spectral_gap"] = u8b
+                ok_ts = ok_ts and bool(u8b["all_exact"])
             out_ts["all_exact"] = ok_ts
         _emit(out_ts)
         return 0 if out_ts.get("all_exact", True) else 1

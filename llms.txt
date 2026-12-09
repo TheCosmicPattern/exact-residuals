@@ -28,7 +28,7 @@
 - `er.discover_ecosystem()` / `er.audit_ecosystem()` -> optional bidirectional cross-verification with sibling `AXIOMS`, `dossiers`, `kernels`, `cards`, `prism`, and `assemble` repositories (`"UNAVAILABLE"` cleanly when standalone)
 - `er.generate_report(out_path=None, source=None, *, domain="auto")`
 - `er.serve_report_http(out_path=None, source=None, *, port=8765, domain="auto")`
-- `er.verify_all()` -> `99` Python verification suites & `lean/PRCTOne` (`62` Lean 4 theorems across `9` modules, zero `sorry`)
+- `er.verify_all()` -> `99` Python verification suites & `lean/PRCTOne` (`65` Lean 4 theorems across `9` modules, zero `sorry`)
 
 ## Honest Scope & Measured Benchmarks
 - Zero pip/NumPy/SymPy/SciPy dependencies (`python3 >= 3.9` stdlib only); zero-import duck-typed interoperability with live PyTorch tensors, NumPy arrays, Pandas/Polars DataFrames, and sharded HuggingFace `*.safetensors.index.json` checkpoints.

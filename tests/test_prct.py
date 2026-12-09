@@ -197,7 +197,7 @@ class TestRelativePerspectivesUnified(unittest.TestCase):
         self.assertEqual(chk.returncode, 0, chk.stderr)
         exe = subprocess.run([lake_bin, "exe", "check"], cwd=str(lean_dir), env=env, capture_output=True, text=True, timeout=180)
         self.assertEqual(exe.returncode, 0, exe.stderr)
-        self.assertIn("62 core theorems", exe.stdout)
+        self.assertIn("65 core theorems", exe.stdout)
         self.assertIn("zero sorry", exe.stdout)
         self.assertNotIn("sorryAx", chk.stdout + chk.stderr + exe.stdout + exe.stderr)
 
@@ -360,7 +360,7 @@ class TestRelativePerspectivesUnified(unittest.TestCase):
         try:
             with urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=5) as resp:
                 hd = json.loads(resp.read().decode("utf-8"))
-                self.assertEqual(hd["lean_theorems"], 62)
+                self.assertEqual(hd["lean_theorems"], 65)
                 self.assertEqual(hd["transition_edges"], 10)
             req = urllib.request.Request(
                 f"http://127.0.0.1:{port}/api/analyze",
@@ -394,7 +394,7 @@ class TestRelativePerspectivesUnified(unittest.TestCase):
         self.assertEqual(inspect({"J": [[1, 0], [0, 1]]}, close=True)["domain"], "physics")
 
         dm = map_domains()
-        self.assertEqual(dm["concept_count"], 18)
+        self.assertEqual(dm["concept_count"], 22)
         self.assertEqual(len(dm["domains"]), 7)
         self.assertTrue(any(c["concept"] == "remainder_un" for c in map_domains("UN")["matched_concepts"]))
 
@@ -530,7 +530,7 @@ class TestRelativePerspectivesUnified(unittest.TestCase):
         cap = rp.capabilities()
         self.assertEqual(len(cap["pillars"]), 7)
         self.assertEqual(cap["transition_edges"], 10)
-        self.assertEqual(cap["lean_theorems"], 62)
+        self.assertEqual(cap["lean_theorems"], 65)
         self.assertEqual(len(cap["domains"]), 7)
         self.assertIn("ml", cap["domains"])
 
@@ -568,7 +568,7 @@ class TestRelativePerspectivesUnified(unittest.TestCase):
         self.assertEqual(c_cap, 0)
         cap_txt = buf.getvalue()
         self.assertIn("7 Capability Pillars", cap_txt)
-        self.assertIn("62 Lean 4 Theorems", cap_txt)
+        self.assertIn("65 Lean 4 Theorems", cap_txt)
         self.assertIn("holonomy-mesh", cap_txt)
 
         buf_json = io.StringIO()
@@ -577,7 +577,7 @@ class TestRelativePerspectivesUnified(unittest.TestCase):
         self.assertEqual(c_cap_j, 0)
         cap_json = json.loads(buf_json.getvalue())
         self.assertEqual(len(cap_json["pillars"]), 7)
-        self.assertEqual(cap_json["lean_theorems"], 62)
+        self.assertEqual(cap_json["lean_theorems"], 65)
 
         buf_welcome = io.StringIO()
         with contextlib.redirect_stdout(buf_welcome):
@@ -619,7 +619,7 @@ class TestRelativePerspectivesUnified(unittest.TestCase):
                 "updateGraph",
                 "GF16_CUBE",
                 "setDomain(",
-                "62 Lean 4 zero-sorry theorems",
+                "65 Lean 4 zero-sorry theorems",
             ):
                 self.assertIn(marker, html_txt)
 
@@ -855,6 +855,20 @@ class TestRelativePerspectivesUnified(unittest.TestCase):
         self.assertEqual(rc_per, 0)
         self.assertIn("tessellation : all_exact=True", buf_per.getvalue())
         self.assertIn("asym(7,10)=fwd:3/bwd:8", buf_per.getvalue())
+
+        # User-driven tessellate CLI modes: UT2 early-collapse trap, UT3 Catalan fan, UT6 cylinder tower, UT8b spectral gap
+        for cli_args, expected_tok in (
+            (["tessellate", "--check-ut2", "add", "--lens", "quantize:1", "--summary"], "DELAY_OBSERVATION_UNTIL_TERMINAL"),
+            (["tessellate", "--check-ut2", "add", "--lens", "mod:7", "--summary"], "CONGRUENCE_ADMISSIBLE"),
+            (["tessellate", "--reassociate", "add", "--leaves", "3,5,7,11", "--summary"], "C_(n-1)=5 trees"),
+            (["tessellate", "--cylinder-tower", "257", "--summary"], "stabilizes_at_r=4"),
+            (["tessellate", "--ut8b", "--spectrum", "0,3,7,11", "--summary"], "Delta=3"),
+        ):
+            buf_m = io.StringIO()
+            with contextlib.redirect_stdout(buf_m):
+                rc_m = rp.cli_main(cli_args)
+            self.assertEqual(rc_m, 0, cli_args)
+            self.assertIn(expected_tok, buf_m.getvalue(), cli_args)
 
 
 if __name__ == "__main__":

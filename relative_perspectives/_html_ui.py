@@ -55,7 +55,7 @@ def render_explorer_html(
   <h1>Exact Residuals</h1>
   <p class="subtitle">
     One exact rule everywhere: <strong>Split into Estimate + Offset + Exact Remainder — never throw away the remainder or smear faults into clean data.</strong>
-    <br /><span class="pill">Zero external dependencies</span><span class="pill">Exact Z/Q checks</span><span class="pill">62 Lean 4 zero-sorry theorems</span><span class="pill" id="active_dom_badge">Domain Lens: Auto</span>
+    <br /><span class="pill">Zero external dependencies</span><span class="pill">Exact Z/Q checks</span><span class="pill">65 Lean 4 zero-sorry theorems</span><span class="pill" id="active_dom_badge">Domain Lens: Auto</span>
   </p>
   <div class="domain-bar" id="domain_bar">
     <span class="lbl">Terminology Lens:</span>
@@ -144,6 +144,14 @@ def render_explorer_html(
       <label>True periodic counts (m=4) <input id="sh_counts" value="1, 2, 0, 3" /></label>
       <label>Quantize values (comma nums) <input id="cl_vals" value="2.2, -2.3333, 4.75" /></label>
       <div id="sh_out" class="out"></div>
+    </section>
+
+    <section class="card">
+      <h3>7. Unbounded Tessellation (UT2 Collapse Trap &amp; Asymmetric Window)</h3>
+      <p>Test whether observing early commutes with combining (<code>UT2</code>), and watch forward vs. backward resolution split on <code>(m, b)</code>.</p>
+      <label>UT2 Combiner on rank-free <code>H_inf</code> (<code>xor</code>, <code>add</code>, <code>or</code>, <code>and</code>, <code>nand</code>) <input id="ut_op" value="add" /></label>
+      <label>Asymmetric window <code>m, b</code> (e.g. <code>7, 10</code>) <input id="ut_mb" value="7, 10" /></label>
+      <div id="ut_out" class="out"></div>
     </section>
   </div>
 </main>
@@ -394,13 +402,44 @@ function updateShearCleave() {{
   const cleaves = vals.map(v => {{ const q = Math.floor(v * 2); const rem = v - q / 2; return `${{v}} -> (q=${{q}}, rem=${{rem.toFixed(4)}})`; }});
   document.getElementById('sh_out').textContent = `Blind y_obs(b=2)   : [${{y0.join(', ')}}]\\nSheared y'(b'=6)   : [${{y1.join(', ')}}]\\nO(m) recovered c_r : [${{cRec.join(', ')}}] (matches input=${{exactRec}}, Gamma_4 = 0)\\nLossless cleave    : ${{cleaves.join(' | ')}}`;
 }}
+function hInfJs(x) {{
+  let w = x >= 0 ? x : (~x);
+  let out = 0, pos = 1;
+  while (w > 0) {{ if (w & 1) out ^= pos; w >>>= 1; pos++; }}
+  return out;
+}}
+function updateTessellation() {{
+  const op = (document.getElementById('ut_op').value || 'add').trim().toLowerCase();
+  const applyOp = (a, b) => op === 'xor' ? (a ^ b) : op === 'or' ? (a | b) : op === 'and' ? (a & b) : op === 'nand' ? ~(a & b) : (a + b);
+  const h0 = hInfJs(applyOp(0, 1)), h7 = hInfJs(applyOp(7, 1));
+  const ut2Pass = (op === 'xor');
+  const parts = (document.getElementById('ut_mb').value || '7,10').split(',').map(x => parseInt(x.trim(), 10));
+  const m = (parts[0] > 0) ? parts[0] : 7, b = (parts[1] > m) ? parts[1] : (m + 3);
+  const g = gcd(m, b), b0 = Math.floor(b / g);
+  const cMb = (a) => Math.ceil(m * (a + 1) / b) - Math.ceil(m * a / b);
+  const resolveDir = (fwd) => {{
+    for (let ell = 0; ell < b0; ell++) {{
+      const lo = fwd ? 0 : -ell, hi = fwd ? ell : 0;
+      const sig = (r) => {{ let s = ''; for (let o = lo; o <= hi; o++) s += cMb(r + o); return s; }};
+      const target = sig(0);
+      let hits = 0; for (let r = 0; r < b0; r++) if (sig(r) === target) hits++;
+      if (hits === 1) return ell + 1;
+    }}
+    return b0;
+  }};
+  const fwd = resolveDir(true), bwd = resolveDir(false);
+  const el = document.getElementById('ut_out');
+  el.className = ut2Pass ? 'out' : 'out warn';
+  el.textContent = `UT2 (${{op}} on H_inf) : H_inf(0)=H_inf(7)=0 -> H_inf(0 ${{op}} 1)=${{h0}} vs H_inf(7 ${{op}} 1)=${{h7}}\\nVerdict            : ${{ut2Pass ? 'CONGRUENCE_ADMISSIBLE (early collapse safe)' : 'DELAY_OBSERVATION_UNTIL_TERMINAL (early collapse alters op!)'}}\\nWindow (${{m}}, ${{b}})     : period b0=${{b0}}, forward=${{fwd}} contacts vs backward=${{bwd}} contacts (${{fwd !== bwd ? 'ASYMMETRIC' : 'symmetric'}})`;
+}}
 function loadTrapsPreset() {{
   document.getElementById('iv_est').value='1.001'; document.getElementById('iv_err').value='0.01'; document.getElementById('iv_thr').value='1.0';
   document.getElementById('di_a').value='2'; document.getElementById('di_b').value='4'; document.getElementById('di_c').value='1';
   document.getElementById('sp_z0').value='80,90'; document.getElementById('sp_w0').value='30,10'; document.getElementById('sp_z1').value='30,40'; document.getElementById('sp_w1').value='10,30';
   document.getElementById('w_vals').value='0.99609375, 1.0, 1.125, -1.0'; document.getElementById('w_fault').value='0:0x0040,1:0x0020';
   document.getElementById('g_edges').value='0,1,3; 1,3,7; 0,2,7; 2,3,8; 1,2,4';
-  updateInterval(); updateDioph(); updateSimpson(); updateWeights(); updateGraph(); updateShearCleave();
+  document.getElementById('ut_op').value='add'; document.getElementById('ut_mb').value='7, 10';
+  updateInterval(); updateDioph(); updateSimpson(); updateWeights(); updateGraph(); updateShearCleave(); updateTessellation();
 }}
 function loadCleanPreset() {{
   document.getElementById('iv_est').value='1.25'; document.getElementById('iv_err').value='0.125'; document.getElementById('iv_thr').value='1.0';
@@ -408,7 +447,8 @@ function loadCleanPreset() {{
   document.getElementById('sp_z0').value='80,70'; document.getElementById('sp_w0').value='20,20'; document.getElementById('sp_z1').value='40,30'; document.getElementById('sp_w1').value='20,20';
   document.getElementById('w_vals').value='1.0, 1.5, 2.0, 3.0'; document.getElementById('w_fault').value='0:0x0040';
   document.getElementById('g_edges').value='0,1,3; 1,3,12; 0,2,7; 2,3,8; 1,2,4';
-  updateInterval(); updateDioph(); updateSimpson(); updateWeights(); updateGraph(); updateShearCleave();
+  document.getElementById('ut_op').value='xor'; document.getElementById('ut_mb').value='7, 10';
+  updateInterval(); updateDioph(); updateSimpson(); updateWeights(); updateGraph(); updateShearCleave(); updateTessellation();
 }}
 ['iv_est','iv_err','iv_thr'].forEach(id => document.getElementById(id).addEventListener('input', updateInterval));
 ['di_a','di_b','di_c'].forEach(id => document.getElementById(id).addEventListener('input', updateDioph));
@@ -416,8 +456,9 @@ function loadCleanPreset() {{
 ['w_vals','w_fault'].forEach(id => document.getElementById(id).addEventListener('input', updateWeights));
 document.getElementById('g_edges').addEventListener('input', updateGraph);
 ['sh_counts','cl_vals'].forEach(id => document.getElementById(id).addEventListener('input', updateShearCleave));
+['ut_op','ut_mb'].forEach(id => document.getElementById(id).addEventListener('input', updateTessellation));
 setDomain({active_domain_json});
-updateInterval(); updateDioph(); updateSimpson(); updateWeights(); updateGraph(); updateShearCleave();
+updateInterval(); updateDioph(); updateSimpson(); updateWeights(); updateGraph(); updateShearCleave(); updateTessellation();
 </script>
 </body>
 </html>

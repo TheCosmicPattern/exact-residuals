@@ -62,6 +62,9 @@ import PRCTOne
 #print axioms PRCTOne.ut7_add_counterexample_ut2_fails
 #print axioms PRCTOne.cartographic_window_flux_symmetric
 #print axioms PRCTOne.cartographic_window_flux_oriented
+#print axioms PRCTOne.ut2_homomorphism_always_congruence
+#print axioms PRCTOne.ut8b_dyadic_spectral_gap_multiplicative
+#print axioms PRCTOne.c09_relative_striping_polarity_flip_invariant
 
 def main : IO Unit :=
-  IO.println "Lean 4 PRCTOne kernel: all 62 core theorems verified (zero sorry, standard axioms only)."
+  IO.println "Lean 4 PRCTOne kernel: all 65 core theorems verified (zero sorry, standard axioms only)."

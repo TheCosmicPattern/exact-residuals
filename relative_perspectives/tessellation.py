@@ -13,6 +13,7 @@ from __future__ import annotations
 from collections import defaultdict, deque
 from dataclasses import dataclass
 from fractions import Fraction
+from itertools import combinations
 from math import gcd
 from typing import Any, Callable, Iterable, Mapping, Optional, Sequence, Union
 
@@ -510,6 +511,278 @@ def exact_germ_order_ut8(
     }
 
 
+def audit_spectral_gap_ut8b(
+    eigenvalues: Sequence[Any] = (0, 3, 7, 11),
+    *,
+    dyadic_times: Sequence[int] = (1, 2, 3, 4),
+) -> dict[str, Any]:
+    """UT8b exact rational spectral-gap log-slope audit with explicit unprojected failing twin.
+
+    For a nonnegative self-adjoint operator `H` with zero spectral projector `P_0` and
+    `Delta = min(spec(H) \\ {0}) > 0`, the dyadic semigroup contraction norm on `I - P_0` is
+    `N(t) = 2^(-t * Delta)`, whose exact pairwise ratio obeys `N(t1) / N(t2) == 2^(Delta * (t2 - t1))`.
+    Without projecting out `P_0`, any zero eigenvalue pins `N_raw(t) == 1` (slope `0 != Delta`),
+    demonstrating that UT8b reads a gap ONLY after `I - P_0` removes the zero kernel.
+    """
+    eigs = tuple(exact_int(v, "eigenvalue") for v in eigenvalues)
+    if not eigs:
+        raise PRCTInputError("eigenvalues must be non-empty")
+    if any(v < 0 for v in eigs):
+        raise PRCTInputError("UT8b requires nonnegative spectrum eigenvalues >= 0")
+    times = tuple(positive_int(t, "dyadic_time") for t in dyadic_times)
+    if len(times) < 2:
+        raise PRCTInputError("dyadic_times requires at least 2 distinct positive integer times")
+
+    has_zero_mode = any(v == 0 for v in eigs)
+    pos_eigs = [v for v in eigs if v > 0]
+    if not pos_eigs:
+        raise PRCTInputError("UT8b requires at least one strictly positive eigenvalue (I - P_0 != 0)")
+    delta = min(pos_eigs)
+
+    projected_norms = {t: Fraction(1, 1 << (t * delta)) for t in times}
+    raw_norms = {t: Fraction(1, 1 << (t * min(eigs))) for t in times}
+
+    pairwise_exact = True
+    for i in range(len(times)):
+        for j in range(i + 1, len(times)):
+            t1, t2 = times[i], times[j]
+            dt = t2 - t1
+            expected_ratio = Fraction(1 << (delta * dt), 1) if dt >= 0 else Fraction(1, 1 << (delta * (-dt)))
+            if projected_norms[t1] / projected_norms[t2] != expected_ratio:
+                pairwise_exact = False
+
+    unprojected_hides_gap = has_zero_mode and all(v == 1 for v in raw_norms.values())
+
+    return {
+        "eigenvalues": eigs,
+        "has_zero_mode": has_zero_mode,
+        "spectral_gap_delta": delta,
+        "dyadic_times": times,
+        "projected_norms_exact": projected_norms,
+        "pairwise_log2_slope_exact": pairwise_exact,
+        "unprojected_twin_norms": raw_norms,
+        "unprojected_twin_hides_gap": unprojected_hides_gap,
+        "all_exact": pairwise_exact and (not has_zero_mode or unprojected_hides_gap),
+    }
+
+
+def audit_cylinder_tower_ut6(
+    word: int = 257,
+    *,
+    max_rank: int = 6,
+) -> dict[str, Any]:
+    """UT6.4 unbounded projective cylinder tower `H_{2^r - 1}` (`r = 2..max_rank`) vs rank-free `H_inf`.
+
+    Proves that `[7,4,3]` (`r = 3`, 7 bits) is strictly one finite cylinder in the unbounded ladder
+    `n_r = 2^r - 1` (`3, 7, 15, 31, 63, ...`):
+      1. Every rank `r >= 2` is complement-blind (`XOR_{j=1}^{2^r-1} j == 0`).
+      2. For any signed integer `word`, `h_inf_window(dev(word), 2^r - 1)` stabilizes identically to
+         `h_inf_rankfree(word)` at the exact first rank `r*` with `2^r* - 1 >= dev(word).bit_length()`.
+      3. Words exceeding 7 bits (e.g. `257`) break `[7,4,3]` while stabilizing cleanly at `r >= 4` (`15` bits).
+    """
+    wv = exact_int(word, "word")
+    mr = positive_int(max_rank, "max_rank")
+    if mr < 3:
+        raise PRCTInputError("max_rank must be >= 3")
+    dev = deviation_word(wv)
+    target_h = h_inf_rankfree(wv)
+    dev_bits = dev.bit_length()
+
+    levels: list[dict[str, Any]] = []
+    stabilization_rank: Optional[int] = None
+    all_comp_blind = True
+    stabilization_monotone_exact = True
+
+    for r in range(2, mr + 1):
+        nbits = (1 << r) - 1
+        h_win = h_inf_window(dev, nbits)
+        all_ones_syn = h_inf_window((1 << nbits) - 1, nbits)
+        comp_blind = all_ones_syn == 0
+        if not comp_blind:
+            all_comp_blind = False
+        matches_inf = h_win == target_h
+        if nbits >= dev_bits and not matches_inf:
+            stabilization_monotone_exact = False
+        if stabilization_rank is None and nbits >= dev_bits and matches_inf:
+            stabilization_rank = r
+        levels.append({
+            "rank_r": r,
+            "cylinder_bits": nbits,
+            "window_h": h_win,
+            "matches_h_inf": matches_inf,
+            "complement_blind": comp_blind,
+            "contains_full_deviation_support": nbits >= dev_bits,
+        })
+
+    win7 = next(lv for lv in levels if lv["rank_r"] == 3)
+    return {
+        "word": wv,
+        "deviation_word": dev,
+        "deviation_bit_length": dev_bits,
+        "h_inf_exact": target_h,
+        "stabilization_rank_r": stabilization_rank,
+        "window7_matches_h_inf": win7["matches_h_inf"],
+        "exceeds_7bit_cylinder": dev_bits > 7,
+        "all_ranks_complement_blind": all_comp_blind,
+        "stabilization_exact": stabilization_monotone_exact and (stabilization_rank is not None if dev_bits <= (1 << mr) - 1 else True),
+        "levels": tuple(levels),
+        "all_exact": all_comp_blind and stabilization_monotone_exact,
+    }
+
+
+def _all_planar_trees(op_name: str, leaves: Sequence[Any]) -> list[RawTree]:
+    """Generate all Catalan `C_{n-1}` full nonsymmetric binary trees for an ordered leaf sequence."""
+    n = len(leaves)
+    if n == 1:
+        return [RawLeaf(leaves[0])]
+    out: list[RawTree] = []
+    for split in range(1, n):
+        left_trees = _all_planar_trees(op_name, leaves[:split])
+        right_trees = _all_planar_trees(op_name, leaves[split:])
+        for lt in left_trees:
+            for rt in right_trees:
+                out.append(RawNode(op_name, lt, rt))
+    return out
+
+
+def enumerate_reassociation_fan_ut3(
+    op_name: str,
+    leaves: Sequence[int],
+    *,
+    ops: Optional[Mapping[str, Callable[[Any, Any], Any]]] = None,
+    obs_h: Callable[[Any], Any] = h_inf_rankfree,
+    add_fn: Optional[Callable[[Any, Any], Any]] = None,
+    sub_fn: Optional[Callable[[Any, Any], Any]] = None,
+    zero: Any = 0,
+) -> dict[str, Any]:
+    """UT3 full Catalan `C_{n-1}` reassociation fan over an ordered leaf sequence (up to `n = 7`).
+
+    Verifies `UT1` on every planar tree and `UT3` across every pair `(T_0, T_k)`, separating:
+      - associative operations (`add`, `or`, `and`, `xor`): `1` raw endpoint yet distinct internal chords;
+      - non-associative operations (`nand`, `sub`): multiple raw & observed endpoints matching exact UT3 shifts.
+    """
+    leaf_vals = [exact_int(v, "leaf") for v in leaves]
+    n = len(leaf_vals)
+    if n < 2 or n > 7:
+        raise PRCTInputError("enumerate_reassociation_fan_ut3 requires 2 <= len(leaves) <= 7")
+    op_table = dict(DEFAULT_BIT_OPS)
+    op_table.setdefault("sub", lambda x, y: x - y)
+    op_table.setdefault("mul", lambda x, y: x * y)
+    if ops is not None:
+        op_table.update(ops)
+    op_key = str(op_name).strip().lower()
+    if op_key not in op_table:
+        raise PRCTInputError(f"unknown operation {op_name!r}; available: {sorted(op_table)}")
+
+    add_f = add_fn if add_fn is not None else ((lambda a, b: a ^ b) if obs_h is h_inf_rankfree else (lambda a, b: a + b))
+    sub_f = sub_fn if sub_fn is not None else ((lambda a, b: a ^ b) if obs_h is h_inf_rankfree else (lambda a, b: a - b))
+
+    trees = _all_planar_trees(op_key, leaf_vals)
+    records = [
+        verify_root_telescoping(t, op_table, obs_h, add_fn=add_f, sub_fn=sub_f, zero=zero)
+        for t in trees
+    ]
+    all_ut1 = all(r["ut1_exact"] for r in records)
+    all_ut3 = all(
+        compare_reassociation_chords(trees[0], t, op_table, obs_h, add_fn=add_f, sub_fn=sub_f, zero=zero)["ut3_exact"]
+        for t in trees[1:]
+    )
+    raw_endpoints = tuple(dict.fromkeys(r["root_raw"] for r in records))
+    obs_endpoints = tuple(dict.fromkeys(r["root_observed"] for r in records))
+    distinct_chords = len({r["terminal_chord"] for r in records})
+
+    return {
+        "op": op_key,
+        "leaves": tuple(leaf_vals),
+        "catalan_tree_count": len(trees),
+        "distinct_raw_endpoints": raw_endpoints,
+        "distinct_observed_endpoints": obs_endpoints,
+        "distinct_chord_traces": distinct_chords,
+        "endpoint_invariant_across_fan": len(raw_endpoints) == 1,
+        "route_diversity_preserved": distinct_chords > 1,
+        "all_ut1_exact": all_ut1,
+        "all_ut3_exact": all_ut3,
+        "all_exact": all_ut1 and all_ut3,
+    }
+
+
+def check_early_collapse_trap(
+    lens_spec: Union[str, Callable[[Any], Any]],
+    op_spec: Union[str, Callable[[Any, Any], Any]],
+    *,
+    samples: Optional[Sequence[Any]] = None,
+) -> dict[str, Any]:
+    """Everyday UT2 early-collapse bug catcher for quantization, bucketing, modular, or bit-window lenses.
+
+    Tests whether collapsing inputs through `lens_spec` BEFORE applying combiner `op_spec` yields the same
+    operation as computing raw then applying `lens_spec` (`UT2`). Supported string lenses:
+      - `"h_inf"`            : rank-free terminal bit chart `H_inf`
+      - `"window:<N>"`       : N-bit terminal cylinder `h_inf_window(w, N)` (e.g. `"window:7"`)
+      - `"mod:<M>"`          : remainder modulo `M` (`x % M`, e.g. `"mod:7"`)
+      - `"quantize:<STEP>"`  : floor-quantization to exact rational step (`floor(x / step) * step`)
+      - `"sign"`             : sign bucket `(-1, 0, +1)`
+    Supported string combiners: `"xor"`, `"add"`, `"sub"`, `"mul"`, `"or"`, `"and"`, `"nand"`, `"max"`, `"min"`.
+    """
+    if callable(lens_spec):
+        lens_name = getattr(lens_spec, "__name__", "custom_lens")
+        lens_fn = lens_spec
+        default_samples: list[Any] = list(range(-8, 9))
+    else:
+        lens_name = str(lens_spec).strip().lower()
+        if lens_name == "h_inf":
+            lens_fn = h_inf_rankfree
+            default_samples = list(range(0, 16))
+        elif lens_name.startswith("window:"):
+            nb = positive_int(int(lens_name.split(":", 1)[1]), "window_bits")
+            lens_fn = lambda x, _nb=nb: h_inf_window(x, _nb)
+            default_samples = list(range(0, min(32, 1 << nb)))
+        elif lens_name.startswith("mod:"):
+            mv = positive_int(int(lens_name.split(":", 1)[1]), "modulus")
+            lens_fn = lambda x, _m=mv: x % _m
+            default_samples = list(range(0, min(32, 2 * mv + 2)))
+        elif lens_name.startswith("quantize:"):
+            step = Fraction(lens_name.split(":", 1)[1])
+            if step <= 0:
+                raise PRCTInputError("quantize step must be > 0")
+            lens_fn = lambda x, _s=step: (Fraction(x) // _s) * _s
+            default_samples = [Fraction(k, 4) * step for k in range(-4, 9)]
+        elif lens_name == "sign":
+            lens_fn = lambda x: (1 if x > 0 else (-1 if x < 0 else 0))
+            default_samples = list(range(-4, 5))
+        else:
+            raise PRCTInputError(
+                f"unsupported lens_spec {lens_spec!r}; use h_inf, window:N, mod:M, quantize:STEP, sign, or callable"
+            )
+
+    op_registry: dict[str, Callable[[Any, Any], Any]] = {
+        "xor": lambda x, y: x ^ y,
+        "add": lambda x, y: x + y,
+        "sub": lambda x, y: x - y,
+        "mul": lambda x, y: x * y,
+        "or": lambda x, y: x | y,
+        "and": lambda x, y: x & y,
+        "nand": lambda x, y: ~(x & y),
+        "max": lambda x, y: x if x >= y else y,
+        "min": lambda x, y: x if x <= y else y,
+    }
+    if callable(op_spec):
+        op_name = getattr(op_spec, "__name__", "custom_op")
+        op_fn = op_spec
+    else:
+        op_name = str(op_spec).strip().lower()
+        if op_name not in op_registry:
+            raise PRCTInputError(f"unsupported op_spec {op_spec!r}; choose from {sorted(op_registry)} or pass callable")
+        op_fn = op_registry[op_name]
+
+    use_samples = list(samples) if samples is not None else default_samples
+    res = check_delayed_observation_congruence(lens_fn, op_fn, use_samples)
+    return {
+        "lens": lens_name,
+        "op": op_name,
+        **res,
+    }
+
+
 # =============================================================================
 # PART B: IMPLICATORY CARTOGRAPHIC IMPROVEMENTS (Q160, ASYMMETRIC WINDOWS, C09)
 # =============================================================================
@@ -648,6 +921,48 @@ def audit_typed_interpretation_atlas(
             "forgotten": tuple(e.get("forgotten", ())),
         })
 
+    # Also check Q160.4 pairwise chart factorization Eq(chart_u) <= Eq(chart_v) from sampled roots
+    pairwise_factorization: list[dict[str, Any]] = []
+    for root_u, root_samples in samples_by_vertex.items():
+        if not root_samples or str(root_u) not in v_set:
+            continue
+        r_str = str(root_u)
+        r_list = list(root_samples)
+        chart_vals: dict[str, list[Any]] = {r_str: r_list}
+        for dst in vertices:
+            if dst == r_str:
+                continue
+            d_paths = _find_directed_paths(r_str, dst, max_len=len(vertices))
+            if d_paths:
+                chart_vals[dst] = [_compose_path(d_paths[0], x) for x in r_list]
+        r_charts = list(chart_vals.keys())
+        for cu in r_charts:
+            for cv in r_charts:
+                if cu == cv:
+                    continue
+                seen_map: dict[Any, tuple[Any, Any, Any]] = {}
+                witness = None
+                for x_raw, vu, vv in zip(r_list, chart_vals[cu], chart_vals[cv]):
+                    ku = typed_reading_key(vu)
+                    kv = typed_reading_key(vv)
+                    if ku in seen_map and seen_map[ku][0] != kv:
+                        witness = {
+                            "x": seen_map[ku][1],
+                            "x_prime": x_raw,
+                            "shared_source_chart": vu,
+                            "target_x": seen_map[ku][2],
+                            "target_x_prime": vv,
+                        }
+                        break
+                    seen_map.setdefault(ku, (kv, x_raw, vv))
+                pairwise_factorization.append({
+                    "root": r_str,
+                    "from_chart": cu,
+                    "to_chart": cv,
+                    "factors_exactly": witness is None,
+                    "collision_witness": witness,
+                })
+
     return {
         "vertex_count": len(vertices),
         "edge_count": len(edges),
@@ -657,6 +972,7 @@ def audit_typed_interpretation_atlas(
         "path_independent": all_parallel_agree,
         "discrepancy_vector": tuple(discrepancies),
         "edge_kernel_audits": tuple(edge_kernel_audits),
+        "pairwise_factorization": tuple(pairwise_factorization),
     }
 
 
@@ -816,6 +1132,32 @@ def audit_asymmetric_window_resolution(
             "frozen_h_failing_twin_disagrees": frozen_h_disagrees_on_shifted,
         }
 
+    # 6. Full-period asymmetry profile across ALL phases r in 0..b0-1 (not just origin=0)
+    def _resolve_phase_contacts(phase_r: int, forward: bool) -> Optional[int]:
+        for ell in range(b0):
+            lo_o, hi_o = (0, ell) if forward else (-ell, 0)
+            target_s = tuple(c_mb(phase_r + off) for off in range(lo_o, hi_o + 1))
+            hits = [
+                cand for cand in range(b0)
+                if tuple(c_mb(cand + off) for off in range(lo_o, hi_o + 1)) == target_s
+            ]
+            if len(hits) == 1:
+                return ell + 1
+        return None
+
+    phase_profile = tuple(
+        {
+            "phase": r,
+            "fwd_contacts": _resolve_phase_contacts(r, True),
+            "bwd_contacts": _resolve_phase_contacts(r, False),
+        }
+        for r in range(b0)
+    )
+    asym_phase_count = sum(
+        1 for entry in phase_profile
+        if entry["fwd_contacts"] != entry["bwd_contacts"]
+    )
+
     all_exact = (
         period_ok
         and least_period_ok
@@ -835,6 +1177,11 @@ def audit_asymmetric_window_resolution(
         "forward_contacts_to_resolve_phase": fwd_resolve_contacts,
         "backward_contacts_to_resolve_phase": bwd_resolve_contacts,
         "asymmetric_direction_disambiguation": fwd_resolve_contacts != bwd_resolve_contacts,
+        "phase_asymmetry_profile": {
+            "asymmetric_phase_count": asym_phase_count,
+            "total_phases": b0,
+            "phases": phase_profile,
+        },
         "unequal_window_flux": {
             "window": (w_lo, w_hi),
             "displacement_d": d_v,
@@ -865,7 +1212,8 @@ def audit_open_mway_interference_striping(
     cross-striping signature `(B_0 ^ B_1, B_0 ^ B_2, ..., B_0 ^ B_{m-1})` with ZERO absolute polarity labels.
     This determines the raw striping tuple `sigma(x)` up to global polarity flip `sigma <-> 1 ^ sigma`,
     and functionally determines `target_values` whenever attained `K` breaks complement symmetry (else
-    exposes the exact complementary polarity-conflict pairs).
+    exposes the exact complementary polarity-conflict pairs). Also computes the exact minimal sufficient
+    striping subset (when `m <= 12`) and polarity-free decoder table size.
     """
     if not binary_stripings or not binary_stripings[0]:
         raise PRCTInputError("binary_stripings must be a non-empty list of equal-length binary rows/columns")
@@ -883,7 +1231,6 @@ def audit_open_mway_interference_striping(
     if target_values is not None and len(target_values) != n:
         raise PRCTInputError("target_values length must match number of occurrences")
 
-    # Track progressive defect shrinkage across prefixes k = 1..m (showing no triad cap at k=3)
     prefix_pair_ties: list[int] = []
     for k in range(1, m + 1):
         buckets: dict[tuple[int, ...], int] = defaultdict(int)
@@ -893,14 +1240,12 @@ def audit_open_mway_interference_striping(
         ties = sum(c * (c - 1) // 2 for c in buckets.values())
         prefix_pair_ties.append(ties)
 
-    # Purely relative signature (B_0 ^ B_j for j=1..m-1): invariant under global flip sigma <-> 1^sigma
     rel_buckets: dict[tuple[int, ...], list[int]] = defaultdict(list)
     abs_sigs = [tuple(strips[j][i] for j in range(m)) for i in range(n)]
     for i in range(n):
         rel_sig = tuple(strips[0][i] ^ strips[j][i] for j in range(1, m))
         rel_buckets[rel_sig].append(i)
 
-    # Check whether every relative bucket contains at most {sigma, 1^sigma}
     only_polarity_duals = True
     complementary_pairs: list[tuple[int, int]] = []
     for idxs in rel_buckets.values():
@@ -917,13 +1262,33 @@ def audit_open_mway_interference_striping(
                 complementary_pairs.append((i0, i1))
 
     target_conflicts: list[tuple[int, int]] = []
+    minimal_sufficient_subset: Optional[tuple[int, ...]] = None
     if target_values is not None:
+        t_keys = [typed_reading_key(v) for v in target_values]
         for idxs in rel_buckets.values():
             for a_i in range(len(idxs)):
                 for b_i in range(a_i + 1, len(idxs)):
                     ia, ib = idxs[a_i], idxs[b_i]
-                    if typed_reading_key(target_values[ia]) != typed_reading_key(target_values[ib]):
+                    if t_keys[ia] != t_keys[ib]:
                         target_conflicts.append((ia, ib))
+        if not target_conflicts and m <= 12:
+            for sz in range(1, m + 1):
+                found_sub: Optional[tuple[int, ...]] = None
+                for sub in combinations(range(m), sz):
+                    sub_buckets: dict[tuple[int, ...], set[Any]] = defaultdict(set)
+                    ok_sub = True
+                    for i in range(n):
+                        r_sig = tuple(strips[sub[0]][i] ^ strips[j][i] for j in sub[1:])
+                        sub_buckets[r_sig].add(t_keys[i])
+                        if len(sub_buckets[r_sig]) > 1:
+                            ok_sub = False
+                            break
+                    if ok_sub:
+                        found_sub = sub
+                        break
+                if found_sub is not None:
+                    minimal_sufficient_subset = found_sub
+                    break
 
     return {
         "striping_count_m": m,
@@ -936,11 +1301,13 @@ def audit_open_mway_interference_striping(
         "target_relative_defect_count": len(target_conflicts) if target_values is not None else None,
         "target_determined_without_absolute_labels": (len(target_conflicts) == 0) if target_values is not None else None,
         "target_polarity_conflicts": tuple(target_conflicts) if target_values is not None else None,
+        "minimal_sufficient_subset": minimal_sufficient_subset,
+        "polarity_free_decoder_size": len(rel_buckets) if (target_values is not None and not target_conflicts) else None,
     }
 
 
 def audit_unbounded_tessellation_and_cartography() -> dict[str, Any]:
-    """Run the complete UT0-UT8 + Implicatory Cartography audit with explicit failing twins."""
+    """Run the complete UT0-UT8b + Implicatory Cartography audit with explicit failing twins."""
     # UT1: mixed-operation planar tree telescoping over rank-free H_inf
     t_mix = RawNode(
         "add",
@@ -951,9 +1318,10 @@ def audit_unbounded_tessellation_and_cartography() -> dict[str, Any]:
         t_mix, DEFAULT_BIT_OPS, h_inf_rankfree, add_fn=lambda a, b: a ^ b, sub_fn=lambda a, b: a ^ b, zero=0
     )
 
-    # UT2: XOR is a congruence on H_inf; ADD is NOT (explicit counterexample a=0b111, y=0b1)
+    # UT2: XOR is a congruence on H_inf; ADD & floor-quantization are NOT (explicit counterexamples)
     ut2_xor = check_delayed_observation_congruence(h_inf_rankfree, DEFAULT_BIT_OPS["xor"], range(-8, 9))
     ut2_add = check_delayed_observation_congruence(h_inf_rankfree, DEFAULT_BIT_OPS["add"], range(0, 9))
+    ut2_quant = check_early_collapse_trap("quantize:1", "add")
 
     # UT3: associative ADD has zero endpoint displacement yet distinct internal chords; non-associative NAND moves endpoint
     t_add_l = RawNode("add", RawNode("add", RawLeaf(3), RawLeaf(5)), RawLeaf(7))
@@ -966,6 +1334,8 @@ def audit_unbounded_tessellation_and_cartography() -> dict[str, Any]:
     ut3_nonassoc = compare_reassociation_chords(
         t_nand_l, t_nand_r, DEFAULT_BIT_OPS, h_inf_rankfree, add_fn=lambda a, b: a ^ b, sub_fn=lambda a, b: a ^ b, zero=0
     )
+    ut3_fan_add = enumerate_reassociation_fan_ut3("add", [3, 5, 7, 11])
+    ut3_fan_nand = enumerate_reassociation_fan_ut3("nand", [1, 2, 3, 5])
 
     # UT4: step-varying self-feedback (25 steps, varying ops + feedback, no selected epoch)
     op_names = ("xor", "or", "and", "nand", "add")
@@ -983,11 +1353,13 @@ def audit_unbounded_tessellation_and_cartography() -> dict[str, Any]:
         {"nonzero_defect": lambda ch: ch.defect != 0, "add_op": lambda ch: ch.op == "add"},
     )
 
-    # UT6 - UT7: full rank-free bit chart & [7,4,3] terminal cylinder
+    # UT6 - UT7: full rank-free bit chart, [7,4,3] terminal cylinder & unbounded cylinder stabilization tower
     ut67 = audit_rankfree_bit_chart_ut6_ut7()
+    ut6_tower = audit_cylinder_tower_ut6(257, max_rank=6)
 
-    # UT8a: exact rational germ factorization
+    # UT8a & UT8b: exact rational germ factorization & spectral-gap semigroup log-slope + unprojected twin
     ut8 = exact_germ_order_ut8([3, -2, 5, 1], 4)
+    ut8b = audit_spectral_gap_ut8b((0, 3, 7, 11))
 
     # Q160: typed interpretation atlas (clean commuting diamond vs non-commuting failing twin)
     atlas_ok = audit_typed_interpretation_atlas(
@@ -1015,7 +1387,6 @@ def audit_unbounded_tessellation_and_cartography() -> dict[str, Any]:
     asym = audit_asymmetric_window_resolution(7, 10)
 
     # Open m-way interference striping (m=4 shrinks past triad m=3, breaks polarity symmetry without labels)
-    # 5 occurrences: complement-asymmetric codes on 4 stripings where first 3 stripings leave a tie resolved by 4th
     strip4 = [
         [0, 0, 0, 1, 1],
         [0, 0, 1, 0, 1],
@@ -1023,7 +1394,6 @@ def audit_unbounded_tessellation_and_cartography() -> dict[str, Any]:
         [0, 1, 0, 0, 0],
     ]
     c09_clean = audit_open_mway_interference_striping(strip4, target_values=["t0", "t1", "t2", "t3", "t4"])
-    # Failing twin: adding complement of occurrence 0 (1,1,1,1) with different target triggers exact polarity conflict
     strip4_twin = [row + [1] for row in strip4]
     c09_twin = audit_open_mway_interference_striping(strip4_twin, target_values=["t0", "t1", "t2", "t3", "t4", "t5"])
 
@@ -1031,37 +1401,60 @@ def audit_unbounded_tessellation_and_cartography() -> dict[str, Any]:
         ut1["ut1_exact"]
         and ut2_xor["congruence_holds_on_samples"]
         and not ut2_add["congruence_holds_on_samples"]
+        and not ut2_quant["congruence_holds_on_samples"]
         and ut3_assoc["ut3_exact"]
         and ut3_assoc["route_retained_despite_endpoint_invariance"]
         and ut3_nonassoc["ut3_exact"]
         and not ut3_nonassoc["endpoint_invariant"]
+        and ut3_fan_add["all_exact"]
+        and ut3_fan_add["catalan_tree_count"] == 5
+        and ut3_fan_add["endpoint_invariant_across_fan"]
+        and ut3_fan_add["route_diversity_preserved"]
+        and ut3_fan_nand["all_exact"]
+        and not ut3_fan_nand["endpoint_invariant_across_fan"]
         and ut4["ut4_exact_every_step"]
         and ut5["internal_count"] == 25
         and ut67["all_exact"]
+        and ut6_tower["all_exact"]
+        and ut6_tower["exceeds_7bit_cylinder"]
+        and not ut6_tower["window7_matches_h_inf"]
+        and ut6_tower["stabilization_rank_r"] == 4
         and ut8["germ_factorization_exact"]
+        and ut8b["all_exact"]
+        and ut8b["unprojected_twin_hides_gap"]
         and atlas_ok["path_independent"]
         and not atlas_bad["path_independent"]
         and len(atlas_bad["discrepancy_vector"]) == 1
         and asym["all_exact"]
         and asym["forward_contacts_to_resolve_phase"] == 3
         and asym["backward_contacts_to_resolve_phase"] == 8
+        and asym["phase_asymmetry_profile"]["asymmetric_phase_count"] > 0
         and c09_clean["shrinks_past_triad"]
         and c09_clean["target_determined_without_absolute_labels"] is True
+        and c09_clean["minimal_sufficient_subset"] == (0, 1, 2, 3)
         and c09_twin["target_determined_without_absolute_labels"] is False
         and c09_twin["target_relative_defect_count"] == 1
     )
     return {
         "ut1_root_telescoping": {k: v for k, v in ut1.items() if k != "terminal_chord"},
-        "ut2_congruence_gate": {"xor_admissible": ut2_xor, "add_rejected_twin": ut2_add},
+        "ut2_congruence_gate": {
+            "xor_admissible": ut2_xor,
+            "add_rejected_twin": ut2_add,
+            "quantize_add_trap": ut2_quant,
+        },
         "ut3_reassociation": {
             "assoc_add_retains_route": ut3_assoc["route_retained_despite_endpoint_invariance"],
             "nonassoc_nand_moves_endpoint": not ut3_nonassoc["endpoint_invariant"],
+            "catalan_fan_add": ut3_fan_add,
+            "catalan_fan_nand": ut3_fan_nand,
             "both_exact": ut3_assoc["ut3_exact"] and ut3_nonassoc["ut3_exact"],
         },
         "ut4_self_feedback": {k: v for k, v in ut4.items() if k != "chord_trace"},
         "ut5_terminal_ratios": ut5,
         "ut6_ut7_rankfree_chart": ut67,
+        "ut6_cylinder_tower": ut6_tower,
         "ut8_germ_order": ut8,
+        "ut8b_spectral_gap": ut8b,
         "q160_typed_atlas": {"commuting_diamond": atlas_ok, "noncommuting_twin": atlas_bad},
         "asymmetric_window_resolution": asym,
         "c09_open_mway_striping": {"asymmetric_determined": c09_clean, "polarity_conflict_twin": c09_twin},
@@ -1076,14 +1469,18 @@ __all__ = [
     "RawNode",
     "RawTree",
     "audit_asymmetric_window_resolution",
+    "audit_cylinder_tower_ut6",
     "audit_open_mway_interference_striping",
     "audit_rankfree_bit_chart_ut6_ut7",
+    "audit_spectral_gap_ut8b",
     "audit_typed_interpretation_atlas",
     "audit_unbounded_tessellation_and_cartography",
     "carry_word_binary",
     "check_delayed_observation_congruence",
+    "check_early_collapse_trap",
     "compare_reassociation_chords",
     "deviation_word",
+    "enumerate_reassociation_fan_ut3",
     "exact_germ_order_ut8",
     "h_inf_rankfree",
     "h_inf_window",

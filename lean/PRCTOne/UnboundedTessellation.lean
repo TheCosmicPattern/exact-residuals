@@ -241,4 +241,20 @@ theorem cartographic_window_flux_oriented :
       | mk x y =>
           cases x <;> cases y <;> simp [countPair, massLeft, massRight, bitInt] <;> omega
 
+/-- UT2 Homomorphism Corollory: any homomorphism `q (star x y) = op (q x) (q y)` universally preserves `ker(q)`. -/
+theorem ut2_homomorphism_always_congruence {X Y : Type} (q : X → Y) (star : X → X → X) (op : Y → Y → Y)
+    (hhom : ∀ x y, q (star x y) = op (q x) (q y)) :
+    ∀ x x' y y', q x = q x' → q y = q y' → q (star x y) = q (star x' y') :=
+  ut2_congruence_necessary q star op hhom
+
+/-- UT8b dyadic spectral-gap semigroup multiplicativity: `b^(Delta * t1) * b^(Delta * t2) = b^(Delta * (t1 + t2))`. -/
+theorem ut8b_dyadic_spectral_gap_multiplicative (base delta t1 t2 : Nat) :
+    base ^ (delta * t1) * base ^ (delta * t2) = base ^ (delta * (t1 + t2)) := by
+  rw [← Nat.pow_add, ← Nat.mul_add]
+
+/-- C09 open m-way relative striping polarity-flip invariance: flipping all labels leaves every cross-XOR unchanged. -/
+theorem c09_relative_striping_polarity_flip_invariant :
+    ∀ a b : Bool, (!a) ^^ (!b) = a ^^ b := by
+  decide
+
 end PRCTOne
