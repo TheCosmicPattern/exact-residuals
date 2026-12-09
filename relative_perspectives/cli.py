@@ -544,6 +544,34 @@ def _format_summary(cmd: Optional[str], data: Any) -> str:
             )
         return "\n".join(lines)
 
+    if cmd == "anti-mirror":
+        if "all_exact" in data:
+            lines.append(f"  all_exact    : {data.get('all_exact')}")
+            p1 = data.get("pillar_1_consensus_mirage", {})
+            p1b = data.get("pillar_1_transverse_break", {})
+            p2 = data.get("pillar_2_reflexive_echo_trap", {})
+            p3 = data.get("pillar_3_vacuous_mirror_caught", {})
+            p3b = data.get("pillar_3_separating_check_certified", {})
+            lines.append(
+                f"  P1 consensus : {p1.get('verdict')} ({p1.get('apparent_view_count')}->{p1.get('effective_basis_count')} basis, "
+                f"blind={p1.get('total_shared_blind_pair_count')}) | transverse_break blind={p1b.get('total_shared_blind_pair_count')}"
+            )
+            lines.append(
+                f"  P2 echo_drift: {p2.get('verdict')} (first_div={p2.get('first_divergence_step')}, trapped={p2.get('mirror_trapped_in_false_cycle')})"
+            )
+            lines.append(
+                f"  P3 vacuity   : tautology={p3.get('verdict')} vs separator={p3b.get('verdict')}"
+            )
+        else:
+            lines.append(
+                f"  verdict      : {data.get('verdict')} | views={data.get('apparent_view_count')} -> "
+                f"basis={data.get('effective_basis_count')} ({data.get('redundant_mirror_count')} downstream echoes)"
+            )
+            lines.append(
+                f"  basis        : {data.get('minimal_independent_basis')} | shared_blind_pairs={data.get('total_shared_blind_pair_count')}"
+            )
+        return "\n".join(lines)
+
     if cmd == "aha":
         lines.append(f"  mode         : {data.get('aha_mode', data.get('mode'))}")
         for key in (
@@ -759,7 +787,7 @@ def _print_welcome_guide() -> None:
         "  causal <csv> -t X -o Y  Detect Simpson reversals & pairwise XOR confounders with exact P(Y | do(X))\n"
         "  weights [target]        Bit-exact Wind13 BF16 compression, partner-LSB SECDED healing, .safetensors scan\n"
         "  report [--map|--serve]  Launch interactive local UI (`--serve`), HTML explorer, or concept map (`--map`)\n"
-        "  verify [--lean|--ecosystem]  Run 99 Python suites, 65 Lean 4 theorems, or benchmarks\n"
+        "  verify [--lean|--ecosystem]  Run 100 Python suites, 69 Lean 4 theorems, or benchmarks\n"
         "  capabilities            Browse all 7 capability pillars & domain mappings (add `--help` for specialist solvers)\n"
         "  ecosystem [--discover]  Discover & cross-verify sibling repos (AXIOMS, kernels, dossiers, prism)\n"
     )
@@ -772,7 +800,8 @@ _CLI_EPILOG = """Specialist Solvers & Engines (directly runnable with `<cmd> --h
                        Tutte polynomials, tropical cycle-means, Q-LLL, Theorem T transfer, Gram loops, V4, Collatz 2-adic inverse
     aha                Inline Egyptian heap, projective Mobius 3-trial & Thiele poles
     perspective        Flat-view stretch/curl, blind rings, equipoise, Hankel, seam discriminant & tessellation
-    tessellate         Unbounded nonsymmetric tessellation (UT0-UT8), Q160 atlas, asymmetric windows & m-way striping
+    tessellate         Unbounded nonsymmetric tessellation (UT0-UT8b), Q160 atlas, asymmetric windows & m-way striping
+    anti-mirror        Anti-Hall-of-Mirrors: downstream consensus mirage detector, reflexive echo drift & vacuous check gate
     cyclotomic-shear   O(m) periodic base-shear recovery & Dirichlet Green's carry kernel
     timing-jitter      Arrival jitter, 8-lane cycle slips, carry wander & lag-flush control
     postlinear         Mobius/Thiele/power, 2-jet curl, SO(3,Q) holonomy & tropical creases
@@ -825,7 +854,7 @@ def build_parser(*, show_all: bool = False) -> argparse.ArgumentParser:
         epilog=_CLI_EPILOG,
     )
     p.add_argument("--help-all", action="store_true", help="Expand full argparse option listings for all specialist subcommands")
-    p.add_argument("--self-test", action="store_true", help=_h("Run all 99 verification suites (each with failing twins, plus Suite 72 showcase illustrations and Suite 74 bookkeeping checks)"))
+    p.add_argument("--self-test", action="store_true", help=_h("Run all 100 verification suites (each with failing twins, plus Suite 72 showcase illustrations and Suite 74 bookkeeping checks)"))
     p.add_argument("--json", action="store_true", help=_h("Emit machine-readable JSON for --self-test"))
     p.add_argument("--summary", action="store_true", help=_h("Print concise summary verdict for legacy JSON commands"))
     sub = p.add_subparsers(
@@ -879,7 +908,7 @@ def build_parser(*, show_all: bool = False) -> argparse.ArgumentParser:
     s_cap = sub.add_parser("capabilities", help="Show the full 7-pillar capability catalog across Python API & CLI commands")
     s_cap.add_argument("--json", action="store_true", default=False, help="Emit raw JSON")
 
-    s_vr = sub.add_parser("verify", help="Run all 99 Python suites, 65 Lean 4 theorems, benchmarks, or optional companion checks")
+    s_vr = sub.add_parser("verify", help="Run all 100 Python suites, 69 Lean 4 theorems, benchmarks, or optional companion checks")
     s_vr.add_argument("--python", action="store_true", help="Run only the Python exact Z/Q verification suites")
     s_vr.add_argument("--lean", action="store_true", help="Run only the Lean 4 PRCTOne proof check")
     s_vr.add_argument("--benchmarks", action="store_true", help="Run UC Berkeley 1973, Charig 1986 & sharded BF16 benchmark suite")
@@ -1181,6 +1210,11 @@ def build_parser(*, show_all: bool = False) -> argparse.ArgumentParser:
     s_ts.add_argument("--spectrum", default="0,3,7,11", help="Comma-separated nonnegative integer eigenvalues for --ut8b")
     s_ts.add_argument("--all", action="store_true", help="Run full UT0-UT8b + Q160 + asymmetric window + C09 m-way striping audit")
     s_ts.add_argument("--json", action="store_true", default=True)
+
+    s_am = _lsub("anti-mirror", "Anti-Hall-of-Mirrors audit: downstream consensus mirages, reflexive echo drift & vacuous check gate")
+    s_am.add_argument("--views", default=None, help="JSON dict (inline or file) mapping {view_name: [values...]} to detect downstream echoes")
+    s_am.add_argument("--csv", default=None, help="CSV/TSV table file path to audit columns for downstream consensus echoes")
+    s_am.add_argument("--json", action="store_true", default=True)
     for _sp in sub.choices.values():
         _sp.add_argument("--summary", action="store_true", help=_h("Print concise human-readable terminal verdict"))
     return p
@@ -2329,6 +2363,29 @@ def _dispatch_cli(parser: argparse.ArgumentParser, args: argparse.Namespace, *, 
             out_ts["all_exact"] = ok_ts
         _emit(out_ts)
         return 0 if out_ts.get("all_exact", True) else 1
+
+    if args.cmd == "anti-mirror":
+        from .tessellation import (
+            audit_anti_hall_of_mirrors,
+            detect_downstream_consensus_mirage,
+        )
+
+        if args.views is not None:
+            views_obj = _load_json_or_inline(args.views)
+            out_am = detect_downstream_consensus_mirage(views_obj)
+            _emit(out_am)
+            return 0
+        if args.csv is not None:
+            sc_am = PreparedScene.from_any(args.csv)
+            if not sc_am.rows:
+                raise PRCTInputError(f"no rows loaded from {args.csv!r}")
+            views_csv = {c: [r[i] for r in sc_am.rows] for i, c in enumerate(sc_am.cols)}
+            out_am = detect_downstream_consensus_mirage(views_csv)
+            _emit(out_am)
+            return 0
+        out_am = audit_anti_hall_of_mirrors()
+        _emit(out_am)
+        return 0 if out_am.get("all_exact", True) else 1
 
     parser.print_help()
     return 0

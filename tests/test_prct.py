@@ -32,11 +32,11 @@ from relative_perspectives import (  # noqa: E402
 class TestRelativePerspectivesUnified(unittest.TestCase):
     """Verify full 99-suite engine, domain lens mapping, silicon engines, AXIOMS/RH/Collatz/Tessellation frontiers, and Lean 4."""
 
-    def test_full_99_suites(self) -> None:
+    def test_full_100_suites(self) -> None:
         res = rp.verify_all()
         self.assertEqual(res["status"], "ALL_PASS")
-        self.assertEqual(res["suite_count"], 99)
-        self.assertGreaterEqual(res["total_checks"], 41078)
+        self.assertEqual(res["suite_count"], 100)
+        self.assertGreaterEqual(res["total_checks"], 41080)
 
     def test_backward_compatibility_shim(self) -> None:
         import exact_residuals as er
@@ -197,7 +197,7 @@ class TestRelativePerspectivesUnified(unittest.TestCase):
         self.assertEqual(chk.returncode, 0, chk.stderr)
         exe = subprocess.run([lake_bin, "exe", "check"], cwd=str(lean_dir), env=env, capture_output=True, text=True, timeout=180)
         self.assertEqual(exe.returncode, 0, exe.stderr)
-        self.assertIn("65 core theorems", exe.stdout)
+        self.assertIn("69 core theorems", exe.stdout)
         self.assertIn("zero sorry", exe.stdout)
         self.assertNotIn("sorryAx", chk.stdout + chk.stderr + exe.stdout + exe.stderr)
 
@@ -360,7 +360,7 @@ class TestRelativePerspectivesUnified(unittest.TestCase):
         try:
             with urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=5) as resp:
                 hd = json.loads(resp.read().decode("utf-8"))
-                self.assertEqual(hd["lean_theorems"], 65)
+                self.assertEqual(hd["lean_theorems"], 69)
                 self.assertEqual(hd["transition_edges"], 10)
             req = urllib.request.Request(
                 f"http://127.0.0.1:{port}/api/analyze",
@@ -394,7 +394,7 @@ class TestRelativePerspectivesUnified(unittest.TestCase):
         self.assertEqual(inspect({"J": [[1, 0], [0, 1]]}, close=True)["domain"], "physics")
 
         dm = map_domains()
-        self.assertEqual(dm["concept_count"], 22)
+        self.assertEqual(dm["concept_count"], 23)
         self.assertEqual(len(dm["domains"]), 7)
         self.assertTrue(any(c["concept"] == "remainder_un" for c in map_domains("UN")["matched_concepts"]))
 
@@ -530,7 +530,7 @@ class TestRelativePerspectivesUnified(unittest.TestCase):
         cap = rp.capabilities()
         self.assertEqual(len(cap["pillars"]), 7)
         self.assertEqual(cap["transition_edges"], 10)
-        self.assertEqual(cap["lean_theorems"], 65)
+        self.assertEqual(cap["lean_theorems"], 69)
         self.assertEqual(len(cap["domains"]), 7)
         self.assertIn("ml", cap["domains"])
 
@@ -568,7 +568,7 @@ class TestRelativePerspectivesUnified(unittest.TestCase):
         self.assertEqual(c_cap, 0)
         cap_txt = buf.getvalue()
         self.assertIn("7 Capability Pillars", cap_txt)
-        self.assertIn("65 Lean 4 Theorems", cap_txt)
+        self.assertIn("69 Lean 4 Theorems", cap_txt)
         self.assertIn("holonomy-mesh", cap_txt)
 
         buf_json = io.StringIO()
@@ -577,7 +577,7 @@ class TestRelativePerspectivesUnified(unittest.TestCase):
         self.assertEqual(c_cap_j, 0)
         cap_json = json.loads(buf_json.getvalue())
         self.assertEqual(len(cap_json["pillars"]), 7)
-        self.assertEqual(cap_json["lean_theorems"], 65)
+        self.assertEqual(cap_json["lean_theorems"], 69)
 
         buf_welcome = io.StringIO()
         with contextlib.redirect_stdout(buf_welcome):
@@ -619,7 +619,7 @@ class TestRelativePerspectivesUnified(unittest.TestCase):
                 "updateGraph",
                 "GF16_CUBE",
                 "setDomain(",
-                "65 Lean 4 zero-sorry theorems",
+                "69 Lean 4 zero-sorry theorems",
             ):
                 self.assertIn(marker, html_txt)
 
@@ -869,6 +869,72 @@ class TestRelativePerspectivesUnified(unittest.TestCase):
                 rc_m = rp.cli_main(cli_args)
             self.assertEqual(rc_m, 0, cli_args)
             self.assertIn(expected_tok, buf_m.getvalue(), cli_args)
+
+    def test_anti_hall_of_mirrors(self) -> None:
+        import contextlib
+        import io
+        import tempfile
+
+        from relative_perspectives.closure import check_topography_necessity
+        from relative_perspectives.tessellation import (
+            audit_anti_hall_of_mirrors,
+            audit_falsifier_non_vacuity,
+            audit_reflexive_echo_drift,
+            detect_downstream_consensus_mirage,
+        )
+
+        # 1. Full 4-pillar Anti-Hall-of-Mirrors audit
+        am = audit_anti_hall_of_mirrors()
+        self.assertTrue(am["all_exact"])
+        self.assertEqual(am["pillar_1_consensus_mirage"]["verdict"], "DOWNSTREAM_CONSENSUS_MIRAGE")
+        self.assertEqual(am["pillar_1_consensus_mirage"]["effective_basis_count"], 1)
+        self.assertEqual(am["pillar_1_transverse_break"]["total_shared_blind_pair_count"], 0)
+        self.assertEqual(am["pillar_2_reflexive_echo_trap"]["first_divergence_step"], 2)
+        self.assertTrue(am["pillar_2_reflexive_echo_trap"]["mirror_trapped_in_false_cycle"])
+        self.assertTrue(am["pillar_2_congruent_control"]["mirror_drift_free"])
+        self.assertEqual(am["pillar_3_vacuous_mirror_caught"]["verdict"], "HALL_OF_MIRRORS_VACUOUS")
+        self.assertEqual(am["pillar_3_separating_check_certified"]["verdict"], "SEPARATING")
+
+        # 2. Top-level exports + ClosureEngine + Anti-Topography mirror gate
+        for sym in (
+            "detect_downstream_consensus_mirage",
+            "audit_reflexive_echo_drift",
+            "audit_falsifier_non_vacuity",
+            "audit_anti_hall_of_mirrors",
+        ):
+            self.assertIn(sym, rp.__all__)
+            self.assertIsNotNone(getattr(rp, sym))
+
+        views_echo = {"m4": [x % 4 for x in range(8)], "m2": [x % 2 for x in range(8)]}
+        views_indep = {"m4": [x % 4 for x in range(8)], "q4": [x // 4 for x in range(8)]}
+        self.assertEqual(analyze({"consensus_mirage": views_echo})["persistence"], Persistence.DISPLACEABLE)
+        self.assertEqual(analyze({"consensus_mirage": views_indep})["persistence"], Persistence.CLOSED)
+        self.assertEqual(check_topography_necessity("mirror", views_echo)["verdict"], "MINIMAL_SURVIVING_RESIDUAL_ONLY")
+        self.assertEqual(check_topography_necessity("mirror", views_indep)["verdict"], "DISSUADE_ADDED_TOPOGRAPHY")
+        self.assertEqual(analyze({"anti_hall_of_mirrors": True})["persistence"], Persistence.CLOSED)
+
+        # 3. CLI `anti-mirror` (default 4-pillar, inline JSON views, and real CSV file)
+        buf_am = io.StringIO()
+        with contextlib.redirect_stdout(buf_am):
+            rc_am = rp.cli_main(["anti-mirror", "--summary"])
+        self.assertEqual(rc_am, 0)
+        self.assertIn("DOWNSTREAM_CONSENSUS_MIRAGE", buf_am.getvalue())
+        self.assertIn("HALL_OF_MIRRORS_VACUOUS", buf_am.getvalue())
+
+        buf_v = io.StringIO()
+        with contextlib.redirect_stdout(buf_v):
+            rc_v = rp.cli_main(["anti-mirror", "--views", '{"a":[0,1,2,3,0,1,2,3],"b":[0,1,0,1,0,1,0,1]}', "--summary"])
+        self.assertEqual(rc_v, 0)
+        self.assertIn("1 downstream echoes", buf_v.getvalue())
+
+        with tempfile.TemporaryDirectory() as tmp:
+            csv_p = Path(tmp) / "mirrors.csv"
+            csv_p.write_text("m4,m2,flag\n0,0,1\n1,1,0\n2,0,0\n3,1,0\n0,0,1\n1,1,0\n", encoding="utf-8")
+            buf_c = io.StringIO()
+            with contextlib.redirect_stdout(buf_c):
+                rc_c = rp.cli_main(["anti-mirror", "--csv", str(csv_p), "--summary"])
+            self.assertEqual(rc_c, 0)
+            self.assertIn("DOWNSTREAM_CONSENSUS_MIRAGE", buf_c.getvalue())
 
 
 if __name__ == "__main__":

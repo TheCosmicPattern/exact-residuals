@@ -55,7 +55,7 @@ def render_explorer_html(
   <h1>Exact Residuals</h1>
   <p class="subtitle">
     One exact rule everywhere: <strong>Split into Estimate + Offset + Exact Remainder — never throw away the remainder or smear faults into clean data.</strong>
-    <br /><span class="pill">Zero external dependencies</span><span class="pill">Exact Z/Q checks</span><span class="pill">65 Lean 4 zero-sorry theorems</span><span class="pill" id="active_dom_badge">Domain Lens: Auto</span>
+    <br /><span class="pill">Zero external dependencies</span><span class="pill">Exact Z/Q checks</span><span class="pill">69 Lean 4 zero-sorry theorems</span><span class="pill" id="active_dom_badge">Domain Lens: Auto</span>
   </p>
   <div class="domain-bar" id="domain_bar">
     <span class="lbl">Terminology Lens:</span>
@@ -152,6 +152,13 @@ def render_explorer_html(
       <label>UT2 Combiner on rank-free <code>H_inf</code> (<code>xor</code>, <code>add</code>, <code>or</code>, <code>and</code>, <code>nand</code>) <input id="ut_op" value="add" /></label>
       <label>Asymmetric window <code>m, b</code> (e.g. <code>7, 10</code>) <input id="ut_mb" value="7, 10" /></label>
       <div id="ut_out" class="out"></div>
+    </section>
+
+    <section class="card">
+      <h3>8. Anti-Hall-of-Mirrors Lab (Consensus Mirage &amp; Self-Echo Drift)</h3>
+      <p>Detect when &ldquo;independent&rdquo; views are downstream echoes of one coarse lens (<code>Eq(q) &le; Eq(f&compfn;q)</code>) or self-feeding traps in a fixed point.</p>
+      <label>Mode (<code>mirage</code> = 3 derived mod-4 echoes, <code>transverse</code> = add x//4, <code>drift</code> = floor self-feed x+3/4) <input id="hm_mode" value="mirage" /></label>
+      <div id="hm_out" class="out"></div>
     </section>
   </div>
 </main>
@@ -432,6 +439,22 @@ function updateTessellation() {{
   el.className = ut2Pass ? 'out' : 'out warn';
   el.textContent = `UT2 (${{op}} on H_inf) : H_inf(0)=H_inf(7)=0 -> H_inf(0 ${{op}} 1)=${{h0}} vs H_inf(7 ${{op}} 1)=${{h7}}\\nVerdict            : ${{ut2Pass ? 'CONGRUENCE_ADMISSIBLE (early collapse safe)' : 'DELAY_OBSERVATION_UNTIL_TERMINAL (early collapse alters op!)'}}\\nWindow (${{m}}, ${{b}})     : period b0=${{b0}}, forward=${{fwd}} contacts vs backward=${{bwd}} contacts (${{fwd !== bwd ? 'ASYMMETRIC' : 'symmetric'}})`;
 }}
+function updateAntiMirror() {{
+  const mode = (document.getElementById('hm_mode').value || 'mirage').trim().toLowerCase();
+  const el = document.getElementById('hm_out');
+  if (mode === 'transverse') {{
+    el.className = 'out';
+    el.textContent = `Views          : [judge_mod4, transverse_quot4] over 0..15\\nBasis / Mirage : 2/2 genuinely independent views (0 downstream echoes)\\nBlind pairs    : 0 (transverse source view broke all 24 mod-4 blind pairs!)`;
+  }} else if (mode === 'drift') {{
+    let raw = 0, mir = 0, rawT = [0], mirT = [0];
+    for (let t = 1; t <= 6; t++) {{ raw += 0.75; mir = Math.floor(mir) + 0.75; rawT.push(Math.floor(raw)); mirT.push(Math.floor(mir)); }}
+    el.className = 'out bad';
+    el.textContent = `Raw x+3/4 floor: [${{rawT.join(', ')}}]\\nSelf-fed mirror: [${{mirT.join(', ')}}]\\nVerdict        : REFLEXIVE_ECHO_DRIFT_DETECTED at step 2 (trapped at 0 forever!)`;
+  }} else {{
+    el.className = 'out warn';
+    el.textContent = `Views          : [judge_mod4, judge_parity, judge_zero_flag] over 0..15\\nBasis / Mirage : DOWNSTREAM_CONSENSUS_MIRAGE (3 apparent -> 1 basis, 2 echoes)\\nBlind pairs    : 24 pairs e.g. (0,4),(0,8),(1,5) missed unanimously by all 3 mirrors!`;
+  }}
+}}
 function loadTrapsPreset() {{
   document.getElementById('iv_est').value='1.001'; document.getElementById('iv_err').value='0.01'; document.getElementById('iv_thr').value='1.0';
   document.getElementById('di_a').value='2'; document.getElementById('di_b').value='4'; document.getElementById('di_c').value='1';
@@ -439,7 +462,8 @@ function loadTrapsPreset() {{
   document.getElementById('w_vals').value='0.99609375, 1.0, 1.125, -1.0'; document.getElementById('w_fault').value='0:0x0040,1:0x0020';
   document.getElementById('g_edges').value='0,1,3; 1,3,7; 0,2,7; 2,3,8; 1,2,4';
   document.getElementById('ut_op').value='add'; document.getElementById('ut_mb').value='7, 10';
-  updateInterval(); updateDioph(); updateSimpson(); updateWeights(); updateGraph(); updateShearCleave(); updateTessellation();
+  document.getElementById('hm_mode').value='mirage';
+  updateInterval(); updateDioph(); updateSimpson(); updateWeights(); updateGraph(); updateShearCleave(); updateTessellation(); updateAntiMirror();
 }}
 function loadCleanPreset() {{
   document.getElementById('iv_est').value='1.25'; document.getElementById('iv_err').value='0.125'; document.getElementById('iv_thr').value='1.0';
@@ -448,7 +472,8 @@ function loadCleanPreset() {{
   document.getElementById('w_vals').value='1.0, 1.5, 2.0, 3.0'; document.getElementById('w_fault').value='0:0x0040';
   document.getElementById('g_edges').value='0,1,3; 1,3,12; 0,2,7; 2,3,8; 1,2,4';
   document.getElementById('ut_op').value='xor'; document.getElementById('ut_mb').value='7, 10';
-  updateInterval(); updateDioph(); updateSimpson(); updateWeights(); updateGraph(); updateShearCleave(); updateTessellation();
+  document.getElementById('hm_mode').value='transverse';
+  updateInterval(); updateDioph(); updateSimpson(); updateWeights(); updateGraph(); updateShearCleave(); updateTessellation(); updateAntiMirror();
 }}
 ['iv_est','iv_err','iv_thr'].forEach(id => document.getElementById(id).addEventListener('input', updateInterval));
 ['di_a','di_b','di_c'].forEach(id => document.getElementById(id).addEventListener('input', updateDioph));
@@ -457,8 +482,9 @@ function loadCleanPreset() {{
 document.getElementById('g_edges').addEventListener('input', updateGraph);
 ['sh_counts','cl_vals'].forEach(id => document.getElementById(id).addEventListener('input', updateShearCleave));
 ['ut_op','ut_mb'].forEach(id => document.getElementById(id).addEventListener('input', updateTessellation));
+document.getElementById('hm_mode').addEventListener('input', updateAntiMirror);
 setDomain({active_domain_json});
-updateInterval(); updateDioph(); updateSimpson(); updateWeights(); updateGraph(); updateShearCleave(); updateTessellation();
+updateInterval(); updateDioph(); updateSimpson(); updateWeights(); updateGraph(); updateShearCleave(); updateTessellation(); updateAntiMirror();
 </script>
 </body>
 </html>

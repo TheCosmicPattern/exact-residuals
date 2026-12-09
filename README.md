@@ -125,7 +125,7 @@ Following the empirical standard of sibling C99 repository [`TheCosmicPattern/ke
 ## Verify Everything Locally (Python + Lean 4)
 
 ```bash
-# Run all 99 verification suites (non-strippable under -B -O)
+# Run all 100 verification suites (non-strippable under -B -O)
 python3 -B -O -m exact_residuals verify --python
 
 # Run UC Berkeley 1973, Charig 1986 & 65K-weight sharded BF16 benchmarks
@@ -136,7 +136,7 @@ python3 -B -O -m unittest discover -s tests -v
 python3 -B -O examples/the_one_walkthrough.py
 python3 -B -O collatz_operators_dissolved.py
 
-# Verify all 65 Lean 4.36 theorems (zero sorry, standard axioms only) if `lake` is installed
+# Verify all 69 Lean 4.36 theorems (zero sorry, standard axioms only) if `lake` is installed
 python3 -B -O -m exact_residuals verify --lean
 ```
 
@@ -156,7 +156,7 @@ python3 -B -O -m exact_residuals verify --lean
 
 - **Developer navigation & module map:** [`ARCHITECTURE.md`](ARCHITECTURE.md) · [`llms.txt`](llms.txt)
 - **Mathematical spec & 18 safeguards:** [`docs/SPECIFICATION.md`](docs/SPECIFICATION.md)
-- **Proofs, 99-suite index & 11 CLI playbooks:** [`docs/PROOFS_AND_PLAYBOOKS.md`](docs/PROOFS_AND_PLAYBOOKS.md)
+- **Proofs, 100-suite index & 11 CLI playbooks:** [`docs/PROOFS_AND_PLAYBOOKS.md`](docs/PROOFS_AND_PLAYBOOKS.md)
 - **Modular-complement operator placement verifier:** [`docs/COLLATZ_OPERATORS_DISSOLVED.md`](docs/COLLATZ_OPERATORS_DISSOLVED.md)
 - **Backward compatibility:** [`PRCT_TOOL_a1.py`](PRCT_TOOL_a1.py) and `import relative_perspectives` retain 100% compatibility with all historical symbols.
 - **License & governance:** [Apache-2.0](LICENSE) · [`NOTICE`](NOTICE) (defensive prior-art disclosure) · [`CITATION.cff`](CITATION.cff) · [`AI_USE.md`](AI_USE.md) · [`CONTRIBUTING.md`](CONTRIBUTING.md) · [`SECURITY.md`](SECURITY.md) · [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md)

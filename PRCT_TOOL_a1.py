@@ -5,8 +5,8 @@ This repository has been decomposed out of its monolithic prototype into the
 modular zero-dependency package ``relative_perspectives`` (see README.md & ARCHITECTURE.md).
 
 All original public APIs, internal CLI helpers, CLI subcommands, and verification suites
-(Suites 01-99, plus THE ONE unified facade, unbounded nonsymmetric tessellation & implicatory
-cartography, frontier solvers, and hardware/silicon engines) remain importable
+(Suites 01-100, plus THE ONE unified facade, unbounded nonsymmetric tessellation, implicatory
+cartography, Anti-Hall-of-Mirrors engine, frontier solvers, and hardware/silicon engines) remain importable
 and executable identically via ``PRCT_TOOL_a1.py`` or ``python3 -m relative_perspectives``.
 """
 from __future__ import annotations
@@ -214,6 +214,10 @@ __all__ = [
     "audit_asymmetric_window_resolution",
     "audit_open_mway_interference_striping",
     "audit_unbounded_tessellation_and_cartography",
+    "detect_downstream_consensus_mirage",
+    "audit_reflexive_echo_drift",
+    "audit_falsifier_non_vacuity",
+    "audit_anti_hall_of_mirrors",
 ]
 
 

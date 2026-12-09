@@ -3432,9 +3432,10 @@ def run_self_test() -> dict[str, Any]:
             and "updateWeights" in html_txt
             and "updateGraph" in html_txt
             and "updateTessellation" in html_txt
+            and "updateAntiMirror" in html_txt
             and "loadTrapsPreset" in html_txt
             and "GF16_CUBE" in html_txt
-            and "65 Lean 4 zero-sorry theorems" in html_txt,
+            and "69 Lean 4 zero-sorry theorems" in html_txt,
             "Interactive HTML5 BF16/Graph workbench markers missing",
         )
 
@@ -3657,7 +3658,7 @@ def run_self_test() -> dict[str, Any]:
                 with err:
                     got_404 = (err.code == 404)
             require(
-                h_json["status"] == "OK" and h_json["transition_edges"] == 10 and h_json["lean_theorems"] == 65
+                h_json["status"] == "OK" and h_json["transition_edges"] == 10 and h_json["lean_theorems"] == 69
                 and "PRCT_TRACE_INIT" in idx_html
                 and an_json["kind"] == "anti_topography_gate"
                 and len(an_json["trace_preview"]["steps"]) == 2
@@ -3677,8 +3678,8 @@ def run_self_test() -> dict[str, Any]:
         from .cli import main as cli_main
 
         require(
-            len(PRCT_DOMAIN_PROFILES) == 7 and len(PRCT_CONCEPT_MAP) == 22,
-            "Expected 7 domain profiles and 22 aligned cross-domain concepts",
+            len(PRCT_DOMAIN_PROFILES) == 7 and len(PRCT_CONCEPT_MAP) == 23,
+            "Expected 7 domain profiles and 23 aligned cross-domain concepts",
         )
         require(
             infer_domain("weights_protection") == "ml"
@@ -3691,7 +3692,7 @@ def run_self_test() -> dict[str, Any]:
             "Automatic domain inference mismatch",
         )
         dm_all = map_domains()
-        require(dm_all["concept_count"] == 22 and len(dm_all["domains"]) == 7, "Full cross-domain map mismatch")
+        require(dm_all["concept_count"] == 23 and len(dm_all["domains"]) == 7, "Full cross-domain map mismatch")
         dm_un = map_domains("UN")
         dm_gate = map_domains("Anti-Topography Gate")
         dm_hol = map_domains("holonomy")
@@ -4409,6 +4410,76 @@ def run_self_test() -> dict[str, Any]:
         )
 
     run_suite("99_implicatory_cartography_q160_asymmetric_window_and_mway_striping", s99)
+
+    def s100() -> None:
+        # 100. Anti-Hall-of-Mirrors Engine: downstream consensus mirage detection (Eq(q) <= Eq(f o q)),
+        #      transverse source break, reflexive self-fed echo drift & cycle trapping,
+        #      failing-twin non-vacuity gate, echo-loop escape & external scope anchor
+        from .tessellation import (
+            audit_anti_hall_of_mirrors,
+            audit_falsifier_non_vacuity,
+            audit_reflexive_echo_drift,
+            detect_downstream_consensus_mirage,
+        )
+
+        # 1. Full 4-pillar Anti-Hall-of-Mirrors audit
+        am = audit_anti_hall_of_mirrors()
+        require(
+            am["all_exact"]
+            and am["pillar_1_consensus_mirage"]["verdict"] == "DOWNSTREAM_CONSENSUS_MIRAGE"
+            and am["pillar_1_consensus_mirage"]["apparent_view_count"] == 3
+            and am["pillar_1_consensus_mirage"]["effective_basis_count"] == 1
+            and am["pillar_1_consensus_mirage"]["total_shared_blind_pair_count"] == 24
+            and am["pillar_1_transverse_break"]["verdict"] == "INDEPENDENT_VIEWS"
+            and am["pillar_1_transverse_break"]["total_shared_blind_pair_count"] == 0
+            and am["pillar_2_reflexive_echo_trap"]["verdict"] == "REFLEXIVE_ECHO_DRIFT_DETECTED"
+            and am["pillar_2_reflexive_echo_trap"]["first_divergence_step"] == 2
+            and am["pillar_2_reflexive_echo_trap"]["mirror_trapped_in_false_cycle"] is True
+            and am["pillar_2_congruent_control"]["verdict"] == "MIRROR_EXACT_ZERO_DRIFT"
+            and am["pillar_3_vacuous_mirror_caught"]["verdict"] == "HALL_OF_MIRRORS_VACUOUS"
+            and am["pillar_3_separating_check_certified"]["verdict"] == "SEPARATING"
+            and am["pillar_4_echo_loop_escape"]["fractured"] is True
+            and am["pillar_4_scope_enlargement_anchor"]["enlargement_breaks_determination"] is True,
+            "Anti-Hall-of-Mirrors 4-pillar audit failed",
+        )
+
+        # 2. Identical-mirror relabeling detection + ClosureEngine & Anti-Topography mirror gate
+        views_relab = {
+            "sensor_a": ["red", "green", "blue", "red", "green", "blue"],
+            "sensor_b_relabel": [10, 20, 30, 10, 20, 30],
+            "sensor_c_coarse": [0, 1, 1, 0, 1, 1],
+        }
+        mir_r = detect_downstream_consensus_mirage(views_relab)
+        views_clean = {
+            "mod3": [x % 3 for x in range(6)],
+            "half": [x // 3 for x in range(6)],
+        }
+        an_mir = analyze({"consensus_mirage": views_relab})
+        an_cln = analyze({"consensus_mirage": views_clean})
+        an_all = analyze({"anti_hall_of_mirrors": True})
+        at_mir = check_topography_necessity("mirror", views_relab)
+        at_cln = check_topography_necessity("mirror", views_clean)
+        require(
+            mir_r["mirage_detected"] is True
+            and mir_r["effective_basis_count"] == 1
+            and len(mir_r["identical_mirrors"]) == 1
+            and an_mir["packet"]["double_entry_verified"] and an_mir["persistence"] == Persistence.DISPLACEABLE
+            and an_cln["packet"]["double_entry_verified"] and an_cln["persistence"] == Persistence.CLOSED
+            and an_all["packet"]["double_entry_verified"] and an_all["persistence"] == Persistence.CLOSED
+            and at_mir["verdict"] == "MINIMAL_SURVIVING_RESIDUAL_ONLY"
+            and at_cln["verdict"] == "DISSUADE_ADDED_TOPOGRAPHY",
+            "Anti-Hall-of-Mirrors ClosureEngine / Anti-Topography mirror gate separation failed",
+        )
+
+        # 3. Direct reflexive echo drift + falsifier non-vacuity CLEAN_REJECTED guard
+        rej = audit_falsifier_non_vacuity(lambda x: False, 1, {"twin": 2})
+        dr_zero = audit_reflexive_echo_drift(0, lambda x: x ^ 3, lambda x: x & 7, lambda q: q, steps=5)
+        require(
+            rej["verdict"] == "CLEAN_REJECTED" and dr_zero["mirror_drift_free"] is True,
+            "Anti-Hall-of-Mirrors edge-case separation failed",
+        )
+
+    run_suite("100_anti_hall_of_mirrors_consensus_echo_vacuity_and_scope", s100)
 
     return {
         "status": "ALL_PASS",

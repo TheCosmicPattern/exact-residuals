@@ -65,6 +65,10 @@ import PRCTOne
 #print axioms PRCTOne.ut2_homomorphism_always_congruence
 #print axioms PRCTOne.ut8b_dyadic_spectral_gap_multiplicative
 #print axioms PRCTOne.c09_relative_striping_polarity_flip_invariant
+#print axioms PRCTOne.downstream_consensus_cannot_split_kernel
+#print axioms PRCTOne.transverse_view_breaks_mirror
+#print axioms PRCTOne.mirror_roundtrip_zero_drift_if_congruent
+#print axioms PRCTOne.vacuous_check_cannot_separate
 
 def main : IO Unit :=
-  IO.println "Lean 4 PRCTOne kernel: all 65 core theorems verified (zero sorry, standard axioms only)."
+  IO.println "Lean 4 PRCTOne kernel: all 69 core theorems verified (zero sorry, standard axioms only)."

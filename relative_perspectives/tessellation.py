@@ -1462,16 +1462,363 @@ def audit_unbounded_tessellation_and_cartography() -> dict[str, Any]:
     }
 
 
+# =============================================================================
+# PART C: ANTI-HALL-OF-MIRRORS ENGINE (CONSENSUS MIRAGE, REFLEXIVE ECHO, VACUITY)
+# =============================================================================
+
+
+def detect_downstream_consensus_mirage(
+    views: Mapping[str, Sequence[Any]],
+    *,
+    raw_ids: Optional[Sequence[Any]] = None,
+    max_pairs_display: int = 16,
+) -> dict[str, Any]:
+    """Detect hall-of-mirrors consensus where multiple views are downstream echoes of one shared kernel.
+
+    Mathematical law (Safeguard #1):
+      If `Eq(u) <= Eq(v)` (`v(x) == v(x')` whenever `u(x) == u(x')`), then `v` factors through `u`
+      (`v = f o u`) and adds ZERO resolving power beyond `u` — unanimity between `u` and `v` is an
+      echo-chamber mirage, never independent confirmation. Only a **transverse view** `w` with
+      `Eq(u) </= Eq(w)` can split pairs merged by `u`.
+
+    Returns:
+      - `apparent_view_count` vs `effective_basis_count` vs `redundant_mirror_count`
+      - `identical_mirrors` (`Eq(u) == Eq(v)`) & `strict_downstream_mirrors` (`Eq(u) < Eq(v)`)
+      - `minimal_independent_basis` (smallest subset of views achieving the full joint partition)
+      - `total_shared_blind_pair_count` & sample `shared_blind_pairs` missed by ALL views together
+    """
+    if not isinstance(views, Mapping) or not views:
+        raise PRCTInputError("views must be a non-empty mapping {view_name: sequence_of_values}")
+    names = [str(k) for k in views.keys()]
+    cols: dict[str, list[Any]] = {str(k): list(v) for k, v in views.items()}
+    n = len(cols[names[0]])
+    if n == 0:
+        raise PRCTInputError("views sequences must be non-empty")
+    for nm, seq in cols.items():
+        if len(seq) != n:
+            raise PRCTInputError(f"view {nm!r} has length {len(seq)}, expected {n}")
+
+    ids = list(raw_ids) if raw_ids is not None else list(range(n))
+    if len(ids) != n:
+        raise PRCTInputError("raw_ids length must match view length")
+
+    # O(n) typed equivalence partition keys per view
+    keyed: dict[str, tuple[Any, ...]] = {
+        nm: tuple(typed_reading_key(v) for v in cols[nm])
+        for nm in names
+    }
+
+    def _refines(u_nm: str, v_nm: str) -> bool:
+        """Return True iff Eq(u) <= Eq(v), i.e., v factors functionally through u."""
+        seen: dict[Any, Any] = {}
+        ku_seq, kv_seq = keyed[u_nm], keyed[v_nm]
+        for i in range(n):
+            ku, kv = ku_seq[i], kv_seq[i]
+            prev = seen.get(ku)
+            if prev is None:
+                seen[ku] = kv
+            elif prev != kv:
+                return False
+        return True
+
+    identical_mirrors: list[tuple[str, str]] = []
+    strict_downstream: list[dict[str, str]] = []
+    redundant_views: set[str] = set()
+
+    for i, u in enumerate(names):
+        for j, v in enumerate(names):
+            if i == j:
+                continue
+            u_ref_v = _refines(u, v)
+            v_ref_u = _refines(v, u)
+            if u_ref_v and v_ref_u:
+                if i < j:
+                    identical_mirrors.append((u, v))
+                    redundant_views.add(v)
+            elif u_ref_v and not v_ref_u:
+                strict_downstream.append({"upstream": u, "downstream_mirror": v})
+                redundant_views.add(v)
+
+    # Full joint partition across all views
+    joint_buckets: dict[tuple[Any, ...], list[int]] = defaultdict(list)
+    for i in range(n):
+        sig = tuple(keyed[nm][i] for nm in names)
+        joint_buckets[sig].append(i)
+
+    full_bucket_count = len(joint_buckets)
+    total_blind_pairs = sum(len(b) * (len(b) - 1) // 2 for b in joint_buckets.values())
+    sample_blind_pairs: list[tuple[Any, Any]] = []
+    for b in joint_buckets.values():
+        if len(b) < 2:
+            continue
+        for a_i in range(len(b)):
+            for b_i in range(a_i + 1, len(b)):
+                sample_blind_pairs.append((ids[b[a_i]], ids[b[b_i]]))
+                if len(sample_blind_pairs) >= max_pairs_display:
+                    break
+            if len(sample_blind_pairs) >= max_pairs_display:
+                break
+        if len(sample_blind_pairs) >= max_pairs_display:
+            break
+
+    # Compute minimal independent basis achieving the exact same joint partition
+    non_redundant = [nm for nm in names if nm not in redundant_views]
+    minimal_basis: tuple[str, ...] = tuple(non_redundant)
+    if len(non_redundant) <= 12:
+        for sz in range(1, len(non_redundant) + 1):
+            found: Optional[tuple[str, ...]] = None
+            for sub in combinations(non_redundant, sz):
+                sub_sigs = {tuple(keyed[nm][i] for nm in sub) for i in range(n)}
+                if len(sub_sigs) == full_bucket_count:
+                    found = sub
+                    break
+            if found is not None:
+                minimal_basis = found
+                break
+
+    redundant_count = len(names) - len(minimal_basis)
+    return {
+        "occurrence_count": n,
+        "apparent_view_count": len(names),
+        "effective_basis_count": len(minimal_basis),
+        "redundant_mirror_count": redundant_count,
+        "minimal_independent_basis": minimal_basis,
+        "mirage_detected": redundant_count > 0,
+        "identical_mirrors": tuple(identical_mirrors),
+        "strict_downstream_mirrors": tuple(strict_downstream),
+        "joint_partition_buckets": full_bucket_count,
+        "total_shared_blind_pair_count": total_blind_pairs,
+        "sample_shared_blind_pairs": tuple(sample_blind_pairs),
+        "verdict": "DOWNSTREAM_CONSENSUS_MIRAGE" if redundant_count > 0 else "INDEPENDENT_VIEWS",
+    }
+
+
+def audit_reflexive_echo_drift(
+    x0: Any,
+    raw_step_fn: Callable[[Any], Any],
+    obs_q: Callable[[Any], Any],
+    lift_s: Callable[[Any], Any],
+    *,
+    steps: int = 8,
+) -> dict[str, Any]:
+    """Detect hall-of-mirrors self-feeding drift and echo-cycle trapping (`UT2` + `UT4`).
+
+    Compares:
+      - **Raw evolution** observed at each step: `x_{t+1} = F(x_t)`, readout `q(x_t)`
+      - **Self-fed mirror evolution**: `m_{t+1} = F(s(q(m_t)))`, readout `q(m_t)`
+        (feeding the system's own projected/summarized readout back in as its next state).
+
+    Detects the exact first step `t*` where mirror readout detaches from raw reality, AND whether
+    self-feeding traps the trajectory in a periodic echo cycle absent from the raw orbit.
+    """
+    n_steps = positive_int(steps, "steps")
+    raw_cur = x0
+    mir_cur = x0
+    raw_obs_trace: list[Any] = [obs_q(raw_cur)]
+    mir_obs_trace: list[Any] = [obs_q(mir_cur)]
+    raw_state_seen: dict[Any, int] = {typed_reading_key(raw_cur): 0}
+    mir_state_seen: dict[Any, int] = {typed_reading_key(mir_cur): 0}
+    raw_cycle: Optional[tuple[int, int]] = None
+    mir_cycle: Optional[tuple[int, int]] = None
+    first_div: Optional[int] = None
+    drift_records: list[dict[str, Any]] = []
+
+    for t in range(1, n_steps + 1):
+        raw_cur = raw_step_fn(raw_cur)
+        mir_cur = raw_step_fn(lift_s(obs_q(mir_cur)))
+        ro = obs_q(raw_cur)
+        mo = obs_q(mir_cur)
+        raw_obs_trace.append(ro)
+        mir_obs_trace.append(mo)
+        rk = typed_reading_key(raw_cur)
+        mk = typed_reading_key(mir_cur)
+        if raw_cycle is None and rk in raw_state_seen:
+            raw_cycle = (raw_state_seen[rk], t - raw_state_seen[rk])
+        else:
+            raw_state_seen.setdefault(rk, t)
+        if mir_cycle is None and mk in mir_state_seen:
+            mir_cycle = (mir_state_seen[mk], t - mir_state_seen[mk])
+        else:
+            mir_state_seen.setdefault(mk, t)
+        agrees = typed_reading_key(ro) == typed_reading_key(mo)
+        if not agrees and first_div is None:
+            first_div = t
+        drift_records.append({
+            "step": t,
+            "raw_observed": ro,
+            "mirror_observed": mo,
+            "agrees": agrees,
+        })
+
+    drift_free = first_div is None
+    trapped_in_false_cycle = (mir_cycle is not None) and (raw_cycle is None or mir_cycle != raw_cycle)
+    return {
+        "steps": n_steps,
+        "mirror_drift_free": drift_free,
+        "first_divergence_step": first_div,
+        "raw_cycle": raw_cycle,
+        "mirror_cycle": mir_cycle,
+        "mirror_trapped_in_false_cycle": trapped_in_false_cycle,
+        "raw_observed_trace": tuple(raw_obs_trace),
+        "mirror_observed_trace": tuple(mir_obs_trace),
+        "step_drift_records": tuple(drift_records),
+        "verdict": "MIRROR_EXACT_ZERO_DRIFT" if drift_free else "REFLEXIVE_ECHO_DRIFT_DETECTED",
+    }
+
+
+def audit_falsifier_non_vacuity(
+    check_fn: Callable[[Any], bool],
+    clean_input: Any,
+    adversarial_twins: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Anti-mirror non-vacuity gate: reject self-confirming checks that rubber-stamp broken twins.
+
+    A check passes ONLY if it returns `True` on `clean_input` AND `False` on EVERY broken twin
+    in `adversarial_twins`. Any check that passes a broken twin is flagged `HALL_OF_MIRRORS_VACUOUS`.
+    """
+    if not isinstance(adversarial_twins, Mapping) or not adversarial_twins:
+        raise PRCTInputError("adversarial_twins must be a non-empty mapping {twin_name: broken_input}")
+    clean_ok = bool(check_fn(clean_input))
+    separated: list[str] = []
+    rubber_stamped: list[str] = []
+    for name, twin_val in adversarial_twins.items():
+        if bool(check_fn(twin_val)):
+            rubber_stamped.append(str(name))
+        else:
+            separated.append(str(name))
+    total_twins = len(adversarial_twins)
+    if not clean_ok:
+        verdict = "CLEAN_REJECTED"
+    elif rubber_stamped:
+        verdict = "HALL_OF_MIRRORS_VACUOUS"
+    else:
+        verdict = "SEPARATING"
+    return {
+        "verdict": verdict,
+        "clean_passed": clean_ok,
+        "separated_twins": tuple(separated),
+        "rubber_stamped_twins": tuple(rubber_stamped),
+        "separation_ratio": Fraction(len(separated), total_twins),
+        "is_non_vacuous_separator": verdict == "SEPARATING",
+    }
+
+
+def audit_anti_hall_of_mirrors() -> dict[str, Any]:
+    """Run all four Anti-Hall-of-Mirrors pillars with paired passing controls & failing twins.
+
+    1. Downstream Consensus Mirage (`Eq(q) <= Eq(f_i o q)`): 3 seemingly independent views derived from
+       `x % 4` collapse to effective basis 1 with 12 blind pairs, broken immediately by 1 transverse view `x // 4`.
+    2. Reflexive Self-Fed Echo Drift: feeding floor-quantized `x` back into `x -> x + 3/4` traps in a
+       zero-progress fixed point (`mirror_trapped_in_false_cycle=True`, `first_divergence_step=2`),
+       whereas a UT2-congruent `mod 7` lens under `x -> x + 2` has zero mirror drift across all steps.
+    3. Falsifier Non-Vacuity Gate: catches a rubber-stamping tautology as `HALL_OF_MIRRORS_VACUOUS`
+       while certifying an exact residual separator (`2/2` twins caught) as `SEPARATING`.
+    4. Self-Echo Loop Escape & External Scope Anchor: integrates `SubstrateWitness4Polarity.fracture_decode_guard`
+       (breaking `[1, 2, 1, 2, 1, 2]` echo loops) + `scope_enlargement_audit` (catching closed-scope mirage).
+    """
+    from .axioms_bridge import scope_enlargement_audit
+    from .silicon import SubstrateWitness4Polarity
+
+    # Pillar 1: Downstream consensus mirage vs transverse external break
+    raw_16 = list(range(16))
+    echo_views = {
+        "judge_mod4": [x % 4 for x in raw_16],
+        "judge_parity": [(x % 4) % 2 for x in raw_16],
+        "judge_zero_flag": [(x % 4) == 0 for x in raw_16],
+    }
+    mirage_res = detect_downstream_consensus_mirage(echo_views, raw_ids=raw_16)
+    transverse_views = {
+        "judge_mod4": echo_views["judge_mod4"],
+        "transverse_quot4": [x // 4 for x in raw_16],
+    }
+    broken_mirage = detect_downstream_consensus_mirage(transverse_views, raw_ids=raw_16)
+
+    # Pillar 2: Reflexive self-fed echo drift (floor-quantize fixed-point trap vs mod-7 exact congruence)
+    drift_trap = audit_reflexive_echo_drift(
+        Fraction(0),
+        raw_step_fn=lambda x: x + Fraction(3, 4),
+        obs_q=lambda x: int(x // 1),
+        lift_s=lambda q: Fraction(q),
+        steps=6,
+    )
+    drift_clean = audit_reflexive_echo_drift(
+        0,
+        raw_step_fn=lambda x: x + 2,
+        obs_q=lambda x: x % 7,
+        lift_s=lambda q: q,
+        steps=6,
+    )
+
+    # Pillar 3: Non-vacuity mirror gate (rubber-stamp tautology vs genuine residual separator)
+    vacuous_gate = audit_falsifier_non_vacuity(
+        lambda seq: True,
+        clean_input=(1, 2, 3),
+        adversarial_twins={"swapped": (1, 3, 2), "corrupted": (1, 2, 99)},
+    )
+    separating_gate = audit_falsifier_non_vacuity(
+        lambda seq: sum(seq) == 6 and seq[0] < seq[1] < seq[2],
+        clean_input=(1, 2, 3),
+        adversarial_twins={"swapped": (1, 3, 2), "corrupted": (1, 2, 99)},
+    )
+
+    # Pillar 4: Self-echo token loop escape + external scope enlargement anchor
+    loop_escape = SubstrateWitness4Polarity.fracture_decode_guard(
+        [1, 2, 1, 2, 1, 2], [5, 10, 2, 1], enable_fracture=True
+    )
+    scope_anchor = scope_enlargement_audit(
+        [{"k": 1, "y": 10}, {"k": 2, "y": 20}],
+        [{"k": 1, "y": 10}, {"k": 2, "y": 20}, {"k": 1, "y": 99}],
+        "k",
+        "y",
+    )
+
+    all_exact = (
+        mirage_res["mirage_detected"] is True
+        and mirage_res["apparent_view_count"] == 3
+        and mirage_res["effective_basis_count"] == 1
+        and mirage_res["redundant_mirror_count"] == 2
+        and mirage_res["total_shared_blind_pair_count"] == 24
+        and broken_mirage["mirage_detected"] is False
+        and broken_mirage["effective_basis_count"] == 2
+        and broken_mirage["total_shared_blind_pair_count"] == 0
+        and drift_trap["mirror_drift_free"] is False
+        and drift_trap["first_divergence_step"] == 2
+        and drift_trap["mirror_trapped_in_false_cycle"] is True
+        and drift_clean["mirror_drift_free"] is True
+        and vacuous_gate["verdict"] == "HALL_OF_MIRRORS_VACUOUS"
+        and len(vacuous_gate["rubber_stamped_twins"]) == 2
+        and separating_gate["verdict"] == "SEPARATING"
+        and separating_gate["separation_ratio"] == Fraction(1, 1)
+        and loop_escape["fractured"] is True
+        and loop_escape["chosen"] == 0
+        and scope_anchor["enlargement_breaks_determination"] is True
+    )
+    return {
+        "pillar_1_consensus_mirage": mirage_res,
+        "pillar_1_transverse_break": broken_mirage,
+        "pillar_2_reflexive_echo_trap": drift_trap,
+        "pillar_2_congruent_control": drift_clean,
+        "pillar_3_vacuous_mirror_caught": vacuous_gate,
+        "pillar_3_separating_check_certified": separating_gate,
+        "pillar_4_echo_loop_escape": loop_escape,
+        "pillar_4_scope_enlargement_anchor": scope_anchor,
+        "all_exact": all_exact,
+    }
+
+
 __all__ = [
     "ChordRecord",
     "DEFAULT_BIT_OPS",
     "RawLeaf",
     "RawNode",
     "RawTree",
+    "audit_anti_hall_of_mirrors",
     "audit_asymmetric_window_resolution",
     "audit_cylinder_tower_ut6",
+    "audit_falsifier_non_vacuity",
     "audit_open_mway_interference_striping",
     "audit_rankfree_bit_chart_ut6_ut7",
+    "audit_reflexive_echo_drift",
     "audit_spectral_gap_ut8b",
     "audit_typed_interpretation_atlas",
     "audit_unbounded_tessellation_and_cartography",
@@ -1479,6 +1826,7 @@ __all__ = [
     "check_delayed_observation_congruence",
     "check_early_collapse_trap",
     "compare_reassociation_chords",
+    "detect_downstream_consensus_mirage",
     "deviation_word",
     "enumerate_reassociation_fan_ut3",
     "exact_germ_order_ut8",

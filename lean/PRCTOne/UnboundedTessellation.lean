@@ -257,4 +257,36 @@ theorem c09_relative_striping_polarity_flip_invariant :
     ∀ a b : Bool, (!a) ^^ (!b) = a ^^ b := by
   decide
 
+/-- Anti-Hall-of-Mirrors I (Downstream Consensus Blindness): no downstream map `f : Y -> Z` applied
+    after a coarse lens `q : X -> Y` can ever split a blind pair `(x, x')` already merged by `q`. -/
+theorem downstream_consensus_cannot_split_kernel {X Y Z : Type}
+    (q : X → Y) (f : Y → Z) {x x' : X} (hblind : q x = q x') :
+    f (q x) = f (q x') := by
+  rw [hblind]
+
+/-- Anti-Hall-of-Mirrors II (Transverse Source Break): an external source view `w : X -> W` that
+    distinguishes a `q`-blind pair strictly separates `(q x, w x)` from `(q x', w x')`. -/
+theorem transverse_view_breaks_mirror {X Y W : Type}
+    (q : X → Y) (w : X → W) {x x' : X} (hsep : w x ≠ w x') :
+    (q x, w x) ≠ (q x', w x') := by
+  intro heq
+  exact hsep (congrArg Prod.snd heq)
+
+/-- Anti-Hall-of-Mirrors III (Reflexive Mirror Zero-Drift Characterization): one-step self-fed
+    recursion `F (s (q x))` matches raw evolution `F x` under readout `q` iff their readouts agree;
+    in particular, any `q`-congruent step with a section `q (s u) = u` has strictly zero mirror drift. -/
+theorem mirror_roundtrip_zero_drift_if_congruent {X Y : Type}
+    (q : X → Y) (s : Y → X) (F : X → X)
+    (hsec : ∀ u, q (s u) = u)
+    (hcong : ∀ a b, q a = q b → q (F a) = q (F b)) :
+    ∀ x, q (F (s (q x))) = q (F x) := by
+  intro x
+  exact hcong (s (q x)) x (hsec (q x))
+
+/-- Anti-Hall-of-Mirrors IV (Vacuous Check Impossibility): a constant/tautological check cannot
+    separate any clean witness `x` from any corrupted twin `x_bad`. -/
+theorem vacuous_check_cannot_separate {X : Type} (c : Bool) (x x_bad : X) :
+    (fun _ : X => c) x = (fun _ : X => c) x_bad :=
+  rfl
+
 end PRCTOne

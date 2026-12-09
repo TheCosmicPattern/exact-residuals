@@ -235,7 +235,7 @@ def main() -> int:
     _banner("10. Adaptive Domain Lens & Cross-Domain Concept Map")
     dm = rp.map_domains("remainder_un")
     un_doms = dm["matched_concepts"][0]["domains"]
-    _check(len(rp.map_domains()["concepts"]) == 22 and len(un_doms) == 7, "Cross-domain concept map failed")
+    _check(len(rp.map_domains()["concepts"]) == 23 and len(un_doms) == 7, "Cross-domain concept map failed")
     pw_prct = pw_rep.in_domain("prct")
     pw_phys = pw_rep.in_domain("physics")
     _check(pw_prct["answer"] == pw_rep["answer"] == pw_phys["answer"], "Domain switch altered exact answer")
@@ -249,7 +249,7 @@ def main() -> int:
     sc = showcase()
     _check(sc["all_exact"], "showcase() failed")
     print(f"ALL_EXACT={sc['all_exact']} | Unified modalities={len(sc['unified_analyze_samples'])}")
-    print("Formal kernel check     : python3 -B -O -m relative_perspectives verify (99 suites + 65 Lean 4 theorems)")
+    print("Formal kernel check     : python3 -B -O -m relative_perspectives verify (100 suites + 69 Lean 4 theorems)")
     print("Interactive web UI      : python3 -B -O -m relative_perspectives report --serve")
     print("Cross-domain map CLI    : python3 -B -O -m relative_perspectives report --map")
     return 0

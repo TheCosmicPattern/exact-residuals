@@ -1263,6 +1263,19 @@ PRCT_CONCEPT_MAP: dict[str, dict[str, Any]] = {
             "prct": "Asymmetric (ell_-, ell_+) Window Resolution & Covariant Transport",
         },
     },
+    "anti_hall_of_mirrors": {
+        "aliases": ("anti_mirror", "hall_of_mirrors", "consensus_mirage", "reflexive_echo", "non_vacuity"),
+        "formula": "Eq(q) <= Eq(f o q) (downstream echo);  q(F(s(q(x)))) != q(F(x)) (mirror drift);  P(clean)!=P(twin)",
+        "domains": {
+            "plain": "Catching echo-chamber agreement, self-fed summary drift, and rubber-stamp tests",
+            "ml": "Detecting derived-metric voting mirages, synthetic self-training collapse, and vacuous evals",
+            "data": "Exposing co-derived columns posing as independent confirmations & closed-scope rule breakage",
+            "signal": "Catching self-fed quantized feedback trapping vs raw dynamics & downstream filter redundancy",
+            "systems": "Separating genuinely independent redundant checks from downstream echoes of one single check",
+            "physics": "Distinguishing transverse observables breaking ker(q) from factorized functions f o q",
+            "prct": "Anti-Hall-of-Mirrors Engine (Consensus Mirage, Reflexive Echo Drift & Failing-Twin Non-Vacuity)",
+        },
+    },
 }
 
 

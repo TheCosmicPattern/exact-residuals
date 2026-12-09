@@ -1405,8 +1405,34 @@ def check_topography_necessity(kind: str, payload: Any) -> dict[str, Any]:
             },
         }
 
+    if k == "mirror":
+        from .tessellation import detect_downstream_consensus_mirage
+
+        if not isinstance(payload, Mapping):
+            raise PRCTInputError("mirror payload must be a mapping of {view_name: sequence} or {'views': ..., 'raw_ids': ...}")
+        views_m = payload["views"] if "views" in payload and isinstance(payload["views"], Mapping) else payload
+        raw_ids_m = payload.get("raw_ids") if "views" in payload else None
+        res = detect_downstream_consensus_mirage(views_m, raw_ids=raw_ids_m)
+        clean = not res["mirage_detected"]
+        return {
+            "kind": "mirror",
+            "negative_rendition": "Anti-Hall-of-Mirrors kernel inclusion Eq(u) <= Eq(v) & minimal independent basis check",
+            "dispersed_whole_input": f"{res['apparent_view_count']} view(s) over {res['occurrence_count']} occurrence(s) -> {res['joint_partition_buckets']} joint fiber(s)",
+            "positive_form_fixed_by_negative_and_whole": clean,
+            "apparent_view_count": res["apparent_view_count"],
+            "effective_basis_count": res["effective_basis_count"],
+            "redundant_mirror_count": res["redundant_mirror_count"],
+            "verdict": "DISSUADE_ADDED_TOPOGRAPHY" if clean else "MINIMAL_SURVIVING_RESIDUAL_ONLY",
+            "minimal_surviving_residual": None if clean else {
+                "minimal_independent_basis": res["minimal_independent_basis"],
+                "strict_downstream_mirrors": res["strict_downstream_mirrors"],
+                "identical_mirrors": res["identical_mirrors"],
+                "total_shared_blind_pair_count": res["total_shared_blind_pair_count"],
+            },
+        }
+
     raise PRCTInputError(
-        f"unsupported kind {kind!r}; choose table, network, roots, periodic_shear, jacobian, delayed_observation, or atlas"
+        f"unsupported kind {kind!r}; choose table, network, roots, periodic_shear, jacobian, delayed_observation, atlas, or mirror"
     )
 
 

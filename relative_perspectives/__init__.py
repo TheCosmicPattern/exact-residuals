@@ -7,7 +7,7 @@ Everyday high-level workflow (zero external dependencies):
   * `causal_effect(...)`   — Detect Simpson reversals & compute exact backdoor P(Y | do(X))
   * `protect_weights(...)` — Compress BF16/float rows (Wind13) + arm zero-RAM SECDED bit-flip healing
   * `generate_report(...)` — Emit standalone interactive HTML explorer + diagnostics
-  * `verify_all()`         — Run all 99 exact Z/Q verification suites (paired with failing twins)
+  * `verify_all()`         — Run all 100 exact Z/Q verification suites (paired with failing twins)
 
 Lower-level unified engines & modular layers:
   * `analyze` / `ClosureEngine` / `showcase` (`one`)
@@ -144,16 +144,20 @@ _LAZY_SYMBOLS: dict[str, tuple[str, str]] = {
     "ChordRecord": ("tessellation", "ChordRecord"),
     "RawLeaf": ("tessellation", "RawLeaf"),
     "RawNode": ("tessellation", "RawNode"),
+    "audit_anti_hall_of_mirrors": ("tessellation", "audit_anti_hall_of_mirrors"),
     "audit_asymmetric_window_resolution": ("tessellation", "audit_asymmetric_window_resolution"),
     "audit_cylinder_tower_ut6": ("tessellation", "audit_cylinder_tower_ut6"),
+    "audit_falsifier_non_vacuity": ("tessellation", "audit_falsifier_non_vacuity"),
     "audit_open_mway_interference_striping": ("tessellation", "audit_open_mway_interference_striping"),
     "audit_rankfree_bit_chart_ut6_ut7": ("tessellation", "audit_rankfree_bit_chart_ut6_ut7"),
+    "audit_reflexive_echo_drift": ("tessellation", "audit_reflexive_echo_drift"),
     "audit_spectral_gap_ut8b": ("tessellation", "audit_spectral_gap_ut8b"),
     "audit_typed_interpretation_atlas": ("tessellation", "audit_typed_interpretation_atlas"),
     "audit_unbounded_tessellation_and_cartography": ("tessellation", "audit_unbounded_tessellation_and_cartography"),
     "check_delayed_observation_congruence": ("tessellation", "check_delayed_observation_congruence"),
     "check_early_collapse_trap": ("tessellation", "check_early_collapse_trap"),
     "compare_reassociation_chords": ("tessellation", "compare_reassociation_chords"),
+    "detect_downstream_consensus_mirage": ("tessellation", "detect_downstream_consensus_mirage"),
     "enumerate_reassociation_fan_ut3": ("tessellation", "enumerate_reassociation_fan_ut3"),
     "h_inf_rankfree": ("tessellation", "h_inf_rankfree"),
     "raw_eval": ("tessellation", "raw_eval"),
@@ -373,6 +377,10 @@ __all__ = [
     "audit_asymmetric_window_resolution",
     "audit_open_mway_interference_striping",
     "audit_unbounded_tessellation_and_cartography",
+    "detect_downstream_consensus_mirage",
+    "audit_reflexive_echo_drift",
+    "audit_falsifier_non_vacuity",
+    "audit_anti_hall_of_mirrors",
     # Hardware / ML compression & ECC
     "Wind13Codec",
     "BF16SecdedInplace",

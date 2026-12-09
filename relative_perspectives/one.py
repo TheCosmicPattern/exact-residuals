@@ -4108,6 +4108,42 @@ class ClosureEngine:
                 "tessellation.audit_typed_interpretation_atlas", "parallel_routes", res,
             )
 
+        if "consensus_mirage" in payload:
+            spec = payload["consensus_mirage"]
+            views_m = spec["views"] if isinstance(spec, Mapping) and "views" in spec else spec
+            raw_ids_m = spec.get("raw_ids") if isinstance(spec, Mapping) and "views" in spec else None
+            res = _ts.detect_downstream_consensus_mirage(views_m, raw_ids=raw_ids_m)
+            app = res["apparent_view_count"]
+            eff = res["effective_basis_count"]
+            red = res["redundant_mirror_count"]
+            clean = not res["mirage_detected"]
+            return cls._frontier_packet(
+                "consensus_mirage_audit", ("Face I", "Face IV"),
+                app, eff, 0, red,
+                carrier_hint or CarrierKind.MIXED,
+                Persistence.CLOSED if clean else Persistence.DISPLACEABLE,
+                clean,
+                (
+                    f"Independent views ({eff}/{app}); 0 redundant downstream mirrors"
+                    if clean
+                    else f"HALL-OF-MIRRORS MIRAGE: {app} apparent views collapse to {eff} independent basis ({red} downstream echoes; {res['total_shared_blind_pair_count']} shared blind pairs)"
+                ),
+                "tessellation.detect_downstream_consensus_mirage", "views", res,
+            )
+
+        if "anti_hall_of_mirrors" in payload:
+            res = _ts.audit_anti_hall_of_mirrors()
+            ok = bool(res["all_exact"])
+            return cls._frontier_packet(
+                "anti_hall_of_mirrors", ("Face I", "Face II", "Face IV"),
+                4, 4 if ok else 0, 0, 0 if ok else 4,
+                carrier_hint or CarrierKind.MIXED,
+                Persistence.CLOSED if ok else Persistence.INCOMPATIBLE,
+                ok,
+                f"Anti-Hall-of-Mirrors 4-pillar audit exact={ok} (mirage={res['pillar_1_consensus_mirage']['verdict']}, drift_step={res['pillar_2_reflexive_echo_trap']['first_divergence_step']}, vacuous={res['pillar_3_vacuous_mirror_caught']['verdict']})",
+                "tessellation.audit_anti_hall_of_mirrors", "pillars", res,
+            )
+
         if "asymmetric_window" in payload:
             spec = payload["asymmetric_window"]
             m_w = int(spec.get("m", 7)) if isinstance(spec, Mapping) else 7
@@ -4194,6 +4230,8 @@ class ClosureEngine:
         ("tessellation_tree", "_handle_tessellation_and_cartography"),
         ("delayed_observation", "_handle_tessellation_and_cartography"),
         ("interpretation_atlas", "_handle_tessellation_and_cartography"),
+        ("consensus_mirage", "_handle_tessellation_and_cartography"),
+        ("anti_hall_of_mirrors", "_handle_tessellation_and_cartography"),
         ("asymmetric_window", "_handle_tessellation_and_cartography"),
         ("interference_striping", "_handle_tessellation_and_cartography"),
         ("simplicial_complex", "_handle_frontier"),
