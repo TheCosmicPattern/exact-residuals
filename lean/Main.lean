@@ -70,6 +70,10 @@ import PRCTOne
 #print axioms PRCTOne.mirror_roundtrip_zero_drift_if_congruent
 #print axioms PRCTOne.vacuous_check_cannot_separate
 #print axioms PRCTOne.ordinal_address_trivially_refines_all
+#print axioms PRCTOne.bitspace_crossing_or_eq_xor_xor_and
+#print axioms PRCTOne.bitspace_delta_stream_zero_iff_eq
+#print axioms PRCTOne.bitspace_eac_complement_involution
+#print axioms PRCTOne.bitspace_alignment_absorbs_carry
 
 def main : IO Unit :=
-  IO.println "Lean 4 PRCTOne kernel: all 70 core theorems verified (zero sorry, standard axioms only)."
+  IO.println "Lean 4 PRCTOne kernel: all 74 core theorems verified (zero sorry, standard axioms only)."

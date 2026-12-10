@@ -22,6 +22,7 @@ from relative_perspectives.tables import *  # noqa: F401,F403
 from relative_perspectives.geometry import *  # noqa: F401,F403
 from relative_perspectives.closure import *  # noqa: F401,F403
 from relative_perspectives.tessellation import *  # noqa: F401,F403
+from relative_perspectives.bitspace import *  # noqa: F401,F403
 from relative_perspectives.axioms_bridge import *  # noqa: F401,F403
 from relative_perspectives.frontiers import *  # noqa: F401,F403
 from relative_perspectives.silicon import *  # noqa: F401,F403
@@ -221,6 +222,27 @@ __all__ = [
     "audit_operating_operators",
     "audit_real_data_early_collapse",
     "audit_user_reflexive_drift",
+    # Pure Bitspace Algebra, Emergent Mersenne, Coprime-Phase, Layout Separation, RRNS CRT & Self-Audit
+    "alignment_absorbs_carry",
+    "audit_bitspace_playdough",
+    "audit_layout_vs_value_middle",
+    "audit_self_consistency_fixed_point",
+    "classify_binary_operator",
+    "continuous_delta_stream",
+    "coprime_phase_dissolve",
+    "dynamic_h_syndrome",
+    "dynamic_secded_decode",
+    "dynamic_secded_encode",
+    "eac_add",
+    "emergent_mersenne_localize",
+    "emergent_mersenne_tessellate",
+    "emergent_mersenne_width",
+    "is_brent_repunit",
+    "live_lean_theorem_inventory",
+    "rrns_crt_membrane",
+    "self_audit_package",
+    "universal_crossing_lens",
+    "walsh_hadamard_exact_Z",
 ]
 
 

@@ -299,4 +299,58 @@ theorem ordinal_address_trivially_refines_all {X I Y : Type}
   intro x x' h
   rw [hinj x x' h]
 
+/-- Bitspace Playdough I (Universal 16-Op Crossing Lens, arbitrary width `w`): bitwise `OR` is
+    literally `p ^^^ g` (`code4 = 0b0011`) over the crossing basis `(p = a ^^^ b, g = a &&& b)`. -/
+theorem bitspace_crossing_or_eq_xor_xor_and {w : Nat} (a b : BitVec w) :
+    (a ^^^ b) ^^^ (a &&& b) = a ||| b := by
+  ext i hi
+  simp only [BitVec.getElem_xor, BitVec.getElem_and, BitVec.getElem_or]
+  cases a[i] <;> cases b[i] <;> rfl
+
+/-- Bitspace Playdough II (Timing-Zero Continuous Delta Singularity, arbitrary width `w`): XOR frame
+    delta vanishes iff consecutive frames are identical, guaranteeing lossless zero-work static skipping. -/
+theorem bitspace_delta_stream_zero_iff_eq {w : Nat} (a b : BitVec w) :
+    a ^^^ b = 0#w ↔ a = b := by
+  constructor
+  · intro h
+    ext i hi
+    have hi' : (a ^^^ b)[i] = (0#w)[i] := by rw [h]
+    simp only [BitVec.getElem_xor, BitVec.getElem_zero] at hi'
+    cases ha : a[i] <;> cases hb : b[i] <;> simp_all
+  · intro h
+    subst h
+    exact BitVec.xor_self
+
+/-- Bitspace Playdough III (Cyclic End-Around Carry Complement Involution, arbitrary width `w`):
+    ones'-complement negation `~~~a` is an exact involution and `a ^^^ ~~~a = allOnes w`. -/
+theorem bitspace_eac_complement_involution {w : Nat} (a : BitVec w) :
+    ~~~(~~~a) = a ∧ a ^^^ (~~~a) = BitVec.allOnes w := by
+  constructor
+  · ext i hi
+    simp only [BitVec.getElem_not, Bool.not_not]
+  · ext i hi
+    simp only [BitVec.getElem_xor, BitVec.getElem_not, BitVec.getElem_allOnes]
+    cases a[i] <;> rfl
+
+/-- Bitspace Playdough IV (Carry-Free Alignment Law, arbitrary width `w`): whenever `base` and
+    `offset` have disjoint bit support (`a &&& b = 0#w`), bitwise `OR` equals arithmetic addition. -/
+theorem bitspace_alignment_absorbs_carry {w : Nat} (a b : BitVec w) (hdisj : a &&& b = 0#w) :
+    a ||| b = a + b := by
+  have hcarry : ∀ i : Nat, i ≤ w → BitVec.carry i a b false = false := by
+    intro i hi
+    induction i with
+    | zero => exact BitVec.carry_zero
+    | succ k ih =>
+      have hk : k < w := Nat.lt_of_succ_le hi
+      have hih : BitVec.carry k a b false = false := ih (Nat.le_of_lt hk)
+      simp only [BitVec.carry_succ, hih, Bool.atLeastTwo_false_right]
+      have h0 : (a &&& b)[k] = (0#w)[k] := by rw [hdisj]
+      simp only [BitVec.getElem_and, BitVec.getElem_zero] at h0
+      simp [BitVec.getLsbD_eq_getElem hk, h0]
+  ext i hi
+  rw [BitVec.getElem_add, hcarry i (Nat.le_of_lt hi)]
+  have h0 : (a &&& b)[i] = (0#w)[i] := by rw [hdisj]
+  simp only [BitVec.getElem_and, BitVec.getElem_or, BitVec.getElem_zero] at h0 ⊢
+  cases ha : a[i] <;> cases hb : b[i] <;> simp_all
+
 end PRCTOne

@@ -11,7 +11,8 @@
 - **Avoid truncation & rounding traps with exact rational interval certificates:** `check_interval("1001/1000", "1/100", threshold=1)`
 - **Simplicial Hodge & Z-torsion, persistent homology over Q, F2 quantum stabilizers, Tutte polynomial, tropical cycle mean, LLL, Hensel, Faddeev-Leverrier inertia, finite RH Theorem T/8A/§6B & pure-order Collatz:** `relative_perspectives.frontiers` & `ClosureEngine` / `inspect(...)`
 - **Unbounded Nonsymmetric Tessellation (UT0–UT8b), Real-Data Early-Collapse (`UT1`/`UT2`), Implicatory Cartography, Anti-Hall-of-Mirrors & Operating Operators (Order, Offset, Ordinal, Others):** `relative_perspectives.tessellation`, `exact-residuals tessellate --collapse-data "0.1,0.6,0.6" --summary`, `exact-residuals anti-mirror --operators/--drift --summary`
-- **Glass-box method & blind-spot transparency + adaptive terminology (`7` domains):** `report.explain()`, `--explain` on `inspect`/`solve`/`causal`/`compare`/`weights`, `map_domains()`, `report.in_domain("ml" | "data" | "signal" | "systems" | "physics" | "plain" | "prct")`
+- **Pure Bitspace Algebra, Emergent Mersenne Tessellation, Coprime-Phase WHT, Layout-vs-Value Separation, RRNS CRT Membranes & Live AST Self-Audit:** `relative_perspectives.bitspace`, `exact-residuals bitspace --self-audit/--classify/--layout/--phase/--crt --summary`
+- **Live computed method & blind-spot transparency + adaptive terminology (`7` domains):** `report.explain()`, `--explain` on `inspect`/`solve`/`causal`/`compare`/`weights`, `map_domains()`, `report.in_domain("ml" | "data" | "signal" | "systems" | "physics" | "plain" | "prct")`
 
 ## Key Python Entrypoints (`import exact_residuals as er` or `import relative_perspectives as rp`)
 - `er.inspect(target, *, target_col=None, bounds=None, threshold=None, close=False, stream=False, domain="auto")`
@@ -24,11 +25,12 @@
 - `er.check_interval(approx_val, err_bound, threshold, *, domain="auto")`
 - `er.stream_table_audit(path, *, target_col=None, domain="auto")`
 - `er.map_domains(concept=None, *, domains=None)`
-- `er.capabilities() -> dict` (structured index of all `7` capability pillars, specialist solvers, companion discovery, and `7` domains)
+- `er.capabilities() -> dict` (live self-derived index of all `8` capability pillars, specialist solvers, companion discovery, and `7` domains)
+- `er.self_audit_package() -> dict` (live AST + runtime package self-audit verifying exports, zero static prose tables, zero host paths, suites & Lean theorems)
 - `er.discover_ecosystem()` / `er.audit_ecosystem()` -> optional bidirectional cross-verification with sibling `AXIOMS`, `dossiers`, `kernels`, `cards`, `prism`, and `assemble` repositories (`"UNAVAILABLE"` cleanly when standalone)
 - `er.generate_report(out_path=None, source=None, *, domain="auto")`
 - `er.serve_report_http(out_path=None, source=None, *, port=8765, domain="auto")`
-- `er.verify_all()` -> `100` Python verification suites & `lean/PRCTOne` (`70` Lean 4 theorems across `9` modules, zero `sorry`)
+- `er.verify_all()` -> `101` Python verification suites & `lean/PRCTOne` (`74` Lean 4 theorems across `9` modules, zero `sorry`)
 
 ## Honest Scope & Measured Benchmarks
 - Zero pip/NumPy/SymPy/SciPy dependencies (`python3 >= 3.9` stdlib only); zero-import duck-typed interoperability with live PyTorch tensors, NumPy arrays, Pandas/Polars DataFrames, and sharded HuggingFace `*.safetensors.index.json` checkpoints.
@@ -43,7 +45,7 @@
 - `README.md`: Concrete 4-lie quickstart, annotated output, progressive paths by domain, honest negative results, benchmarks.
 - `ARCHITECTURE.md`: Open 7-pillar capability map (`er.capabilities()`), package layout, invariant dataflow, and 1-to-1 formal shorthand key.
 - `docs/SPECIFICATION.md`: Mathematical specification, 18 safeguards, exact float/external-run scope disclosure.
-- `docs/PROOFS_AND_PLAYBOOKS.md`: Inline proofs, verification suites `01-100`, Lean 4 kernel inventory (`70` theorems), 11 CLI playbooks.
+- `docs/PROOFS_AND_PLAYBOOKS.md`: Inline proofs, verification suites `01-101`, Lean 4 kernel inventory (`74` theorems), 11 CLI playbooks.
 - `examples/catch_four_lies.py` & `examples/the_one_walkthrough.py`: Executable quickstart and full-surface walkthroughs.
 - `benchmarks/real_world_audit.py`: Peer-reviewed UC Berkeley / Charig tables & sharded 65,536-weight BF16 stress suite.
 - `NOTICE` / `LICENSE` / `AI_USE.md` / `CITATION.cff` / `CONTRIBUTING.md` / `SECURITY.md` / `CODE_OF_CONDUCT.md`: Apache-2.0, `35 U.S.C. § 102(a)(1)` & `EPC Art. 54(2)` prior-art notice, entity metadata (`TheCosmicPattern`).

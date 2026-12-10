@@ -1,4 +1,4 @@
-"""Exhaustive zero-dependency self-test harness (Suites 1-99) passing identically under python3 -O."""
+"""Exhaustive zero-dependency self-test harness (Suites 1-101) passing identically under python3 -O."""
 from __future__ import annotations
 
 import argparse
@@ -315,7 +315,7 @@ from .workbench import (
 )
 
 def run_self_test() -> dict[str, Any]:
-    """Execute 99 independent exact Z/Q verification suites."""
+    """Execute all 101 independent exact Z/Q & pure-bitwise verification suites."""
     checks_passed = 0
     suites: list[dict[str, Any]] = []
 
@@ -3435,7 +3435,7 @@ def run_self_test() -> dict[str, Any]:
             and "updateAntiMirror" in html_txt
             and "loadTrapsPreset" in html_txt
             and "GF16_CUBE" in html_txt
-            and "70 Lean 4 zero-sorry theorems" in html_txt,
+            and "74 Lean 4 zero-sorry theorems" in html_txt,
             "Interactive HTML5 BF16/Graph workbench markers missing",
         )
 
@@ -3658,7 +3658,7 @@ def run_self_test() -> dict[str, Any]:
                 with err:
                     got_404 = (err.code == 404)
             require(
-                h_json["status"] == "OK" and h_json["transition_edges"] == 10 and h_json["lean_theorems"] == 70
+                h_json["status"] == "OK" and h_json["transition_edges"] == 10 and h_json["lean_theorems"] == 74
                 and "PRCT_TRACE_INIT" in idx_html
                 and an_json["kind"] == "anti_topography_gate"
                 and len(an_json["trace_preview"]["steps"]) == 2
@@ -4534,6 +4534,77 @@ def run_self_test() -> dict[str, Any]:
         )
 
     run_suite("100_anti_hall_of_mirrors_consensus_echo_vacuity_and_scope", s100)
+
+    def s101() -> None:
+        # 101. Pure Bitspace Playdough Algebra, Universal 16-Op Crossing Lens + Self-Classification,
+        #      Dynamic Width-m SEC-DED, Emergent Mersenne Tessellation & Continuous Delta Stream,
+        #      Coprime-Phase WHT & Layout-vs-Value Separation, Carry-Free RRNS CRT Membrane,
+        #      Fixed-Point Self-Consistency, Live Computed Method Self-Derivation & Live AST Package Self-Audit
+        from .bitspace import (
+            audit_bitspace_playdough,
+            audit_layout_vs_value_middle,
+            classify_binary_operator,
+            coprime_phase_dissolve,
+            dynamic_secded_decode,
+            dynamic_secded_encode,
+            rrns_crt_membrane,
+            self_audit_package,
+        )
+
+        bs = audit_bitspace_playdough()
+        require(
+            bs["all_exact"] is True
+            and bs["pure_bitwise_arithmetic_exact"] is True
+            and bs["cyclic_eac_distinct_zeros_exact"] is True
+            and bs["universal_16op_crossing_self_classification_exact"] is True
+            and bs["dynamic_width_m_secded_exact"] is True
+            and bs["swar_alignment_brent_xs3_exact"] is True
+            and bs["emergent_mersenne_and_delta_stream_exact"] is True
+            and bs["coprime_phase_and_layout_separation_exact"] is True
+            and bs["rrns_crt_membrane_exact"] is True
+            and bs["fixed_point_self_consistency_exact"] is True,
+            "Bitspace playdough 9-pillar + paired failing-twin audit failed",
+        )
+
+        # Live AST & runtime self-audit of relative_perspectives itself (zero hand-maintained lists)
+        sa = self_audit_package()
+        require(
+            sa["all_exact"] is True
+            and sa["static_method_prose_eliminated"] is True
+            and sa["broken_exports"] == ()
+            and sa["host_path_leaks"] == ()
+            and sa["discovered_suite_count"] == 101
+            and sa["closure_edges_well_typed"] is True,
+            f"Live AST package self-audit failed: {sa}",
+        )
+
+        # Live computed method blind-spot derivation reflects actual data parameters (no static stub)
+        s_tor = wb_solve("2x + 4y = 1; 6y = 6")
+        g_k4 = wb_inspect([(0, 1, 3), (1, 3, 7), (0, 2, 7), (2, 3, 8), (1, 2, 4)])
+        require(
+            "mod-2" in s_tor["method"]["what_it_is_blind_to"]
+            and "lambda=2" in g_k4["method"]["what_it_is_blind_to"],
+            "Live computed method blind-spot self-derivation failed",
+        )
+
+        # Direct boundary checks: 128-bit dynamic SEC-DED (m=7) + custom coprime RRNS CRT moduli
+        enc7 = dynamic_secded_encode(0x123456789ABCDEF, 7)
+        dec7 = dynamic_secded_decode(enc7["codeword"] ^ (1 << 119), 7)
+        dec7_twin = dynamic_secded_decode(enc7["codeword"] ^ (1 << 3) ^ (1 << 119), 7)
+        crt_custom = rrns_crt_membrane(1001, payload_moduli=(11, 13, 17), check_moduli=(19, 23), perturbations=[(2, 5)])
+        require(
+            enc7["code_n"] == 128 and enc7["data_k"] == 120
+            and dec7["status"] == "SINGLE_REPAIRED" and dec7["flipped_bit"] == 119 and dec7["data_bits"] == 0x123456789ABCDEF
+            and dec7_twin["status"] == "DOUBLE_DETECTED"
+            and crt_custom["status"] == "SINGLE_CHANNEL_HEALED" and crt_custom["named_channel"] == 2 and crt_custom["healed_value"] == 1001
+            and classify_binary_operator(lambda a, b: a + b, width=4)["code4"] == 0x5
+            and not classify_binary_operator(lambda a, b: a * b, width=4)["in_crossing_span"]
+            and coprime_phase_dissolve([((i % 5) * 3) for i in range(30)])["dominant_pitch"] == 5
+            and audit_layout_vs_value_middle([1, 2, 3, 4, 5, 6, 7, 8], [3, 2, 1, 4, 7, 6, 5, 8], lane_width=4)["verdict"] == "PURE_LAYOUT_DISPLACEMENT",
+            "Dynamic m=7 SEC-DED / custom RRNS CRT / crossing / phase / layout check failed",
+        )
+
+    run_suite("101_bitspace_playdough_emergent_mersenne_vision_crt_and_self_audit", s101)
 
     return {
         "status": "ALL_PASS",

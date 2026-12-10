@@ -30,12 +30,12 @@ from relative_perspectives import (  # noqa: E402
 
 
 class TestRelativePerspectivesUnified(unittest.TestCase):
-    """Verify full 100-suite engine, domain lens mapping, silicon engines, AXIOMS/RH/Collatz/Tessellation frontiers, and Lean 4."""
+    """Verify full 101-suite engine, bitspace playdough, self-audit, domain lens mapping, silicon engines, AXIOMS/RH/Collatz/Tessellation frontiers, and Lean 4."""
 
-    def test_full_100_suites(self) -> None:
+    def test_full_101_suites(self) -> None:
         res = rp.verify_all()
         self.assertEqual(res["status"], "ALL_PASS")
-        self.assertEqual(res["suite_count"], 100)
+        self.assertEqual(res["suite_count"], 101)
         self.assertGreaterEqual(res["total_checks"], 41080)
 
     def test_backward_compatibility_shim(self) -> None:
@@ -197,7 +197,7 @@ class TestRelativePerspectivesUnified(unittest.TestCase):
         self.assertEqual(chk.returncode, 0, chk.stderr)
         exe = subprocess.run([lake_bin, "exe", "check"], cwd=str(lean_dir), env=env, capture_output=True, text=True, timeout=180)
         self.assertEqual(exe.returncode, 0, exe.stderr)
-        self.assertIn("70 core theorems", exe.stdout)
+        self.assertIn("74 core theorems", exe.stdout)
         self.assertIn("zero sorry", exe.stdout)
         self.assertNotIn("sorryAx", chk.stdout + chk.stderr + exe.stdout + exe.stderr)
 
@@ -360,7 +360,7 @@ class TestRelativePerspectivesUnified(unittest.TestCase):
         try:
             with urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=5) as resp:
                 hd = json.loads(resp.read().decode("utf-8"))
-                self.assertEqual(hd["lean_theorems"], 70)
+                self.assertEqual(hd["lean_theorems"], 74)
                 self.assertEqual(hd["transition_edges"], 10)
             req = urllib.request.Request(
                 f"http://127.0.0.1:{port}/api/analyze",
@@ -528,9 +528,11 @@ class TestRelativePerspectivesUnified(unittest.TestCase):
         import tempfile
 
         cap = rp.capabilities()
-        self.assertEqual(len(cap["pillars"]), 7)
+        self.assertEqual(len(cap["pillars"]), 8)
         self.assertEqual(cap["transition_edges"], 10)
-        self.assertEqual(cap["lean_theorems"], 70)
+        self.assertEqual(cap["lean_theorems"], 74)
+        self.assertEqual(cap["python_suites"], 101)
+        self.assertTrue(cap["self_audit_exact"])
         self.assertEqual(len(cap["domains"]), 7)
         self.assertIn("ml", cap["domains"])
 
@@ -567,8 +569,8 @@ class TestRelativePerspectivesUnified(unittest.TestCase):
             c_cap = rp.cli_main(["capabilities"])
         self.assertEqual(c_cap, 0)
         cap_txt = buf.getvalue()
-        self.assertIn("7 Capability Pillars", cap_txt)
-        self.assertIn("70 Lean 4 Theorems", cap_txt)
+        self.assertIn("8 Capability Pillars", cap_txt)
+        self.assertIn("74 Lean 4 Theorems", cap_txt)
         self.assertIn("holonomy-mesh", cap_txt)
 
         buf_json = io.StringIO()
@@ -576,8 +578,8 @@ class TestRelativePerspectivesUnified(unittest.TestCase):
             c_cap_j = rp.cli_main(["capabilities", "--json"])
         self.assertEqual(c_cap_j, 0)
         cap_json = json.loads(buf_json.getvalue())
-        self.assertEqual(len(cap_json["pillars"]), 7)
-        self.assertEqual(cap_json["lean_theorems"], 70)
+        self.assertEqual(len(cap_json["pillars"]), 8)
+        self.assertEqual(cap_json["lean_theorems"], 74)
 
         buf_welcome = io.StringIO()
         with contextlib.redirect_stdout(buf_welcome):
@@ -619,7 +621,7 @@ class TestRelativePerspectivesUnified(unittest.TestCase):
                 "updateGraph",
                 "GF16_CUBE",
                 "setDomain(",
-                "70 Lean 4 zero-sorry theorems",
+                "74 Lean 4 zero-sorry theorems",
             ):
                 self.assertIn(marker, html_txt)
 
@@ -637,7 +639,7 @@ class TestRelativePerspectivesUnified(unittest.TestCase):
 
         cap = rp.capabilities()
         self.assertIn("ecosystem", cap)
-        self.assertIn("ecosystem", cap["pillars"][6]["cli_commands"])
+        self.assertIn("ecosystem", cap["pillars"][-1]["cli_commands"])
 
         buf_disc = io.StringIO()
         with contextlib.redirect_stdout(buf_disc):
@@ -993,6 +995,38 @@ class TestRelativePerspectivesUnified(unittest.TestCase):
                 rc_g = rp.cli_main(cli_args)
             self.assertEqual(rc_g, 0, cli_args)
             self.assertIn(expected_tok, buf_g.getvalue(), cli_args)
+
+    def test_bitspace_playdough_and_self_audit(self) -> None:
+        import contextlib
+        import io
+
+        # 1. Master pure-bitwise, emergent Mersenne, visionOS phase/layout, RRNS CRT & self-audit
+        res = rp.audit_bitspace_playdough()
+        self.assertTrue(res["all_exact"])
+        self.assertTrue(res["package_self_audit"]["all_exact"])
+        self.assertTrue(res["package_self_audit"]["static_method_prose_eliminated"])
+        self.assertEqual(res["package_self_audit"]["discovered_suite_count"], 101)
+        self.assertEqual(res["package_self_audit"]["lean_inventory"]["theorem_count"], 74)
+        self.assertEqual(res["package_self_audit"]["lean_inventory"]["sorry_count"], 0)
+        self.assertEqual(res["package_self_audit"]["broken_exports"], ())
+        self.assertEqual(res["package_self_audit"]["host_path_leaks"], ())
+
+        # 2. Live CLI modes for bitspace
+        for cli_args, expected_tok in (
+            (["bitspace", "--summary"], "all_exact    : True"),
+            (["bitspace", "--self-audit", "--summary"], "static_prose_eliminated=True"),
+            (["bitspace", "--classify", "add", "--summary"], "name=ADD | code4=5"),
+            (["bitspace", "--classify", "mul", "--summary"], "in_span=False"),
+            (["bitspace", "--layout", "10,20,30,255,40,50,60,255", "30,20,10,255,60,50,40,255", "--summary"], "PURE_LAYOUT_DISPLACEMENT"),
+            (["bitspace", "--phase", "0,10,20,0,10,20,0,10,20", "--summary"], "dominant_pitch=3"),
+            (["bitspace", "--crt", "142857", "--perturb", "2:3", "--summary"], "SINGLE_CHANNEL_HEALED"),
+            (["bitspace", "--crt", "142857", "--perturb", "0:5,3:4", "--summary"], "UNRESOLVED_MULTI_CHANNEL"),
+        ):
+            buf_b = io.StringIO()
+            with contextlib.redirect_stdout(buf_b):
+                rc_b = rp.cli_main(cli_args)
+            self.assertEqual(rc_b, 0, cli_args)
+            self.assertIn(expected_tok, buf_b.getvalue(), cli_args)
 
 
 if __name__ == "__main__":

@@ -244,12 +244,22 @@ def main() -> int:
     print(f"Same truth (`physics`)  : {pw_phys['domain']} -> {pw_phys['domain_view']['balance_labeled']}")
     print(f"Cross-domain `UN`       : ML={un_doms['ml']} | Data={un_doms['data']} | Signal={un_doms['signal']}")
 
-    # 11. Full Showcase Gate (+ Lean 4 & Local Web Explorer CLI Notes)
-    _banner("11. Unified Maximum-Potential Showcase")
+    # 11. Pure Bitspace Playdough, Vision Phase/Layout, RRNS CRT & Live AST Self-Audit
+    _banner("11. Bitspace Playdough & Live Package Self-Audit")
+    sa = rp.self_audit_package()
+    bs = rp.audit_bitspace_playdough()
+    _check(sa["all_exact"] and bs["all_exact"], "Bitspace playdough or live self-audit failed")
+    cls_add = rp.classify_binary_operator(lambda a, b: a + b, width=4)
+    cls_mul = rp.classify_binary_operator(lambda a, b: a * b, width=4)
+    print(f"16-op crossing lens     : ADD -> code4={cls_add['code4']} ({cls_add['exact_formula']}) | MUL -> in_span={cls_mul['in_crossing_span']}")
+    print(f"Live AST self-audit     : all_exact={sa['all_exact']} ({sa['discovered_suite_count']} suites, {sa['lean_inventory']['theorem_count']} Lean 4 theorems, static_prose_gone={sa['static_method_prose_eliminated']})")
+
+    # 12. Full Showcase Gate (+ Lean 4 & Local Web Explorer CLI Notes)
+    _banner("12. Unified Maximum-Potential Showcase")
     sc = showcase()
     _check(sc["all_exact"], "showcase() failed")
     print(f"ALL_EXACT={sc['all_exact']} | Unified modalities={len(sc['unified_analyze_samples'])}")
-    print("Formal kernel check     : python3 -B -O -m relative_perspectives verify (100 suites + 70 Lean 4 theorems)")
+    print(f"Formal kernel check     : python3 -B -O -m relative_perspectives verify ({sa['discovered_suite_count']} suites + {sa['lean_inventory']['theorem_count']} Lean 4 theorems)")
     print("Interactive web UI      : python3 -B -O -m relative_perspectives report --serve")
     print("Cross-domain map CLI    : python3 -B -O -m relative_perspectives report --map")
     return 0

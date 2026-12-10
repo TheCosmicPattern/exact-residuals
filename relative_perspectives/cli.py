@@ -596,6 +596,70 @@ def _format_summary(cmd: Optional[str], data: Any) -> str:
             )
         return "\n".join(lines)
 
+    if cmd == "bitspace":
+        if "discovered_modules" in data and "lean_inventory" in data:
+            li = data.get("lean_inventory", {})
+            lines.append(f"  all_exact    : {data.get('all_exact')}")
+            lines.append(
+                f"  package      : {data.get('module_count')} modules | {data.get('exported_symbol_count')} exports (broken={len(data.get('broken_exports', ()))}) | "
+                f"closure_edges={data.get('closure_edge_count')} | suites={data.get('discovered_suite_count')}"
+            )
+            lines.append(
+                f"  hygiene      : static_prose_eliminated={data.get('static_method_prose_eliminated')} | "
+                f"host_path_leaks={len(data.get('host_path_leaks', ()))}"
+            )
+            lines.append(
+                f"  lean_kernel  : {li.get('theorem_count')} core theorems across {li.get('file_count')} files (sorry={li.get('sorry_count')})"
+            )
+            return "\n".join(lines)
+        if "in_crossing_span" in data:
+            lines.append(
+                f"  crossing     : in_span={data.get('in_crossing_span')} | name={data.get('crossing_name')} | "
+                f"code4={data.get('code4')} | formula={data.get('exact_formula')} | xor_linear={data.get('xor_linear')}"
+            )
+            if data.get("separating_witness") is not None:
+                lines.append(f"  witness      : {data.get('separating_witness')}")
+            return "\n".join(lines)
+        if "best_layout_permutation" in data:
+            lines.append(
+                f"  verdict      : {data.get('verdict')} | perm={data.get('best_layout_permutation')} | "
+                f"raw_mismatches={data.get('raw_mismatches')} -> residual_value_mismatches={data.get('residual_value_mismatches')}"
+            )
+            return "\n".join(lines)
+        if "lcm_period" in data:
+            lines.append(
+                f"  phase        : dominant_pitch={data.get('dominant_pitch')} (exact_lock={data.get('exact_periodic_lock')}, "
+                f"explained={data.get('dominant_explained_ratio')}) | LCM={data.get('lcm_period')} | wht_seq={data.get('wht_dominant_sequency')}"
+            )
+            return "\n".join(lines)
+        if "dynamic_range_R" in data:
+            lines.append(
+                f"  crt_membrane : R={data.get('dynamic_range_R')} | status={data.get('status')} | "
+                f"named_channel={data.get('named_channel')} | healed={data.get('healed_value')} (exact={data.get('exact_recovery')})"
+            )
+            return "\n".join(lines)
+        lines.append(f"  all_exact    : {data.get('all_exact')}")
+        for k_b in (
+            "pure_bitwise_arithmetic_exact",
+            "cyclic_eac_distinct_zeros_exact",
+            "universal_16op_crossing_self_classification_exact",
+            "dynamic_width_m_secded_exact",
+            "swar_alignment_brent_xs3_exact",
+            "emergent_mersenne_and_delta_stream_exact",
+            "coprime_phase_and_layout_separation_exact",
+            "rrns_crt_membrane_exact",
+            "fixed_point_self_consistency_exact",
+        ):
+            if k_b in data:
+                lines.append(f"  {k_b:<49s}: {data.get(k_b)}")
+        pa = data.get("package_self_audit")
+        if isinstance(pa, dict):
+            lines.append(
+                f"  self_audit   : all_exact={pa.get('all_exact')} | suites={pa.get('discovered_suite_count')} | "
+                f"lean={pa.get('lean_inventory', {}).get('theorem_count')} | static_prose_gone={pa.get('static_method_prose_eliminated')}"
+            )
+        return "\n".join(lines)
+
     if cmd == "aha":
         lines.append(f"  mode         : {data.get('aha_mode', data.get('mode'))}")
         for key in (
@@ -811,8 +875,8 @@ def _print_welcome_guide() -> None:
         "  causal <csv> -t X -o Y  Detect Simpson reversals & pairwise XOR confounders with exact P(Y | do(X))\n"
         "  weights [target]        Bit-exact Wind13 BF16 compression, partner-LSB SECDED healing, .safetensors scan\n"
         "  report [--map|--serve]  Launch interactive local UI (`--serve`), HTML explorer, or concept map (`--map`)\n"
-        "  verify [--lean|--ecosystem]  Run 100 Python suites, 70 Lean 4 theorems, or benchmarks\n"
-        "  capabilities            Browse all 7 capability pillars & domain mappings (add `--help` for specialist solvers)\n"
+        "  verify [--lean|--ecosystem]  Run 101 Python suites, 74 Lean 4 theorems, or benchmarks\n"
+        "  capabilities            Browse all 8 capability pillars & domain mappings (add `--help` for specialist solvers)\n"
         "  ecosystem [--discover]  Discover & cross-verify sibling repos (AXIOMS, kernels, dossiers, prism)\n"
     )
 
@@ -826,6 +890,7 @@ _CLI_EPILOG = """Specialist Solvers & Engines (directly runnable with `<cmd> --h
     perspective        Flat-view stretch/curl, blind rings, equipoise, Hankel, seam discriminant & tessellation
     tessellate         Unbounded nonsymmetric tessellation (UT0-UT8b), Q160 atlas, asymmetric windows & m-way striping
     anti-mirror        Anti-Hall-of-Mirrors: downstream consensus mirage detector, reflexive echo drift & vacuous check gate
+    bitspace           Pure-bitwise playdough algebra, 16-op crossing lens, dynamic SEC-DED, emergent Mersenne, phase/layout, RRNS CRT & live AST self-audit
     cyclotomic-shear   O(m) periodic base-shear recovery & Dirichlet Green's carry kernel
     timing-jitter      Arrival jitter, 8-lane cycle slips, carry wander & lag-flush control
     postlinear         Mobius/Thiele/power, 2-jet curl, SO(3,Q) holonomy & tropical creases
@@ -934,10 +999,10 @@ def build_parser(*, show_all: bool = False) -> argparse.ArgumentParser:
     _add_domain_arg(s_wt)
     s_wt.add_argument("--json", action="store_true", default=False, help="Emit raw JSON")
 
-    s_cap = sub.add_parser("capabilities", help="Show the full 7-pillar capability catalog across Python API & CLI commands")
+    s_cap = sub.add_parser("capabilities", help="Show the full 8-pillar capability catalog across Python API & CLI commands")
     s_cap.add_argument("--json", action="store_true", default=False, help="Emit raw JSON")
 
-    s_vr = sub.add_parser("verify", help="Run all 100 Python suites, 70 Lean 4 theorems, benchmarks, or optional companion checks")
+    s_vr = sub.add_parser("verify", help="Run all 101 Python suites, 74 Lean 4 theorems, benchmarks, or optional companion checks")
     s_vr.add_argument("--python", action="store_true", help="Run only the Python exact Z/Q verification suites")
     s_vr.add_argument("--lean", action="store_true", help="Run only the Lean 4 PRCTOne proof check")
     s_vr.add_argument("--benchmarks", action="store_true", help="Run UC Berkeley 1973, Charig 1986 & sharded BF16 benchmark suite")
@@ -1257,6 +1322,17 @@ def build_parser(*, show_all: bool = False) -> argparse.ArgumentParser:
     s_am.add_argument("--modulus", type=int, default=None, help="Optional integer modulus M >= 2 for congruent --drift control")
     s_am.add_argument("--steps", type=int, default=8, help="Number of iteration steps for --drift (default: 8)")
     s_am.add_argument("--json", action="store_true", default=True)
+
+    s_bs = _lsub("bitspace", "Pure-bitwise playdough algebra, 16-op crossing lens, dynamic SEC-DED, emergent Mersenne, coprime phase, layout separation, RRNS CRT & live AST self-audit")
+    s_bs.add_argument("--self-audit", action="store_true", help="Run live AST + runtime package self-audit (zero hardcoded lists)")
+    s_bs.add_argument("--classify", default=None, help="Self-classify binary operator (xor, and, or, add, nand, nor, xnor, mul, sub) in the 16-op crossing span")
+    s_bs.add_argument("--width", type=int, default=4, help="Bit-width for --classify (default: 4)")
+    s_bs.add_argument("--phase", default=None, help="Comma-separated integers for coprime-pitch phase + exact integer WHT dissolution")
+    s_bs.add_argument("--layout", nargs=2, metavar=("EMITTED", "RECEIVED"), default=None, help="Two comma-separated int sequences to separate lane layout swap from value faults")
+    s_bs.add_argument("--lane-width", type=int, default=4, help="Lane width for --layout (default: 4)")
+    s_bs.add_argument("--crt", type=int, default=None, help="Encode value into carry-free RRNS CRT membrane (R=999999) and test optional perturbation")
+    s_bs.add_argument("--perturb", default=None, help="Optional 'ch:delta,ch2:delta2' channel perturbations for --crt")
+    s_bs.add_argument("--json", action="store_true", default=True)
     for _sp in sub.choices.values():
         _sp.add_argument("--summary", action="store_true", help=_h("Print concise human-readable terminal verdict"))
     return p
@@ -2469,6 +2545,60 @@ def _dispatch_cli(parser: argparse.ArgumentParser, args: argparse.Namespace, *, 
         out_am = audit_anti_hall_of_mirrors()
         _emit(out_am)
         return 0 if out_am.get("all_exact", True) else 1
+
+    if args.cmd == "bitspace":
+        from .bitspace import (
+            audit_bitspace_playdough,
+            audit_layout_vs_value_middle,
+            classify_binary_operator,
+            coprime_phase_dissolve,
+            rrns_crt_membrane,
+            self_audit_package,
+        )
+
+        if args.self_audit:
+            out_bs = self_audit_package()
+            _emit(out_bs)
+            return 0 if out_bs.get("all_exact") else 1
+        if args.classify is not None:
+            op_map: dict[str, Callable[[int, int], int]] = {
+                "xor": lambda a, b: a ^ b,
+                "and": lambda a, b: a & b,
+                "or": lambda a, b: a | b,
+                "add": lambda a, b: a + b,
+                "nand": lambda a, b: ~(a & b),
+                "nor": lambda a, b: ~(a | b),
+                "xnor": lambda a, b: ~(a ^ b),
+                "mul": lambda a, b: a * b,
+                "sub": lambda a, b: a - b,
+            }
+            op_k = str(args.classify).strip().lower()
+            if op_k not in op_map:
+                raise PRCTInputError(f"unknown --classify operator {args.classify!r}; choose from {sorted(op_map)}")
+            _emit(classify_binary_operator(op_map[op_k], width=args.width))
+            return 0
+        if args.phase is not None:
+            nums_p = [int(x.strip(), 0) for x in args.phase.split(",") if x.strip()]
+            _emit(coprime_phase_dissolve(nums_p))
+            return 0
+        if args.layout is not None:
+            em_v = [int(x.strip(), 0) for x in args.layout[0].split(",") if x.strip()]
+            rc_v = [int(x.strip(), 0) for x in args.layout[1].split(",") if x.strip()]
+            _emit(audit_layout_vs_value_middle(em_v, rc_v, lane_width=args.lane_width))
+            return 0
+        if args.crt is not None:
+            perts: list[tuple[int, int]] = []
+            if args.perturb:
+                for tok in args.perturb.split(","):
+                    if ":" not in tok:
+                        raise PRCTInputError("--perturb entries must be 'channel:delta'")
+                    c_s, d_s = tok.split(":", 1)
+                    perts.append((int(c_s.strip(), 0), int(d_s.strip(), 0)))
+            _emit(rrns_crt_membrane(args.crt, perturbations=perts))
+            return 0
+        out_bs = audit_bitspace_playdough()
+        _emit(out_bs)
+        return 0 if out_bs.get("all_exact") else 1
 
     parser.print_help()
     return 0

@@ -119,12 +119,13 @@ if TYPE_CHECKING:
     )
 
 _LAZY_SUBMODULES: frozenset[str] = frozenset(
-    ("_html_ui", "axioms_bridge", "closure", "discrete", "ecosystem", "frontiers", "geometry", "one", "silicon", "tables", "tessellation", "verify", "workbench")
+    ("_html_ui", "axioms_bridge", "bitspace", "closure", "discrete", "ecosystem", "frontiers", "geometry", "one", "silicon", "tables", "tessellation", "verify", "workbench")
 )
 
 _COMPAT_EXPORT_MODULES: tuple[str, ...] = (
     "one",
     "workbench",
+    "bitspace",
     "tessellation",
     "tables",
     "discrete",
@@ -140,6 +141,27 @@ _COMPAT_EXPORT_MODULES: tuple[str, ...] = (
 )
 
 _LAZY_SYMBOLS: dict[str, tuple[str, str]] = {
+    # bitspace (pure-bitwise playdough, emergent Mersenne, visionOS phase/layout, RRNS CRT, self-audit)
+    "alignment_absorbs_carry": ("bitspace", "alignment_absorbs_carry"),
+    "audit_bitspace_playdough": ("bitspace", "audit_bitspace_playdough"),
+    "audit_layout_vs_value_middle": ("bitspace", "audit_layout_vs_value_middle"),
+    "audit_self_consistency_fixed_point": ("bitspace", "audit_self_consistency_fixed_point"),
+    "classify_binary_operator": ("bitspace", "classify_binary_operator"),
+    "continuous_delta_stream": ("bitspace", "continuous_delta_stream"),
+    "coprime_phase_dissolve": ("bitspace", "coprime_phase_dissolve"),
+    "dynamic_h_syndrome": ("bitspace", "dynamic_h_syndrome"),
+    "dynamic_secded_decode": ("bitspace", "dynamic_secded_decode"),
+    "dynamic_secded_encode": ("bitspace", "dynamic_secded_encode"),
+    "eac_add": ("bitspace", "eac_add"),
+    "emergent_mersenne_localize": ("bitspace", "emergent_mersenne_localize"),
+    "emergent_mersenne_tessellate": ("bitspace", "emergent_mersenne_tessellate"),
+    "emergent_mersenne_width": ("bitspace", "emergent_mersenne_width"),
+    "is_brent_repunit": ("bitspace", "is_brent_repunit"),
+    "live_lean_theorem_inventory": ("bitspace", "live_lean_theorem_inventory"),
+    "rrns_crt_membrane": ("bitspace", "rrns_crt_membrane"),
+    "self_audit_package": ("bitspace", "self_audit_package"),
+    "universal_crossing_lens": ("bitspace", "universal_crossing_lens"),
+    "walsh_hadamard_exact_Z": ("bitspace", "walsh_hadamard_exact_Z"),
     # tessellation (UT0-UT8 & Implicatory Cartography)
     "ChordRecord": ("tessellation", "ChordRecord"),
     "RawLeaf": ("tessellation", "RawLeaf"),
@@ -387,6 +409,27 @@ __all__ = [
     "audit_operating_operators",
     "audit_real_data_early_collapse",
     "audit_user_reflexive_drift",
+    # Pure bitspace algebra, emergent Mersenne, visionOS phase/layout, RRNS CRT & self-audit
+    "alignment_absorbs_carry",
+    "audit_bitspace_playdough",
+    "audit_layout_vs_value_middle",
+    "audit_self_consistency_fixed_point",
+    "classify_binary_operator",
+    "continuous_delta_stream",
+    "coprime_phase_dissolve",
+    "dynamic_h_syndrome",
+    "dynamic_secded_decode",
+    "dynamic_secded_encode",
+    "eac_add",
+    "emergent_mersenne_localize",
+    "emergent_mersenne_tessellate",
+    "emergent_mersenne_width",
+    "is_brent_repunit",
+    "live_lean_theorem_inventory",
+    "rrns_crt_membrane",
+    "self_audit_package",
+    "universal_crossing_lens",
+    "walsh_hadamard_exact_Z",
     # Hardware / ML compression & ECC
     "Wind13Codec",
     "BF16SecdedInplace",
@@ -397,6 +440,7 @@ __all__ = [
     # Multi-blade orchestrator & domain submodules
     "PRCTSwissMultitool",
     "workbench",
+    "bitspace",
     "one",
     "tables",
     "discrete",

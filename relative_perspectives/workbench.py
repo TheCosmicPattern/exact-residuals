@@ -274,63 +274,146 @@ def _build_domain_view(
     }
 
 
-_DEFAULT_METHOD_SPECS: dict[str, tuple[str, str, str]] = {
-    "linear_system_QZ": (
-        "Exact RREF over Q paired with unimodular Smith Normal Form (U*A*V = D) over Z",
-        "Exact rational solution, integral solvability, and mod-d torsion obstructions",
-        "Nonlinear constraints or variables outside the supplied equation system",
-    ),
-    "tabular_dataset": (
-        "Exact occurrence-preserving partition kernels Eq(col), minimal hitting-set probes, backdoor P(Y|do(X)) over 1- & 2-col confounders, and READER-only downstream echo detection (Eq(u) <= Eq(v))",
-        "Column roles (ADDRESS/CONSTANT/READER), key collisions, Simpson reversals, downstream echoes, and numeric UT2 early-collapse drift",
-        "Unmeasured confounders outside the table columns and sample-selection bias not represented in the rows",
-    ),
-    "causal_do_calculus": (
-        "Exact rational backdoor adjustment P(Y|do(X)) = sum_z P(Y|X,Z=z)*P(Z=z) across single and pairwise confounders",
-        "Observational vs causal gap, exact Simpson sign reversals, and stratum-by-stratum rates",
-        "Unobserved latent confounders absent from the supplied table or post-treatment collider conditioning",
-    ),
-    "graph_network": (
-        "Exact rational Hodge-Helmholtz split y = B^T phi + r_curl paired with minimal-support cographic cut decoding (2w < lambda(G)) and edge-bound guard |y_e| <= L_e",
-        "Zero-smear isolated edge faults, clean node potentials phi, cut-distance lambda(G), and cycle-zero bound overflows",
-        "Simultaneous edge faults at or beyond half the graph edge-connectivity (2w >= lambda(G)) or uniform gauge shifts when no bounds are supplied",
-    ),
-    "integer_matrix": (
-        "Exact integer Smith Normal Form (U*A*V = D) + Q-LLL reduced lattice basis + flat-view stretch/curl (M=J^T J, W=J-J^T) + Faddeev-Leverrier exact rational charpoly/inertia",
-        "Integral torsion factors, shortest lattice basis vectors, rotational curl vs stretch, and exact rational eigenvalues/inertia",
-        "Non-integer scaling outside the supplied matrix basis",
-    ),
-    "timing_sequence": (
-        "Predecessor step-differential jitter r_k = (t_k - t_{k-1}) - P + GapNotSpace void encoding + exact Hankel/RREF rational minimal linear recurrence discovery",
-        "Nominal period, exact step jitter, cycle slips, excluded void count, and exact minimal linear recurrence / next term",
-        "Sub-tick clock wander smaller than the integer tick quantum or nonlinear/aperiodic dynamics beyond overdetermined linear order",
-    ),
-    "rational_recurrence_sequence": (
-        "Overdetermined exact rational Hankel/RREF minimal recurrence discovery (a[n] = sum c_j a[n-j]) with rank-collapse certificate det(H_{d+1}) = 0",
-        "Exact minimal recurrence order d, rational coefficients, Hankel determinant collapse, and exact next term",
-        "Recurrence orders exceeding (N - 1)/2 or perturbations beyond the observed prefix",
-    ),
-    "weights_protection": (
-        "Ordered BF16 Wind13 exponent-tier lossless packing + 16.0 bpw partner-LSB GF(16) cube SECDED (0 added RAM)",
-        "Exact bit-for-bit weight compression savings, exponent span, single-bit self-healing, and multi-word corruption detection",
-        "Simultaneous multi-word faults within the same 16-word block are detected (MULTI_DETECTED) rather than uniquely repaired",
-    ),
-    "certified_interval": (
-        "Exact rational interval enclosure [est - err, est + err] tested strictly against threshold before branching",
-        "Whether the truncation remainder can cross the decision threshold (POSITIVE / NEGATIVE / AMBIGUOUS)",
-        "Error sources exceeding the supplied remainder bound err",
-    ),
-    "binary_diff_localizer": (
-        "Order-preserving associative Mersenne-61 rolling-hash tree bisection over [lo:hi] byte ranges",
-        "Exact byte offsets where left and right payloads diverge",
-        "Requires both baseline and suspect payloads (single-copy corruption needs an ECC code such as SECDED or Golay)",
-    ),
-    "scope_enlargement_compare": (
-        "Exact key-fiber comparison across baseline K vs enlarged K' (Eq(key) <= Eq(target))",
-        "Exact new rows that break previously deterministic key -> target rules",
-        "Row mutations that alter keys without introducing key-to-target collisions",
-    ),
-}
+def _derive_method_from_evidence(
+    *,
+    kind: str,
+    answer: Mapping[str, Any],
+    packet: Mapping[str, Any],
+    details: Optional[Mapping[str, Any]],
+    naive_trap: str,
+) -> tuple[str, str, str]:
+    """Compute mechanism, measured invariant, and exact blind-spot boundary from live evidence (zero static prose)."""
+    prov = str(packet.get("provenance") or kind)
+    alg = str(packet.get("algebra_law") or "additive")
+    unit = str(packet.get("unit") or "units")
+    whole = packet.get("whole")
+    v_for = packet.get("FOR_view")
+    v_aft = packet.get("AFT_lift")
+    v_un = packet.get("UN_residual")
+    pers = str(packet.get("persistence") or "CLOSED")
+    det = details if isinstance(details, Mapping) else {}
+
+    if kind == "linear_system_QZ":
+        vars_t = det.get("variables", ())
+        n_v = len(vars_t) if isinstance(vars_t, (list, tuple)) else 0
+        inv_f = answer.get("invariant_factors_Z", ())
+        free_d = answer.get("free_dimensions")
+        t_mod = answer.get("torsion_modulus")
+        mech = f"Exact RREF over Q + unimodular Smith Normal Form (U*A*V = D) over Z ({_fmt_val(whole)} eqs, {n_v} vars)"
+        meas = f"Q-solvable={answer.get('solvable_over_Q')}, Z-solvable={answer.get('solvable_over_Z')}, invariant_factors={inv_f}"
+        if t_mod:
+            blind = f"Q-only views miss mod-{t_mod} lattice obstruction; equations outside these {n_v} linear variables are not constrained"
+        elif free_d:
+            blind = f"Unconstrained {free_d}D kernel fiber inside the {n_v}-variable space (any kernel lift leaves A*x invariant)"
+        else:
+            blind = f"Exact linear hull over {n_v} variable(s); nonlinear couplings or unmodeled variables lie outside A*x = b"
+        return mech, meas, blind
+
+    if kind == "tabular_dataset":
+        echo = answer.get("downstream_echo_mirrors", {}) if isinstance(answer.get("downstream_echo_mirrors"), Mapping) else {}
+        shared_blind = echo.get("total_shared_blind_pair_count", 0)
+        skip_addr = echo.get("skipped_address_views", ())
+        skip_const = echo.get("skipped_constant_views", ())
+        nk_st = str(answer.get("nkots_audit_status", ""))
+        traps = answer.get("numeric_early_collapse_traps", ())
+        mech = (
+            f"Exact occurrence partition kernels Eq(col) + minimal hitting-set probes + backdoor P(Y|do(X)) "
+            f"+ READER-only echo test + UT2 numeric collapse audit ({answer.get('shape', '')})"
+        )
+        meas = (
+            f"target={answer.get('target_analyzed')!r}, minimal_keys={len(answer.get('minimal_determining_column_sets', ()))}, "
+            f"simpson_reversals={len(answer.get('simpson_reversals', ()))}, numeric_collapse_traps={len(traps)}"
+        )
+        blind_parts = [f"shared_blind_row_pairs={shared_blind}"]
+        if skip_addr:
+            blind_parts.append(f"excluded_ADDRESS_ids={list(skip_addr)}")
+        if skip_const:
+            blind_parts.append(f"excluded_CONSTANT_cols={list(skip_const)}")
+        if "skipped" in nk_st:
+            blind_parts.append(f"nkots={nk_st}")
+        blind_parts.append("latent confounders outside table columns")
+        return mech, meas, "; ".join(blind_parts)
+
+    if kind in ("causal_do_calculus", "causal_do_analysis"):
+        best = det.get("best", {}) if isinstance(det.get("best"), Mapping) else {}
+        scanned = det.get("scanned_confounders", ())
+        n_rows_used = best.get("rows_used", 0)
+        confs_used = best.get("confounders", ())
+        mech = f"Exact rational backdoor adjustment P(Y|do(X)) across {len(scanned)} candidate stratum set(s) ({n_rows_used} rows)"
+        meas = (
+            f"confounder={answer.get('confounder_used')}, simpson_reversal={answer.get('simpson_reversal')}, "
+            f"obs_vs_do_shift={_fmt_val(best.get('confounding_shift', 0))}"
+        )
+        blind = (
+            f"Conditioned only on observed strata {list(confs_used)}; unobserved latent confounders or "
+            f"untested post-treatment colliders outside the table remain unidentifiable"
+        )
+        return mech, meas, blind
+
+    if kind == "graph_network":
+        lam = answer.get("cut_distance_lambda")
+        n_edges = whole
+        mech = f"Exact rational Hodge-Helmholtz split y = B^T phi + r_curl + cographic sparse cut decoder ({n_edges} edges)"
+        meas = f"conservative={answer.get('conservative')}, fault_edges={answer.get('fault_edges')}, cut_distance_lambda={lam}"
+        if isinstance(lam, int) and lam > 0:
+            uniq_r = (lam - 1) // 2
+            blind = f"Unique zero-smear decoding holds strictly for fault weight w <= {uniq_r} (2w < lambda={lam}); faults with 2w >= {lam} admit rival cuts"
+        else:
+            blind = "Uniform vertex gauge shifts phi -> phi + c lie in ker(B^T) unless explicit edge bounds are supplied"
+        return mech, meas, blind
+
+    if kind == "integer_matrix":
+        da = answer.get("double_annihilator_dim", {}) if isinstance(answer.get("double_annihilator_dim"), Mapping) else {}
+        rank_m = answer.get("rank", 0)
+        cols_m = da.get("cols", 0)
+        ker_m = da.get("dim_ker_A", max(0, cols_m - rank_m))
+        tor = answer.get("torsion", ())
+        mech = f"Exact Z Smith Normal Form (U*A*V = D) + Q-LLL basis + stretch/curl + Faddeev-Leverrier inertia (rank={rank_m}, cols={cols_m})"
+        meas = f"invariant_factors={answer.get('invariant_factors')}, torsion={tor}, dim_ker={ker_m}"
+        blind = f"Exact nullspace kernel has dimension {ker_m} (vectors in ker(A) map to 0); non-integral rescalings lie outside Z-lattice torsion"
+        return mech, meas, blind
+
+    if kind in ("timing_sequence", "rational_recurrence_sequence"):
+        n_samp = int(answer.get("sample_count", 0) or 0)
+        max_ord = max(0, (n_samp - 1) // 2)
+        rec = answer.get("minimal_recurrence")
+        mech = f"Exact predecessor step-differential jitter + GapNotSpace voids + overdetermined rational Hankel/RREF recurrence (N={n_samp})"
+        meas = (
+            f"nominal_period={answer.get('nominal_step_period')}, recurrence_order={rec.get('order') if isinstance(rec, Mapping) else None}, "
+            f"residual_span={_fmt_val(v_un)}"
+        )
+        blind = f"Overdetermined Hankel identification is bounded by order d <= {max_ord} on N={n_samp} samples; perturbations beyond sample prefix are unseen"
+        return mech, meas, blind
+
+    if kind in ("weights_protection", "safetensors_bf16_audit"):
+        tiers = answer.get("wind13_tiers", answer.get("tiered_split_rows", 1))
+        mech = f"Ordered BF16 Wind13 lossless exponent-tier packing ({tiers} tier(s)) + 16.0 bpw partner-LSB GF(16) SECDED"
+        meas = f"raw={_fmt_val(whole)}B -> packed={_fmt_val(v_for)}B (saved={_fmt_val(v_aft)}B), bit_exact={answer.get('wind13_bit_exact')}"
+        blind = "16-word SECDED uniquely heals 1-word flips and flags >=2-word flips in the same 16-word block as MULTI_DETECTED (unrepaired)"
+        return mech, meas, blind
+
+    if kind == "certified_interval":
+        mech = f"Exact rational interval enclosure {answer.get('interval')} tested strictly against threshold {_fmt_val(answer.get('threshold'))}"
+        meas = f"status={answer.get('status')}, max_error={_fmt_val(answer.get('max_error'))}, truncation_misleads={answer.get('truncation_misleads')}"
+        blind = f"Guarantee holds strictly for true error |err| <= {_fmt_val(answer.get('max_error'))}; errors exceeding that certified bound invalidate the sign"
+        return mech, meas, blind
+
+    if kind == "binary_diff_localizer":
+        mech = f"Associative Mersenne-61 rolling-hash dichotomy over {answer.get('left_bytes')}B vs {answer.get('right_bytes')}B"
+        meas = f"identical={answer.get('identical')}, differing_count={answer.get('differing_count')}, xor_hash_residual={_fmt_val(v_un)}"
+        blind = "Requires both baseline and suspect copies; single-copy corruption without a baseline requires an ECC code (SECDED / RRNS CRT)"
+        return mech, meas, blind
+
+    if kind in ("table_scope_compare", "scope_enlargement_compare"):
+        mech = f"Exact key-fiber determination audit ({answer.get('tested_rule')}) across {answer.get('rows_before_after')} rows"
+        meas = f"clean_rows={answer.get('rows_clean')}, conflicting_rows={answer.get('rows_conflicting')}, rule_preserved={answer.get('rule_preserved')}"
+        blind = "Tracks collisions on the tested key->target fiber; mutations that alter non-key/non-target columns without colliding keys pass unchanged"
+        return mech, meas, blind
+
+    mech = f"Exact Z/Q relational balance via {prov} (algebra={alg}, unit={unit})"
+    meas = f"whole={_fmt_val(whole)}, view={_fmt_val(v_for)}, lift={_fmt_val(v_aft)}, residual={_fmt_val(v_un)} ({pers})"
+    blind = f"Scoped strictly to observed packet carrier ({alg}, {unit}); variables or perturbations outside this observation fiber are unobserved"
+    return mech, meas, blind
 
 
 def _build_method_card(
@@ -339,20 +422,20 @@ def _build_method_card(
     answer: Mapping[str, Any],
     packet: Mapping[str, Any],
     naive_trap: str,
+    details: Optional[Mapping[str, Any]] = None,
     override: Optional[Mapping[str, Any]] = None,
 ) -> dict[str, Any]:
-    spec = _DEFAULT_METHOD_SPECS.get(
-        kind,
-        (
-            f"Exact Z/Q relational balance via {packet.get('provenance', kind)} (algebra={packet.get('algebra_law', 'additive')})",
-            "Exact estimate, offset lift, and conserved remainder with double-entry verification",
-            "External variables or constraints outside the supplied observation packet",
-        ),
+    mech, meas, blind = _derive_method_from_evidence(
+        kind=kind,
+        answer=answer,
+        packet=packet,
+        details=details,
+        naive_trap=naive_trap,
     )
     card: dict[str, Any] = {
-        "mechanism": spec[0],
-        "what_it_measures": spec[1],
-        "what_it_is_blind_to": spec[2],
+        "mechanism": mech,
+        "what_it_measures": meas,
+        "what_it_is_blind_to": blind,
         "hand_check_witness": None,
         "failing_twin": naive_trap,
     }
@@ -498,6 +581,7 @@ def _make_report(
         answer=answer,
         packet=pkt_dict,
         naive_trap=naive_trap,
+        details=details,
         override=method,
     )
     out_d: dict[str, Any] = {
@@ -3555,7 +3639,10 @@ def make_report_httpd(
                 self.wfile.write(html_bytes)
                 return
             if parsed.path == "/health":
-                self._send_json(200, {"status": "OK", "transition_edges": len(ClosureEngine.transition_table()), "lean_theorems": 70, "domains": tuple(PRCT_DOMAIN_PROFILES.keys())})
+                from .bitspace import live_lean_theorem_inventory
+
+                lean_n = live_lean_theorem_inventory()["theorem_count"] or 74
+                self._send_json(200, {"status": "OK", "transition_edges": len(ClosureEngine.transition_table()), "lean_theorems": lean_n, "domains": tuple(PRCT_DOMAIN_PROFILES.keys())})
                 return
             if parsed.path == "/api/domains":
                 qs = parse_qs(parsed.query)
@@ -3662,8 +3749,14 @@ def showcase_plain_summary(domain: str = "auto") -> dict[str, Any]:
 
 
 def capabilities() -> dict[str, Any]:
-    """Return a structured map of every analytical, silicon, topology, transfer, discrete, and Lean 4 capability."""
+    """Return a live self-derived map of every analytical, bitspace, silicon, topology, discrete, and Lean 4 capability."""
+    from .bitspace import live_lean_theorem_inventory, self_audit_package
     from .ecosystem import discover_ecosystem
+
+    lean_inv = live_lean_theorem_inventory()
+    pkg_inv = self_audit_package()
+    live_lean_n = lean_inv["theorem_count"] or 74
+    live_suite_n = pkg_inv["discovered_suite_count"]
 
     return {
         "pillars": (
@@ -3692,6 +3785,12 @@ def capabilities() -> dict[str, Any]:
                 "cli_commands": ("weights", "compare"),
             },
             {
+                "name": "Pure Bitspace Algebra, Emergent Mersenne, Coprime-Phase & CRT Membranes",
+                "summary": "Pure-bitwise Kogge-Stone/EAC arithmetic, universal 16-op crossing lens with automatic GF(2) operator classification, arbitrary-width [2^m, 2^m-m-1, 4] SEC-DED, self-sizing Mersenne tessellation & continuous delta streams, coprime-phase WHT dissolution, layout-vs-value permutation separation, carry-free RRNS CRT membranes, and live AST self-audit.",
+                "python_api": ("audit_bitspace_playdough", "universal_crossing_lens", "classify_binary_operator", "dynamic_secded_encode", "dynamic_secded_decode", "eac_add", "emergent_mersenne_tessellate", "emergent_mersenne_localize", "continuous_delta_stream", "coprime_phase_dissolve", "audit_layout_vs_value_middle", "rrns_crt_membrane", "audit_self_consistency_fixed_point", "self_audit_package"),
+                "cli_commands": ("bitspace", "bitspace --self-audit", "bitspace --classify", "bitspace --layout"),
+            },
+            {
                 "name": "Spectral Poles, Periodic Base-Shear, V4 & Timing/Control",
                 "summary": "Thiele/Jacobi rational poles, O(m) cyclotomic base-shear unblinding, asymmetric window resolution & flux, flat-view stretch+curl, Klein-4 syzygies, arrival jitter & lag-flush stabilization.",
                 "python_api": ("analyze", "thiele_rational_aha", "v4_klein_projector_syzygy", "invert_base_shear_eq75", "audit_asymmetric_window_resolution", "analyze_flat_view_stretch", "analyze_timing_and_jitter_differentials"),
@@ -3705,14 +3804,16 @@ def capabilities() -> dict[str, Any]:
             },
             {
                 "name": "Declarative Closure Graph, Implicatory Cartography & Formal Proofs",
-                "summary": "Iterative 10-edge ClosureEngine, 21-blade PRCTSwissMultitool, Q160 typed interpretation atlases, Anti-Hall-of-Mirrors & Operating Operators engine, open m-way interference striping, 7-domain terminology lenses, interactive HTML/HTTP UI, optional 6-repo cross-ecosystem bridges, 100 Python suites & 70 zero-sorry Lean 4 theorems.",
+                "summary": f"Iterative {len(ClosureEngine.transition_table())}-edge ClosureEngine, 21-blade PRCTSwissMultitool, Q160 typed interpretation atlases, Anti-Hall-of-Mirrors & Operating Operators engine, open m-way interference striping, 7-domain terminology lenses, interactive HTML/HTTP UI, optional 6-repo cross-ecosystem bridges, {live_suite_n} Python suites & {live_lean_n} zero-sorry Lean 4 theorems.",
                 "python_api": ("ClosureEngine", "PRCTSwissMultitool", "audit_typed_interpretation_atlas", "audit_open_mway_interference_striping", "audit_unbounded_tessellation_and_cartography", "audit_anti_hall_of_mirrors", "audit_operating_operators", "audit_real_data_early_collapse", "audit_user_reflexive_drift", "detect_downstream_consensus_mirage", "audit_reflexive_echo_drift", "audit_falsifier_non_vacuity", "audit_spectral_gap_ut8b", "audit_cylinder_tower_ut6", "enumerate_reassociation_fan_ut3", "check_early_collapse_trap", "map_domains", "generate_report", "serve_report_http", "verify_all", "discover_ecosystem", "audit_ecosystem"),
-                "cli_commands": ("inspect --explain/--close", "analyze --close", "tessellate --collapse-data/--collapse-csv", "anti-mirror --operators/--drift", "multitool", "cowork", "reveal", "engines", "report --map/--serve", "ecosystem", "verify --ecosystem"),
+                "cli_commands": ("inspect --explain/--close", "analyze --close", "tessellate --collapse-data/--collapse-csv", "anti-mirror --operators/--drift", "bitspace", "multitool", "cowork", "reveal", "engines", "report --map/--serve", "ecosystem", "verify --ecosystem"),
             },
         ),
         "domains": tuple(PRCT_DOMAIN_PROFILES.keys()),
         "transition_edges": len(ClosureEngine.transition_table()),
-        "lean_theorems": 70,
+        "python_suites": live_suite_n,
+        "lean_theorems": live_lean_n,
+        "self_audit_exact": pkg_inv["all_exact"],
         "ecosystem": discover_ecosystem(),
     }
 
