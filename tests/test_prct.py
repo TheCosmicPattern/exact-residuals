@@ -957,6 +957,43 @@ class TestRelativePerspectivesUnified(unittest.TestCase):
         self.assertIn("all_exact    : True", buf_op.getvalue())
         self.assertIn("ordinal      : exact=True", buf_op.getvalue())
 
+        # 5. Glass-box method transparency (--explain), real-data UT2 collapse, user drift, supercharged matrix & sequence
+        rep_fib = rp.inspect([1, 1, 2, 3, 5, 8, 13, 21])
+        self.assertEqual(rep_fib["answer"]["minimal_recurrence"]["next_predicted_term"], Fraction(34))
+        self.assertIn("Method        :", rep_fib.summary())
+        self.assertIn("Check witness :", rep_fib.explain())
+
+        rep_osc = rp.inspect([1, 0, -1, 0, 1, 0])
+        self.assertEqual(rep_osc["kind"], "rational_recurrence_sequence")
+        self.assertEqual(rep_osc["answer"]["minimal_recurrence"]["next_predicted_term"], Fraction(-1))
+
+        rep_sym = rp.inspect([[2, 1], [1, 2]])
+        self.assertEqual(rep_sym["answer"]["symmetric_charpoly_inertia"]["inertia"], (2, 0, 0))
+        self.assertTrue(rep_sym["answer"]["lll_reduced_basis"]["all_exact"])
+        self.assertEqual(rep_sym["answer"]["flat_view_stretch_curl"]["det_J"], Fraction(3))
+
+        tbl_frac = [
+            {"id": 1, "group": "A", "amt": "0.6", "y": 1},
+            {"id": 2, "group": "A", "amt": "0.6", "y": 0},
+            {"id": 3, "group": "B", "amt": "0.6", "y": 1},
+        ]
+        rep_tf = rp.inspect(tbl_frac, target_col="y")
+        self.assertIsNotNone(rep_tf["answer"]["first_conflict_witness"])
+        self.assertEqual(len(rep_tf["answer"]["numeric_early_collapse_traps"]), 1)
+        self.assertEqual(rep_tf["answer"]["numeric_early_collapse_traps"][0]["early_collapse_drift"], 1)
+
+        for cli_args, expected_tok in (
+            (["solve", "2x + 4y = 1; 6y = 6", "--explain"], "Measures (FOR):"),
+            (["tessellate", "--collapse-data", "0.6,0.6,0.6", "--summary"], "EARLY_COLLAPSE_DISTORTS_AGGREGATE"),
+            (["anti-mirror", "--drift", "--delta", "3/4", "--summary"], "REFLEXIVE_ECHO_DRIFT_DETECTED"),
+            (["anti-mirror", "--drift", "--delta", "2", "--modulus", "7", "--summary"], "MIRROR_EXACT_ZERO_DRIFT"),
+        ):
+            buf_g = io.StringIO()
+            with contextlib.redirect_stdout(buf_g):
+                rc_g = rp.cli_main(cli_args)
+            self.assertEqual(rc_g, 0, cli_args)
+            self.assertIn(expected_tok, buf_g.getvalue(), cli_args)
+
 
 if __name__ == "__main__":
     unittest.main()

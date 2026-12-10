@@ -10,8 +10,8 @@
 - **Stream large CSV/TSV/JSONL key collisions in bounded RAM & locate binary byte tampering:** `stream_table_audit(...)`, `compare(left, right)`
 - **Avoid truncation & rounding traps with exact rational interval certificates:** `check_interval("1001/1000", "1/100", threshold=1)`
 - **Simplicial Hodge & Z-torsion, persistent homology over Q, F2 quantum stabilizers, Tutte polynomial, tropical cycle mean, LLL, Hensel, Faddeev-Leverrier inertia, finite RH Theorem T/8A/§6B & pure-order Collatz:** `relative_perspectives.frontiers` & `ClosureEngine` / `inspect(...)`
-- **Unbounded Nonsymmetric Tessellation (UT0–UT8b), Implicatory Cartography, Anti-Hall-of-Mirrors & Operating Operators (Order, Offset, Ordinal, Others):** `relative_perspectives.tessellation`, `exact-residuals tessellate --all --summary`, `exact-residuals anti-mirror --operators --summary`
-- **Adaptive terminology & cross-domain concept mapping (`7` domains):** `map_domains()`, `report.in_domain("ml" | "data" | "signal" | "systems" | "physics" | "plain" | "prct")`
+- **Unbounded Nonsymmetric Tessellation (UT0–UT8b), Real-Data Early-Collapse (`UT1`/`UT2`), Implicatory Cartography, Anti-Hall-of-Mirrors & Operating Operators (Order, Offset, Ordinal, Others):** `relative_perspectives.tessellation`, `exact-residuals tessellate --collapse-data "0.1,0.6,0.6" --summary`, `exact-residuals anti-mirror --operators/--drift --summary`
+- **Glass-box method & blind-spot transparency + adaptive terminology (`7` domains):** `report.explain()`, `--explain` on `inspect`/`solve`/`causal`/`compare`/`weights`, `map_domains()`, `report.in_domain("ml" | "data" | "signal" | "systems" | "physics" | "plain" | "prct")`
 
 ## Key Python Entrypoints (`import exact_residuals as er` or `import relative_perspectives as rp`)
 - `er.inspect(target, *, target_col=None, bounds=None, threshold=None, close=False, stream=False, domain="auto")`

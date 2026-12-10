@@ -20,6 +20,7 @@ from typing import Any, Callable, Iterable, Mapping, Optional, Sequence, Union
 from ._core import (
     PRCTInputError,
     exact_int,
+    permissive_rational,
     positive_int,
     typed_reading_key,
 )
@@ -1976,6 +1977,149 @@ def audit_operating_operators() -> dict[str, Any]:
     }
 
 
+def _make_exact_quantizer(
+    step: Any = Fraction(1),
+    mode: str = "floor",
+) -> tuple[Fraction, Callable[[Fraction], int], Callable[[int], Fraction]]:
+    """Build exact Fraction quantizer `(step_q, obs_q, lift_s)` with zero floats."""
+    step_q = permissive_rational(step)
+    if step_q <= 0:
+        raise PRCTInputError(f"step must be strictly positive, got {step!r}")
+    m = mode.strip().lower()
+    if m in ("floor", "quantize"):
+        obs_q: Callable[[Fraction], int] = lambda v: int(v // step_q)
+    elif m == "round":
+        obs_q = lambda v: int(round(v / step_q))
+    elif m in ("trunc", "truncate"):
+        obs_q = lambda v: int(v / step_q)
+    else:
+        raise PRCTInputError(f"unsupported quantizer mode {mode!r}; expected 'floor', 'round', or 'truncate'")
+    lift_s: Callable[[int], Fraction] = lambda b: Fraction(b) * step_q
+    return step_q, obs_q, lift_s
+
+
+def audit_real_data_early_collapse(
+    values: Sequence[Any],
+    *,
+    step: Any = Fraction(1),
+    mode: str = "floor",
+) -> dict[str, Any]:
+    """Audit UT1 telescoping & UT2 early-collapse drift directly on a user's real numeric data.
+
+    Compares:
+      - Delayed terminal observation: `q(sum_i x_i)` (evaluate raw first, observe at root)
+      - Premature early collapse:     `sum_i q(x_i)` (quantize/round each item before summing)
+
+    Verifies exact UT1 root telescoping (`collapse_then_sum + total_defect_residual == raw_then_observe`)
+    and searches the user's own distinct values for a concrete UT2 congruence counterexample.
+    """
+    raw_list = list(values)
+    if len(raw_list) < 2:
+        raise PRCTInputError("audit_real_data_early_collapse requires at least 2 numeric values")
+    vals = [permissive_rational(v) for v in raw_list]
+    step_q, obs_q, _ = _make_exact_quantizer(step=step, mode=mode)
+
+    # Left-associated raw binary tree over user's exact rational values (UT0)
+    tree: RawTree = RawLeaf(vals[0], label="v[0]")
+    for idx in range(1, len(vals)):
+        tree = RawNode("add", tree, RawLeaf(vals[idx], label=f"v[{idx}]"))
+
+    tel = verify_root_telescoping(tree, {"add": lambda a, b: a + b}, obs_q)
+    raw_sum = tel["root_raw"]
+    raw_then_obs = tel["root_observed"]
+    collapse_then_sum = tel["leaf_boundary_sum"]
+    bin_drift = tel["total_defect_residual"]
+    val_drift = Fraction(bin_drift) * step_q
+
+    # Search user's own distinct values (capped at 32) for a concrete UT2 congruence counterexample
+    uniq_vals: list[Fraction] = []
+    seen_u: set[Fraction] = set()
+    for v in vals:
+        if v not in seen_u:
+            seen_u.add(v)
+            uniq_vals.append(v)
+            if len(uniq_vals) >= 32:
+                break
+    ut2_user = check_delayed_observation_congruence(obs_q, lambda a, b: a + b, uniq_vals)
+
+    if bin_drift != 0:
+        verdict = "EARLY_COLLAPSE_DISTORTS_AGGREGATE"
+    elif not ut2_user["observation_recursion_admissible"]:
+        verdict = "ZERO_NET_DRIFT_BUT_UT2_CONGRUENCE_BROKEN"
+    else:
+        verdict = "EXACT_ON_OBSERVED_VALUES"
+
+    return {
+        "sample_count": len(vals),
+        "mode": mode.strip().lower(),
+        "step": step_q,
+        "raw_sum": raw_sum,
+        "raw_then_observe_bins": raw_then_obs,
+        "collapse_then_sum_bins": collapse_then_sum,
+        "early_collapse_bin_drift": bin_drift,
+        "raw_then_observe_value": Fraction(raw_then_obs) * step_q,
+        "collapse_then_sum_value": Fraction(collapse_then_sum) * step_q,
+        "early_collapse_value_drift": val_drift,
+        "ut1_telescoping_exact": tel["ut1_exact"],
+        "ut2_admissible_on_user_samples": ut2_user["observation_recursion_admissible"],
+        "ut2_minimal_counterexample": ut2_user["minimal_counterexample"],
+        "verdict": verdict,
+    }
+
+
+def audit_user_reflexive_drift(
+    x0: Any = 0,
+    delta: Any = Fraction(3, 4),
+    *,
+    step: Any = Fraction(1),
+    mode: str = "floor",
+    modulus: Optional[int] = None,
+    steps: int = 8,
+) -> dict[str, Any]:
+    """Audit reflexive self-fed echo drift on user-specified update `x -> x + delta` and readout lens.
+
+    Supports exact rational quantizers (`mode = 'floor' | 'round' | 'truncate'` at `step > 0`)
+    as well as exact modular congruence control (`modulus = M >= 2` on integer `x0, delta`).
+    """
+    n_steps = positive_int(steps, "steps")
+    if modulus is not None:
+        m = positive_int(modulus, "modulus")
+        if m < 2:
+            raise PRCTInputError("modulus must be >= 2")
+        x0_q_m = permissive_rational(x0)
+        d_q_m = permissive_rational(delta)
+        if x0_q_m.denominator != 1 or d_q_m.denominator != 1:
+            raise PRCTInputError("modular drift requires integer x0 and delta")
+        x0_i = int(x0_q_m.numerator)
+        d_i = int(d_q_m.numerator)
+        res = audit_reflexive_echo_drift(
+            x0_i,
+            raw_step_fn=lambda x: x + d_i,
+            obs_q=lambda x: x % m,
+            lift_s=lambda q: q,
+            steps=n_steps,
+        )
+        res["lens"] = f"mod:{m}"
+        res["x0"] = x0_i
+        res["delta"] = d_i
+        return res
+
+    x0_q = permissive_rational(x0)
+    d_q = permissive_rational(delta)
+    step_q, obs_q, lift_s = _make_exact_quantizer(step=step, mode=mode)
+    res = audit_reflexive_echo_drift(
+        x0_q,
+        raw_step_fn=lambda x: x + d_q,
+        obs_q=obs_q,
+        lift_s=lift_s,
+        steps=n_steps,
+    )
+    res["lens"] = f"{mode.strip().lower()}:{step_q}"
+    res["x0"] = x0_q
+    res["delta"] = d_q
+    return res
+
+
 __all__ = [
     "ChordRecord",
     "DEFAULT_BIT_OPS",
@@ -1989,10 +2133,12 @@ __all__ = [
     "audit_open_mway_interference_striping",
     "audit_operating_operators",
     "audit_rankfree_bit_chart_ut6_ut7",
+    "audit_real_data_early_collapse",
     "audit_reflexive_echo_drift",
     "audit_spectral_gap_ut8b",
     "audit_typed_interpretation_atlas",
     "audit_unbounded_tessellation_and_cartography",
+    "audit_user_reflexive_drift",
     "carry_word_binary",
     "check_delayed_observation_congruence",
     "check_early_collapse_trap",

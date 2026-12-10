@@ -542,6 +542,15 @@ def _format_summary(cmd: Optional[str], data: Any) -> str:
                 f"  UT3_fan      : op={rf.get('op')} leaves={rf.get('leaves')} | C_(n-1)={rf.get('catalan_tree_count')} trees | "
                 f"endpoints={rf.get('distinct_raw_endpoints')} | distinct_chords={rf.get('distinct_chord_traces')}"
             )
+        rc = data.get("real_data_early_collapse")
+        if isinstance(rc, dict):
+            lines.append(
+                f"  UT2_data     : verdict={rc.get('verdict')} | mode={rc.get('mode')}:{rc.get('step')} | "
+                f"raw_then_obs={rc.get('raw_then_observe_value')} vs collapse_then_sum={rc.get('collapse_then_sum_value')} "
+                f"(drift={rc.get('early_collapse_value_drift')}, ut1_exact={rc.get('ut1_telescoping_exact')})"
+            )
+            if rc.get("ut2_minimal_counterexample") is not None:
+                lines.append(f"  UT2_witness  : {rc.get('ut2_minimal_counterexample')}")
         return "\n".join(lines)
 
     if cmd == "anti-mirror":
@@ -550,6 +559,14 @@ def _format_summary(cmd: Optional[str], data: Any) -> str:
             for op_key in ("order", "offset", "ordinal", "others"):
                 op_d = data.get(op_key, {}) if isinstance(data.get(op_key), dict) else {}
                 lines.append(f"  {op_key:<13s}: exact={op_d.get('exact')} | { {k: v for k, v in op_d.items() if k != 'exact'} }")
+            return "\n".join(lines)
+        if "mirror_drift_free" in data and "raw_observed_trace" in data:
+            lines.append(
+                f"  verdict      : {data.get('verdict')} | lens={data.get('lens')} (x0={data.get('x0')}, delta={data.get('delta')}) "
+                f"| first_div={data.get('first_divergence_step')} | trapped_cycle={data.get('mirror_trapped_in_false_cycle')}"
+            )
+            lines.append(f"  raw_trace    : {data.get('raw_observed_trace')}")
+            lines.append(f"  mirror_trace : {data.get('mirror_observed_trace')}")
             return "\n".join(lines)
         if "all_exact" in data:
             lines.append(f"  all_exact    : {data.get('all_exact')}")
@@ -787,7 +804,7 @@ def _print_welcome_guide() -> None:
         "  exact-residuals weights --demo                                       # bit-exact BF16 pack + SECDED healing\n"
         "  exact-residuals causal study.csv -t drug -o outcome                  # Simpson reversal & XOR confounder scan\n"
         "\n"
-        "Commands (`--json` for JSON; `--domain {auto,plain,ml,data,signal,systems,physics,prct}`):\n"
+        "Commands (`--explain` for full method+witness; `--json` for JSON; `--domain {auto,plain,ml,data,signal,systems,physics,prct}`):\n"
         "  inspect <input>         Inspect CSV/JSON/.safetensors/.safetensors.index.json, graphs, equations, or tensors\n"
         "  compare <left> <right>  Locate table rule breaks, byte-level file tampering, or directory diffs\n"
         "  solve \"<eq1; eq2>\"      Solve linear systems over both Q and Z (catching integer mod-d torsion)\n"
@@ -878,6 +895,7 @@ def build_parser(*, show_all: bool = False) -> argparse.ArgumentParser:
     s_in.add_argument("--close", action="store_true", help="Run iterative ClosureEngine.close() fixpoint chain")
     s_in.add_argument("--stream", action="store_true", help="Stream large CSV/TSV/JSONL or binary files in bounded memory")
     s_in.add_argument("--strict", action="store_true", help="Exit with code 1 when incompatible residuals or file errors are found")
+    s_in.add_argument("--explain", action="store_true", help="Show full glass-box method, blind spots, hand-check witness & untruncated answer")
     _add_domain_arg(s_in)
     s_in.add_argument("--json", action="store_true", default=False, help="Emit raw JSON instead of plain-English output")
 
@@ -886,12 +904,14 @@ def build_parser(*, show_all: bool = False) -> argparse.ArgumentParser:
     s_cmp.add_argument("right", help="Expanded CSV/JSON or suspect file/bytes/text/directory")
     s_cmp.add_argument("--key", default=None, help="Comma-separated key columns for table comparison")
     s_cmp.add_argument("--target", default=None, help="Target column for table comparison")
+    s_cmp.add_argument("--explain", action="store_true", help="Show full glass-box method, blind spots, hand-check witness & untruncated answer")
     _add_domain_arg(s_cmp)
     s_cmp.add_argument("--json", action="store_true", default=False, help="Emit raw JSON")
 
     s_slv = sub.add_parser("solve", help="Solve linear systems over BOTH Q and Z (catching integer mod-d torsion traps)")
     s_slv.add_argument("problem", nargs="+", help="Equation string(s) e.g. '2x + 4y = 1; 6y = 6' or JSON matrix A")
     s_slv.add_argument("--rhs", default=None, help="Optional comma-separated or JSON RHS vector when passing matrix A")
+    s_slv.add_argument("--explain", action="store_true", help="Show full glass-box method, blind spots, hand-check witness & untruncated answer")
     _add_domain_arg(s_slv)
     s_slv.add_argument("--json", action="store_true", default=False, help="Emit raw JSON")
 
@@ -900,6 +920,7 @@ def build_parser(*, show_all: bool = False) -> argparse.ArgumentParser:
     s_cz.add_argument("-t", "--treatment", required=True, help="Treatment column name")
     s_cz.add_argument("-o", "--outcome", required=True, help="Outcome column name")
     s_cz.add_argument("-c", "--confounder", default=None, help="Optional confounder column(s); omit to scan all columns")
+    s_cz.add_argument("--explain", action="store_true", help="Show full glass-box method, blind spots, hand-check witness & untruncated answer")
     _add_domain_arg(s_cz)
     s_cz.add_argument("--json", action="store_true", default=False, help="Emit raw JSON")
 
@@ -909,6 +930,7 @@ def build_parser(*, show_all: bool = False) -> argparse.ArgumentParser:
     s_wt.add_argument("--u16", action="store_true", help="Treat integer inputs as raw BF16 uint16 codes")
     s_wt.add_argument("--demo", action="store_true", help="Run full Wind13 + 16.0 bpw SECDED + Interval GEMV demonstration")
     s_wt.add_argument("--strict", action="store_true", help="Exit with code 1 on incompatible tensor or checksum errors")
+    s_wt.add_argument("--explain", action="store_true", help="Show full glass-box method, blind spots, hand-check witness & untruncated answer")
     _add_domain_arg(s_wt)
     s_wt.add_argument("--json", action="store_true", default=False, help="Emit raw JSON")
 
@@ -1215,6 +1237,11 @@ def build_parser(*, show_all: bool = False) -> argparse.ArgumentParser:
     s_ts.add_argument("--cylinder-tower", type=lambda s: int(s, 0), default=None, help="Audit UT6.4 cylinder stabilization ladder (3,7,15,31,63) on signed integer WORD")
     s_ts.add_argument("--ut8b", action="store_true", help="Run UT8b exact spectral-gap log-slope audit + unprojected failing twin")
     s_ts.add_argument("--spectrum", default="0,3,7,11", help="Comma-separated nonnegative integer eigenvalues for --ut8b")
+    s_ts.add_argument("--collapse-data", default=None, help="Comma-separated exact numbers/fractions to audit real-data UT1/UT2 early-collapse drift")
+    s_ts.add_argument("--collapse-csv", default=None, help="CSV/TSV file path to audit a numeric column for UT1/UT2 early-collapse drift")
+    s_ts.add_argument("--col", default=None, help="Column name for --collapse-csv")
+    s_ts.add_argument("--step", default="1", help="Quantizer step size for --collapse-data/--collapse-csv (default: 1)")
+    s_ts.add_argument("--mode", default="floor", choices=["floor", "round", "truncate"], help="Quantizer mode for --collapse-data/--collapse-csv")
     s_ts.add_argument("--all", action="store_true", help="Run full UT0-UT8b + Q160 + asymmetric window + C09 m-way striping audit")
     s_ts.add_argument("--json", action="store_true", default=True)
 
@@ -1222,6 +1249,13 @@ def build_parser(*, show_all: bool = False) -> argparse.ArgumentParser:
     s_am.add_argument("--views", default=None, help="JSON dict (inline or file) mapping {view_name: [values...]} to detect downstream echoes")
     s_am.add_argument("--csv", default=None, help="CSV/TSV table file path to audit columns for downstream consensus echoes")
     s_am.add_argument("--operators", action="store_true", help="Run the 4 Operating Operators (Order, Offset, Ordinal, Others) audit with paired failing twins")
+    s_am.add_argument("--drift", action="store_true", help="Run reflexive self-fed echo drift audit on user-specified x -> x + delta through a quantizer or modulus")
+    s_am.add_argument("--x0", default="0", help="Initial state x0 for --drift (default: 0)")
+    s_am.add_argument("--delta", default="3/4", help="Per-step additive increment delta for --drift (default: 3/4)")
+    s_am.add_argument("--step", default="1", help="Quantizer step size for --drift (default: 1)")
+    s_am.add_argument("--mode", default="floor", choices=["floor", "round", "truncate"], help="Quantizer mode for --drift")
+    s_am.add_argument("--modulus", type=int, default=None, help="Optional integer modulus M >= 2 for congruent --drift control")
+    s_am.add_argument("--steps", type=int, default=8, help="Number of iteration steps for --drift (default: 8)")
     s_am.add_argument("--json", action="store_true", default=True)
     for _sp in sub.choices.values():
         _sp.add_argument("--summary", action="store_true", help=_h("Print concise human-readable terminal verdict"))
@@ -1249,7 +1283,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     elif raw_argv and raw_argv[0] in ("hunt", "disk-engines"):
         raw_argv[0] = "engines"
     # Allow negative leading number lists (e.g. "-7/3,0,11/5") as positional input or value-flag args
-    if raw_argv and raw_argv[0] in ("inspect", "solve", "weights", "analyze", "silicon", "analyze-residuals", "wrap-cleave", "cowork", "cyclotomic-shear", "holonomy-mesh", "timing-jitter", "glossary", "multitool", "aha", "appose", "postlinear", "vision", "engines", "reveal", "perspective", "tessellate") and "--" not in raw_argv:
+    if raw_argv and raw_argv[0] in ("inspect", "solve", "weights", "analyze", "silicon", "analyze-residuals", "wrap-cleave", "cowork", "cyclotomic-shear", "holonomy-mesh", "timing-jitter", "glossary", "multitool", "aha", "appose", "postlinear", "vision", "engines", "reveal", "perspective", "tessellate", "anti-mirror") and "--" not in raw_argv:
         value_flags = {
             "--cov", "--summary-p", "--mode", "--step", "--x-nodes", "--rational-pq",
             "--target", "--key", "--rhs", "--tensor", "--out", "--input",
@@ -1269,6 +1303,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             "--equipoise-roots", "--hankel-atoms", "--hankel-weights", "--hankel-conj",
             "--seam-center", "--seam-g", "--seam-extra", "--shear-bridge",
             "--carrier-hint", "--modulus", "--b16-bytes", "--threshold",
+            "--x0", "--delta", "--collapse-data", "--leaves", "--spectrum",
         }
         cleaned = [raw_argv[0]]
         trailing_nums: list[str] = []
@@ -1549,7 +1584,7 @@ def _dispatch_cli(parser: argparse.ArgumentParser, args: argparse.Namespace, *, 
             for idx_r, rep in enumerate(reports):
                 if idx_r > 0:
                     print()
-                print(rep.summary())
+                print(rep.summary(explain=bool(args.explain)))
                 det = rep.get("details")
                 trace_rows = det.get("trace") if isinstance(det, dict) else None
                 if args.close and isinstance(trace_rows, (list, tuple)) and trace_rows:
@@ -1575,7 +1610,7 @@ def _dispatch_cli(parser: argparse.ArgumentParser, args: argparse.Namespace, *, 
         if args.json:
             _emit(rep, True, summary=False)
         else:
-            print(rep.summary())
+            print(rep.summary(explain=bool(args.explain)))
         return 0
 
     if args.cmd == "solve":
@@ -1592,7 +1627,7 @@ def _dispatch_cli(parser: argparse.ArgumentParser, args: argparse.Namespace, *, 
         if args.json:
             _emit(rep, True, summary=False)
         else:
-            print(rep.summary())
+            print(rep.summary(explain=bool(args.explain)))
         return 0
 
     if args.cmd == "causal":
@@ -1606,7 +1641,7 @@ def _dispatch_cli(parser: argparse.ArgumentParser, args: argparse.Namespace, *, 
         if args.json:
             _emit(rep, True, summary=False)
         else:
-            print(rep.summary())
+            print(rep.summary(explain=bool(args.explain)))
         return 0
 
     if args.cmd == "weights":
@@ -1619,7 +1654,7 @@ def _dispatch_cli(parser: argparse.ArgumentParser, args: argparse.Namespace, *, 
             if args.json:
                 _emit({"weights_demo": pw, "silicon_showcase": si}, True, summary=False)
             else:
-                print(pw.summary())
+                print(pw.summary(explain=bool(args.explain)))
                 print()
                 print("[BF16 Weight Protection & Early-Exit Summary]")
                 print(f"  16.0 bpw SECDED : {si['secded_inplace']['single_bits_repaired']}/224 1-bit fixed, {si['secded_inplace']['double_words_detected']}/120 2-word + {si['secded_inplace']['triple_words_detected']}/560 3-word detected, CRC tamper rejected={si['secded_inplace']['partner_crc_twin_rejected']}")
@@ -2320,6 +2355,7 @@ def _dispatch_cli(parser: argparse.ArgumentParser, args: argparse.Namespace, *, 
             audit_asymmetric_window_resolution,
             audit_cylinder_tower_ut6,
             audit_rankfree_bit_chart_ut6_ut7,
+            audit_real_data_early_collapse,
             audit_spectral_gap_ut8b,
             audit_unbounded_tessellation_and_cartography,
             check_early_collapse_trap,
@@ -2333,6 +2369,8 @@ def _dispatch_cli(parser: argparse.ArgumentParser, args: argparse.Namespace, *, 
             args.reassociate is not None,
             args.cylinder_tower is not None,
             args.ut8b,
+            args.collapse_data is not None,
+            args.collapse_csv is not None,
         ))
         run_all_ts = args.all or not has_specific
         if run_all_ts:
@@ -2368,6 +2406,25 @@ def _dispatch_cli(parser: argparse.ArgumentParser, args: argparse.Namespace, *, 
                 u8b = audit_spectral_gap_ut8b(eigs_int)
                 out_ts["ut8b_spectral_gap"] = u8b
                 ok_ts = ok_ts and bool(u8b["all_exact"])
+            if args.collapse_data is not None:
+                vals_c = _parse_num_list(args.collapse_data)
+                rc = audit_real_data_early_collapse(vals_c, step=args.step, mode=args.mode)
+                out_ts["real_data_early_collapse"] = rc
+                ok_ts = ok_ts and bool(rc["ut1_telescoping_exact"])
+            if args.collapse_csv is not None:
+                csv_c: Any = Path(args.collapse_csv) if Path(args.collapse_csv).exists() else args.collapse_csv
+                sc_c = PreparedScene.from_any(csv_c)
+                if not sc_c.rows:
+                    raise PRCTInputError(f"no rows loaded from {args.collapse_csv!r}")
+                col_c = args.col if args.col is not None else sc_c.cols[-1]
+                if col_c not in sc_c.col_index:
+                    raise PRCTInputError(f"unknown column {col_c!r}; available={sc_c.cols}")
+                idx_c = sc_c.col_index[col_c]
+                vals_csv = [r[idx_c] for r in sc_c.rows]
+                rc = audit_real_data_early_collapse(vals_csv, step=args.step, mode=args.mode)
+                rc["column"] = col_c
+                out_ts["real_data_early_collapse"] = rc
+                ok_ts = ok_ts and bool(rc["ut1_telescoping_exact"])
             out_ts["all_exact"] = ok_ts
         _emit(out_ts)
         return 0 if out_ts.get("all_exact", True) else 1
@@ -2376,6 +2433,7 @@ def _dispatch_cli(parser: argparse.ArgumentParser, args: argparse.Namespace, *, 
         from .tessellation import (
             audit_anti_hall_of_mirrors,
             audit_operating_operators,
+            audit_user_reflexive_drift,
             detect_downstream_consensus_mirage,
         )
 
@@ -2383,6 +2441,17 @@ def _dispatch_cli(parser: argparse.ArgumentParser, args: argparse.Namespace, *, 
             out_am = audit_operating_operators()
             _emit(out_am)
             return 0 if out_am.get("all_exact", True) else 1
+        if args.drift:
+            out_am = audit_user_reflexive_drift(
+                args.x0,
+                args.delta,
+                step=args.step,
+                mode=args.mode,
+                modulus=args.modulus,
+                steps=args.steps,
+            )
+            _emit(out_am)
+            return 0
         if args.views is not None:
             views_obj = _load_json_or_inline(args.views)
             out_am = detect_downstream_consensus_mirage(views_obj)

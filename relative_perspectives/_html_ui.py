@@ -155,9 +155,9 @@ def render_explorer_html(
     </section>
 
     <section class="card">
-      <h3>8. Anti-Hall-of-Mirrors Lab (Consensus Mirage &amp; Self-Echo Drift)</h3>
-      <p>Detect when &ldquo;independent&rdquo; views are downstream echoes of one coarse lens (<code>Eq(q) &le; Eq(f&compfn;q)</code>) or self-feeding traps in a fixed point.</p>
-      <label>Mode (<code>mirage</code> = 3 derived mod-4 echoes, <code>transverse</code> = add x//4, <code>drift</code> = floor self-feed x+3/4) <input id="hm_mode" value="mirage" /></label>
+      <h3>8. Anti-Hall-of-Mirrors &amp; Operating Operators Lab</h3>
+      <p>Detect downstream echoes (<code>Eq(q) &le; Eq(f&compfn;q)</code>), self-fed echo drift, or audit all 4 Operating Operators (Order, Offset, Ordinal, Others).</p>
+      <label>Mode (<code>mirage</code>, <code>transverse</code>, <code>drift</code>, or <code>operators</code>) <input id="hm_mode" value="mirage" /></label>
       <div id="hm_out" class="out"></div>
     </section>
   </div>
@@ -450,6 +450,9 @@ function updateAntiMirror() {{
     for (let t = 1; t <= 6; t++) {{ raw += 0.75; mir = Math.floor(mir) + 0.75; rawT.push(Math.floor(raw)); mirT.push(Math.floor(mir)); }}
     el.className = 'out bad';
     el.textContent = `Raw x+3/4 floor: [${{rawT.join(', ')}}]\\nSelf-fed mirror: [${{mirT.join(', ')}}]\\nVerdict        : REFLEXIVE_ECHO_DRIFT_DETECTED at step 2 (trapped at 0 forever!)`;
+  }} else if (mode === 'operators') {{
+    el.className = 'out';
+    el.textContent = `Order   : raw-then-observe UT1 exact vs early-collapse UT2 trap (floor 0.6+0.6 != floor 1.2)\\nOffset  : (7,10) covariant [7,4,3] transport across 35 origins vs frozen-H twin disagrees\\nOrdinal : ADDRESS (row_id) & CONSTANT skipped -> 2 READER views vs unfiltered collapse to row_id\\nOthers  : 3 echoes (24 blind pairs) broken cleanly to 0 blind pairs by external view x//4`;
   }} else {{
     el.className = 'out warn';
     el.textContent = `Views          : [judge_mod4, judge_parity, judge_zero_flag] over 0..15\\nBasis / Mirage : DOWNSTREAM_CONSENSUS_MIRAGE (3 apparent -> 1 basis, 2 echoes)\\nBlind pairs    : 24 pairs e.g. (0,4),(0,8),(1,5) missed unanimously by all 3 mirrors!`;

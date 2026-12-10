@@ -46,10 +46,10 @@ Exact Residuals — Four Everyday Shortcuts Caught Live
 
 | If you work with... | Run one command right now | Python entrypoint (`import exact_residuals as er`) |
 | :--- | :--- | :--- |
-| **Tabular data & causal audits** (Simpson's paradox, pairwise XOR confounders, CSV key breaks) | `python3 -m exact_residuals causal study.csv -t drug -o recovery` | `causal_effect(...)`, `stream_table_audit(...)`, `compare(left, right)` |
-| **Exact solvers & sensor graphs** ($\mathbb{Z}$-torsion, zero-smear cut faults, edge bounds) | `python3 -m exact_residuals solve "2x + 4y = 1; 6y = 6"` | `solve(...)`, `inspect(...)`, `hodge_helmholtz_graph_solve(...)` |
+| **Tabular data & causal audits** (Simpson's paradox, pairwise XOR confounders, downstream echo columns, CSV key breaks) | `python3 -m exact_residuals causal study.csv -t drug -o recovery --explain` | `causal_effect(...)`, `stream_table_audit(...)`, `compare(left, right)` |
+| **Exact solvers, matrices & sensor graphs** ($\mathbb{Z}$-torsion, Q-LLL, inertia, stretch/curl, zero-smear cut faults, edge bounds) | `python3 -m exact_residuals inspect "[[2,1],[1,2]]" --explain` | `solve(...)`, `inspect(...)`, `hodge_helmholtz_graph_solve(...)` |
 | **Neural weights & `.safetensors`** (bit-exact `Wind13`, `0`-added-RAM SECDED ECC, sharded diffing) | `python3 -m exact_residuals weights --demo` | `protect_weights(...)`, `heal_weights(...)`, `audit_safetensors_weights(...)` |
-| **Numerical bounds, binaries & formal math** (interval guards, byte bisection, Unbounded Tessellation UT0–UT8, Simplicial Hodge, LLL, Hensel) | `python3 -m exact_residuals tessellate --all --summary` | `check_interval(...)`, `audit_unbounded_tessellation_and_cartography()`, `relative_perspectives.frontiers` |
+| **Numerical bounds, recurrences, early-collapse & anti-mirror** (interval guards, exact Hankel recurrences, real-data `UT2` collapse, self-fed drift, `UT0`–`UT8b`) | `python3 -m exact_residuals tessellate --collapse-data "0.1,0.6,0.6" --summary` | `check_interval(...)`, `audit_real_data_early_collapse(...)`, `audit_user_reflexive_drift(...)`, `audit_operating_operators()` |
 
 **Interactive browser workbench (`0` JS/Python dependencies):** Run `python3 -B -O -m exact_residuals report --serve` to play with all six traps interactively with live sliders, cycle graphs, and BF16 bit flips.
 

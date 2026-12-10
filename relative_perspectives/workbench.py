@@ -86,18 +86,18 @@ from .tables import (
 )
 
 
-def _fmt_val(v: Any) -> str:
-    """Format exact values cleanly for human terminal summaries."""
+def _fmt_val(v: Any, *, full: bool = False) -> str:
+    """Format exact values cleanly for human terminal summaries (`full=True` disables truncation)."""
     if isinstance(v, Fraction):
         return str(v.numerator) if v.denominator == 1 else f"{v.numerator}/{v.denominator}"
     if isinstance(v, (tuple, list)):
-        if len(v) > 8:
-            return "[" + ", ".join(_fmt_val(x) for x in v[:6]) + f", ... ({len(v)} total)]"
-        return "[" + ", ".join(_fmt_val(x) for x in v) + "]"
+        if (not full) and len(v) > 8:
+            return "[" + ", ".join(_fmt_val(x, full=False) for x in v[:6]) + f", ... ({len(v)} total)]"
+        return "[" + ", ".join(_fmt_val(x, full=full) for x in v) + "]"
     if isinstance(v, dict):
-        items = list(v.items())[:6]
-        body = ", ".join(f"{k}={_fmt_val(val)}" for k, val in items)
-        return "{" + body + (", ..." if len(v) > 6 else "") + "}"
+        items = list(v.items()) if full else list(v.items())[:6]
+        body = ", ".join(f"{k}={_fmt_val(val, full=full)}" for k, val in items)
+        return "{" + body + (", ..." if (not full and len(v) > 6) else "") + "}"
     return str(v)
 
 
@@ -274,8 +274,113 @@ def _build_domain_view(
     }
 
 
+_DEFAULT_METHOD_SPECS: dict[str, tuple[str, str, str]] = {
+    "linear_system_QZ": (
+        "Exact RREF over Q paired with unimodular Smith Normal Form (U*A*V = D) over Z",
+        "Exact rational solution, integral solvability, and mod-d torsion obstructions",
+        "Nonlinear constraints or variables outside the supplied equation system",
+    ),
+    "tabular_dataset": (
+        "Exact occurrence-preserving partition kernels Eq(col), minimal hitting-set probes, backdoor P(Y|do(X)) over 1- & 2-col confounders, and READER-only downstream echo detection (Eq(u) <= Eq(v))",
+        "Column roles (ADDRESS/CONSTANT/READER), key collisions, Simpson reversals, downstream echoes, and numeric UT2 early-collapse drift",
+        "Unmeasured confounders outside the table columns and sample-selection bias not represented in the rows",
+    ),
+    "causal_do_calculus": (
+        "Exact rational backdoor adjustment P(Y|do(X)) = sum_z P(Y|X,Z=z)*P(Z=z) across single and pairwise confounders",
+        "Observational vs causal gap, exact Simpson sign reversals, and stratum-by-stratum rates",
+        "Unobserved latent confounders absent from the supplied table or post-treatment collider conditioning",
+    ),
+    "graph_network": (
+        "Exact rational Hodge-Helmholtz split y = B^T phi + r_curl paired with minimal-support cographic cut decoding (2w < lambda(G)) and edge-bound guard |y_e| <= L_e",
+        "Zero-smear isolated edge faults, clean node potentials phi, cut-distance lambda(G), and cycle-zero bound overflows",
+        "Simultaneous edge faults at or beyond half the graph edge-connectivity (2w >= lambda(G)) or uniform gauge shifts when no bounds are supplied",
+    ),
+    "integer_matrix": (
+        "Exact integer Smith Normal Form (U*A*V = D) + Q-LLL reduced lattice basis + flat-view stretch/curl (M=J^T J, W=J-J^T) + Faddeev-Leverrier exact rational charpoly/inertia",
+        "Integral torsion factors, shortest lattice basis vectors, rotational curl vs stretch, and exact rational eigenvalues/inertia",
+        "Non-integer scaling outside the supplied matrix basis",
+    ),
+    "timing_sequence": (
+        "Predecessor step-differential jitter r_k = (t_k - t_{k-1}) - P + GapNotSpace void encoding + exact Hankel/RREF rational minimal linear recurrence discovery",
+        "Nominal period, exact step jitter, cycle slips, excluded void count, and exact minimal linear recurrence / next term",
+        "Sub-tick clock wander smaller than the integer tick quantum or nonlinear/aperiodic dynamics beyond overdetermined linear order",
+    ),
+    "rational_recurrence_sequence": (
+        "Overdetermined exact rational Hankel/RREF minimal recurrence discovery (a[n] = sum c_j a[n-j]) with rank-collapse certificate det(H_{d+1}) = 0",
+        "Exact minimal recurrence order d, rational coefficients, Hankel determinant collapse, and exact next term",
+        "Recurrence orders exceeding (N - 1)/2 or perturbations beyond the observed prefix",
+    ),
+    "weights_protection": (
+        "Ordered BF16 Wind13 exponent-tier lossless packing + 16.0 bpw partner-LSB GF(16) cube SECDED (0 added RAM)",
+        "Exact bit-for-bit weight compression savings, exponent span, single-bit self-healing, and multi-word corruption detection",
+        "Simultaneous multi-word faults within the same 16-word block are detected (MULTI_DETECTED) rather than uniquely repaired",
+    ),
+    "certified_interval": (
+        "Exact rational interval enclosure [est - err, est + err] tested strictly against threshold before branching",
+        "Whether the truncation remainder can cross the decision threshold (POSITIVE / NEGATIVE / AMBIGUOUS)",
+        "Error sources exceeding the supplied remainder bound err",
+    ),
+    "binary_diff_localizer": (
+        "Order-preserving associative Mersenne-61 rolling-hash tree bisection over [lo:hi] byte ranges",
+        "Exact byte offsets where left and right payloads diverge",
+        "Requires both baseline and suspect payloads (single-copy corruption needs an ECC code such as SECDED or Golay)",
+    ),
+    "scope_enlargement_compare": (
+        "Exact key-fiber comparison across baseline K vs enlarged K' (Eq(key) <= Eq(target))",
+        "Exact new rows that break previously deterministic key -> target rules",
+        "Row mutations that alter keys without introducing key-to-target collisions",
+    ),
+}
+
+
+def _build_method_card(
+    *,
+    kind: str,
+    answer: Mapping[str, Any],
+    packet: Mapping[str, Any],
+    naive_trap: str,
+    override: Optional[Mapping[str, Any]] = None,
+) -> dict[str, Any]:
+    spec = _DEFAULT_METHOD_SPECS.get(
+        kind,
+        (
+            f"Exact Z/Q relational balance via {packet.get('provenance', kind)} (algebra={packet.get('algebra_law', 'additive')})",
+            "Exact estimate, offset lift, and conserved remainder with double-entry verification",
+            "External variables or constraints outside the supplied observation packet",
+        ),
+    )
+    card: dict[str, Any] = {
+        "mechanism": spec[0],
+        "what_it_measures": spec[1],
+        "what_it_is_blind_to": spec[2],
+        "hand_check_witness": None,
+        "failing_twin": naive_trap,
+    }
+    if override:
+        for k, v in override.items():
+            if v is not None:
+                card[k] = v
+    if card["hand_check_witness"] is None:
+        # Auto-derive a concise hand-checkable witness from key answer fields when available
+        for wk in (
+            "first_conflict_witness",
+            "ut2_minimal_counterexample",
+            "fault_values",
+            "bound_violations",
+            "rational_solution",
+            "minimal_recurrence",
+            "differing_offsets",
+            "simpson_reversals",
+        ):
+            val = answer.get(wk)
+            if val:
+                card["hand_check_witness"] = {wk: val}
+                break
+    return card
+
+
 class InspectionReport(dict):
-    """Dictionary-compatible adaptive inspection result with domain-selectable `.in_domain()` & `.summary()`."""
+    """Dictionary-compatible adaptive inspection result with domain-selectable `.in_domain()`, `.summary()`, & `.explain()`."""
 
     def in_domain(self, domain: str) -> "InspectionReport":
         """Return a shallow copy of this report re-labeled using the requested domain terminology."""
@@ -303,7 +408,11 @@ class InspectionReport(dict):
         """Map concepts from this report across all supported domains relative to each other."""
         return map_domains(concept)
 
-    def summary(self, *, domain: Optional[str] = None) -> str:
+    def explain(self, *, domain: Optional[str] = None) -> str:
+        """Render the full glass-box report: exact method, blind spots, hand-check witness, and untruncated answer."""
+        return self.summary(domain=domain, explain=True)
+
+    def summary(self, *, domain: Optional[str] = None, explain: bool = False) -> str:
         rep = self.in_domain(domain) if domain is not None else self
         lines: list[str] = []
         dv = rep.get("domain_view") if isinstance(rep.get("domain_view"), Mapping) else None
@@ -323,13 +432,23 @@ class InspectionReport(dict):
             lines.append(f"  Finding       : {rep['headline']}")
         if rep.get("naive_trap"):
             lines.append(f"  Naive trap    : {rep['naive_trap']}")
+        meth = rep.get("method")
+        if isinstance(meth, Mapping) and meth:
+            if meth.get("mechanism"):
+                lines.append(f"  Method        : {meth['mechanism']}")
+            if explain and meth.get("what_it_measures"):
+                lines.append(f"  Measures (FOR): {meth['what_it_measures']}")
+            if meth.get("what_it_is_blind_to"):
+                lines.append(f"  Blind to (UN) : {meth['what_it_is_blind_to']}")
+            if explain and meth.get("hand_check_witness") is not None:
+                lines.append(f"  Check witness : {_fmt_val(meth['hand_check_witness'], full=True)}")
         ans = rep.get("answer")
         if isinstance(ans, Mapping) and ans:
             lines.append("  Exact answer  :")
             for k, v in ans.items():
-                lines.append(f"    - {k}: {_fmt_val(v)}")
+                lines.append(f"    - {k}: {_fmt_val(v, full=explain)}")
         elif ans is not None:
-            lines.append(f"  Exact answer  : {_fmt_val(ans)}")
+            lines.append(f"  Exact answer  : {_fmt_val(ans, full=explain)}")
         pkt = rep.get("packet")
         if isinstance(pkt, Mapping) and pkt:
             bal_str = (
@@ -363,6 +482,7 @@ def _make_report(
     next_actions: Sequence[str] = (),
     domain: str = "auto",
     target: Any = None,
+    method: Optional[Mapping[str, Any]] = None,
 ) -> InspectionReport:
     pkt_dict = packet.to_dict() if isinstance(packet, ObservationPacket) else dict(packet)
     eff_dom, dom_view = _build_domain_view(
@@ -373,6 +493,13 @@ def _make_report(
         target=target,
         base_title=title,
     )
+    method_card = _build_method_card(
+        kind=kind,
+        answer=answer,
+        packet=pkt_dict,
+        naive_trap=naive_trap,
+        override=method,
+    )
     out_d: dict[str, Any] = {
         "kind": kind,
         "title": title,
@@ -380,6 +507,7 @@ def _make_report(
         "domain": eff_dom,
         "domain_view": dom_view,
         "naive_trap": naive_trap,
+        "method": method_card,
         "answer": dict(answer),
         "packet": pkt_dict,
         "details": dict(details or {}),
@@ -1930,15 +2058,27 @@ def _audit_table_scene(scene: PreparedScene, *, target_col: Optional[str] = None
             if scope_enlargement_audit(row_dicts, row_dicts, [ac], tgt)["defect_small"] == 0:
                 addr_zero_cols.append(ac)
     # Check deterministic conflict count even across all other non-ID columns
-    non_addr = [c for c in scene.cols if c != tgt and roles[c]["role"] != "CONSTANT"]
+    non_addr = [c for c in scene.cols if c != tgt and roles[c]["role"] not in ("CONSTANT", "ADDRESS")]
     conflicts_on_full = 0
     if non_addr:
         conflicts_on_full = scope_enlargement_audit(row_dicts, row_dicts, non_addr, tgt)["defect_small"]
     conflict_rows = 0
+    first_conflict_witness: Optional[dict[str, Any]] = None
     if not minimal_keys and non_addr:
         key_tgts: dict[tuple[str, ...], set[str]] = defaultdict(set)
-        for r in row_dicts:
-            key_tgts[tuple(typed_reading_key(r[c]) for c in non_addr)].add(typed_reading_key(r[tgt]))
+        key_first_row: dict[tuple[str, ...], tuple[int, Any]] = {}
+        for idx_r, r in enumerate(row_dicts):
+            kk = tuple(typed_reading_key(r[c]) for c in non_addr)
+            tk = typed_reading_key(r[tgt])
+            key_tgts[kk].add(tk)
+            if kk not in key_first_row:
+                key_first_row[kk] = (idx_r, r[tgt])
+            elif first_conflict_witness is None and typed_reading_key(key_first_row[kk][1]) != tk:
+                first_conflict_witness = {
+                    "row_indices": (key_first_row[kk][0], idx_r),
+                    "shared_key": {c: r[c] for c in non_addr[:6]},
+                    "target_values": (key_first_row[kk][1], r[tgt]),
+                }
         conflict_rows = sum(
             1 for r in row_dicts if len(key_tgts[tuple(typed_reading_key(r[c]) for c in non_addr)]) > 1
         )
@@ -1990,9 +2130,40 @@ def _audit_table_scene(scene: PreparedScene, *, target_col: Optional[str] = None
             "mirage_detected": echo_res["mirage_detected"],
             "effective_reader_basis": echo_res["minimal_independent_basis"],
             "redundant_mirror_views": echo_res["redundant_mirror_views"],
+            "strict_downstream_mirrors": echo_res["strict_downstream_mirrors"][:8],
+            "identical_mirrors": echo_res["identical_mirrors"][:8],
+            "total_shared_blind_pair_count": echo_res["total_shared_blind_pair_count"],
+            "sample_shared_blind_pairs": echo_res["sample_shared_blind_pairs"][:4],
             "skipped_address_views": echo_res["skipped_address_views"],
             "skipped_constant_views": echo_res["skipped_constant_views"],
         }
+
+    # UT2 early-collapse check on any fractional numeric columns (quantize-before-sum vs sum-then-quantize)
+    numeric_collapse_traps: list[dict[str, Any]] = []
+    if 2 <= scene.n_rows <= 5000 and scene.n_cols <= 32:
+        from .tessellation import audit_real_data_early_collapse
+
+        for j_c, col_nm in enumerate(scene.cols):
+            raw_col = [r[j_c] for r in scene.rows]
+            if any(isinstance(v, bool) or v is None for v in raw_col):
+                continue
+            try:
+                q_col = [permissive_rational(v) for v in raw_col]
+            except PRCTInputError:
+                continue
+            if any(v.denominator > 1 for v in q_col):
+                ec_col = audit_real_data_early_collapse(q_col, step=Fraction(1), mode="floor")
+                if ec_col["early_collapse_bin_drift"] != 0:
+                    numeric_collapse_traps.append({
+                        "column": col_nm,
+                        "raw_sum": ec_col["raw_sum"],
+                        "raw_then_floor": ec_col["raw_then_observe_bins"],
+                        "floor_then_sum": ec_col["collapse_then_sum_bins"],
+                        "early_collapse_drift": ec_col["early_collapse_bin_drift"],
+                        "ut2_counterexample": ec_col["ut2_minimal_counterexample"],
+                    })
+                    if len(numeric_collapse_traps) >= 3:
+                        break
 
     if simpson_findings:
         sf0 = simpson_findings[0]
@@ -2033,26 +2204,49 @@ def _audit_table_scene(scene: PreparedScene, *, target_col: Optional[str] = None
         algebra_law="additive",
         unit="rows",
     )
+    tbl_witness: Any = None
+    if simpson_findings:
+        tbl_witness = {"simpson_reversal": simpson_findings[0]}
+    elif first_conflict_witness is not None:
+        tbl_witness = {"first_conflict_rows": first_conflict_witness}
+    elif downstream_echo.get("mirage_detected"):
+        tbl_witness = {
+            "downstream_mirrors": downstream_echo.get("strict_downstream_mirrors") or downstream_echo.get("identical_mirrors"),
+            "sample_shared_blind_pairs": downstream_echo.get("sample_shared_blind_pairs"),
+        }
+    elif numeric_collapse_traps:
+        tbl_witness = {"numeric_early_collapse_trap": numeric_collapse_traps[0]}
     return _make_report(
         kind="tabular_dataset",
         title="Relational Table, Rules & Confounding Audit",
         headline=headline,
-        naive_trap="Blindly fitting models or pooling observational rates misses conflicting key collisions, spurious join rules, and Simpson reversals.",
+        naive_trap="Blindly fitting models or pooling observational rates misses conflicting key collisions, spurious join rules, downstream echo columns, and Simpson reversals.",
         answer={
             "shape": f"{scene.n_rows} rows x {scene.n_cols} columns",
             "columns": {c: f"{roles[c]['role']} ({roles[c]['distinct_values']} distinct)" for c in scene.cols},
             "target_analyzed": tgt,
             "minimal_determining_column_sets": minimal_keys[:5],
             "excluded_unique_id_columns": addr_zero_cols,
+            "first_conflict_witness": first_conflict_witness,
             "simpson_reversals": simpson_findings,
             "downstream_echo_mirrors": downstream_echo,
+            "numeric_early_collapse_traps": numeric_collapse_traps,
             "minimal_impossible_combinations": nkots,
             "nkots_audit_status": nkots_status,
         },
         packet=pkt,
-        details={"roles": roles, "probe_plan": probe_plan, "simpson": simpson_findings, "downstream_echo_mirrors": downstream_echo, "nkots_audit_status": nkots_status},
+        details={
+            "roles": roles,
+            "probe_plan": probe_plan,
+            "first_conflict_witness": first_conflict_witness,
+            "simpson": simpson_findings,
+            "downstream_echo_mirrors": downstream_echo,
+            "numeric_early_collapse_traps": numeric_collapse_traps,
+            "nkots_audit_status": nkots_status,
+        },
         next_actions=(f"compare('before.csv', 'after.csv', target_col={tgt!r})",),
         domain=domain,
+        method={"hand_check_witness": tbl_witness},
     )
 
 
@@ -2989,11 +3183,59 @@ def _inspect_impl(
                     close=True, threshold=threshold, domain=domain, target_col=target_col,
                 )
             return _audit_table_scene(PreparedScene.from_any(target), target_col=target_col, label="rows", domain=domain)
-        # Matrix -> SNF torsion audit
+        # Matrix -> SNF torsion + Q-LLL lattice basis + flat-view stretch/curl + symmetric Faddeev-Leverrier inertia
         if all(isinstance(r, (list, tuple)) for r in target) and all(isinstance(x, int) and not isinstance(x, bool) for r in target for x in r):
             snf = smith_normal_form_Z(target)
             tor = snf["torsion_factors"]
             unit_piv = max(0, snf["rank"] - len(tor))
+            n_rows_m = len(target)
+            n_cols_m = len(target[0]) if n_rows_m else 0
+            is_square_m = n_rows_m > 0 and n_rows_m == n_cols_m
+            stretch_summary: Optional[dict[str, Any]] = None
+            inertia_summary: Optional[dict[str, Any]] = None
+            lll_summary: Optional[dict[str, Any]] = None
+            extra_det: dict[str, Any] = {"snf": snf}
+            if is_square_m and n_rows_m <= 8:
+                from .geometry import analyze_flat_view_stretch
+
+                try:
+                    sc_m = analyze_flat_view_stretch(target)
+                    stretch_summary = {
+                        "regime": sc_m["stretch_curl_regime"],
+                        "det_J": sc_m["det_J"],
+                        "has_rotational_curl": sc_m["has_rotational_curl"],
+                    }
+                    extra_det["flat_view_stretch"] = sc_m
+                except PRCTInputError:
+                    pass
+                is_sym_m = all(target[i][j] == target[j][i] for i in range(n_rows_m) for j in range(i + 1, n_rows_m))
+                if is_sym_m:
+                    from .frontiers import faddeev_leverrier_inertia_Q
+
+                    try:
+                        fl_m = faddeev_leverrier_inertia_Q(target)
+                        inertia_summary = {
+                            "charpoly": fl_m["charpoly"],
+                            "inertia": fl_m["inertia"],
+                            "is_psd": fl_m["is_psd"],
+                            "is_pd": fl_m["is_pd"],
+                        }
+                        extra_det["faddeev_leverrier_inertia"] = fl_m
+                    except PRCTInputError:
+                        pass
+            if 1 <= n_rows_m <= 8 and n_cols_m <= 8 and snf["rank"] == n_rows_m:
+                from .frontiers import lll_reduce_Z
+
+                try:
+                    lll_m = lll_reduce_Z(target)
+                    lll_summary = {
+                        "reduced_basis": lll_m["reduced_basis"],
+                        "det_U": lll_m["det_U"],
+                        "all_exact": lll_m["all_exact"],
+                    }
+                    extra_det["lll_reduce_Z"] = lll_m
+                except PRCTInputError:
+                    pass
             headline = (
                 f"Integer SNF invariant factors {snf['invariant_factors']}: "
                 + (f"torsion mod {list(tor)} blocks solutions invisible over Q." if tor else "unimodular / torsion-free.")
@@ -3007,16 +3249,55 @@ def _inspect_impl(
                 provenance="workbench.inspect (matrix_Z)", algebra_law="additive",
                 unit="snf_rows",
             )
+            ans_mat: dict[str, Any] = {
+                "rank": snf["rank"],
+                "invariant_factors": snf["invariant_factors"],
+                "torsion": tor,
+                "double_annihilator_dim": {
+                    "dim_row_A": snf["rank"],
+                    "dim_ker_A": n_cols_m - snf["rank"],
+                    "cols": n_cols_m,
+                },
+            }
+            if stretch_summary is not None:
+                ans_mat["flat_view_stretch_curl"] = stretch_summary
+            if inertia_summary is not None:
+                ans_mat["symmetric_charpoly_inertia"] = inertia_summary
+            if lll_summary is not None:
+                ans_mat["lll_reduced_basis"] = lll_summary
             return _make_report(
-                kind="integer_matrix", domain=domain, title="Smith Normal Form & Integer Torsion Audit",
+                kind="integer_matrix", domain=domain, title="Smith Normal Form, Lattice & Spectral Matrix Audit",
                 headline=headline,
-                naive_trap="Rational rank sees full invertibility while missing finite integral torsion.",
-                answer={"rank": snf["rank"], "invariant_factors": snf["invariant_factors"], "torsion": tor},
-                packet=pkt, details=snf,
+                naive_trap="Rational rank sees full invertibility while missing finite integral torsion, lattice basis skewness, and rotational curl.",
+                answer=ans_mat,
+                packet=pkt,
+                details=extra_det,
+                method={"hand_check_witness": {"invariant_factors": snf["invariant_factors"], "torsion": tor, "lll_basis": lll_summary["reduced_basis"] if lll_summary else None}},
             )
-        # Integer timestamp/monotone step sequence vs BF16 float/weight vector
+        # Integer timestamp/monotone step sequence, exact rational recurrence, or BF16 float/weight vector
         if all(isinstance(x, (int, float, Fraction)) and not isinstance(x, bool) for x in target):
             if len(target) >= 4 and all(type(x) is int for x in target):
+                from .frontiers import discover_minimal_recurrence_Q
+
+                rec_q: Optional[dict[str, Any]] = None
+                if len(target) <= 64:
+                    rec_raw = discover_minimal_recurrence_Q(target)
+                    if rec_raw is not None:
+                        d_r = int(rec_raw["order"])
+                        coeffs_r = rec_raw["coeffs"]
+                        next_term = sum(
+                            (coeffs_r[j] * Fraction(target[len(target) - 1 - j]) for j in range(d_r)),
+                            Fraction(0),
+                        )
+                        rec_q = {
+                            "order": d_r,
+                            "coeffs": coeffs_r,
+                            "next_predicted_term": next_term,
+                            "hankel_det": rec_raw["hankel_det"],
+                            "next_hankel_det": rec_raw["next_hankel_det"],
+                            "overdetermined_eqs": rec_raw["overdetermined_eqs"],
+                        }
+
                 diffs = [target[i + 1] - target[i] for i in range(len(target) - 1)]
                 if all(d >= 0 for d in diffs) and target[-1] > target[0]:
                     pos_diffs = [d for d in diffs if d > 0]
@@ -3027,7 +3308,13 @@ def _inspect_impl(
                     resids = arr.get("ll19_step_residuals", ())
                     gap_enc = GapNotSpaceCodec.encode(target) if all(d > 0 for d in diffs) else None
                     has_jitter = any(r != 0 for r in resids)
-                    if has_jitter:
+                    if has_jitter and rec_q is not None and rec_q["order"] >= 2 and rec_q["next_hankel_det"] == 0:
+                        headline = (
+                            f"Exact order-{rec_q['order']} linear recurrence found (coeffs={_fmt_val(rec_q['coeffs'])}, "
+                            f"next={_fmt_val(rec_q['next_predicted_term'])}); step period P={modal_p} shows {sum(1 for r in resids if r != 0)} non-uniform jump(s)."
+                        )
+                        pers = Persistence.CLOSED
+                    elif has_jitter:
                         nz_steps = [i for i, r in enumerate(resids) if r != 0]
                         headline = (
                             f"Timing/sequence drift on nominal period P={modal_p}: "
@@ -3052,20 +3339,56 @@ def _inspect_impl(
                         algebra_law="additive",
                         unit="ticks",
                     )
+                    ans_seq: dict[str, Any] = {
+                        "sample_count": len(target),
+                        "nominal_step_period": modal_p,
+                        "step_residuals": resids,
+                        "un_cycle_slip_indices": slips,
+                        "gap_not_space_voids": gap_enc["excluded_void_count"] if gap_enc else None,
+                    }
+                    if rec_q is not None:
+                        ans_seq["minimal_recurrence"] = rec_q
                     return _make_report(
                         kind="timing_sequence", domain=domain,
-                        title="Monotone Integer Sequence & Clock Jitter Audit",
+                        title="Monotone Integer Sequence, Clock Jitter & Exact Recurrence Audit",
                         headline=headline,
-                        naive_trap="Treating monotonically ordered integer steps/ticks as raw floats discards step-slip residuals and cycle offsets.",
+                        naive_trap="Treating ordered integer sequences as raw floats discards step-slip residuals, cycle offsets, and exact Hankel linear recurrences.",
+                        answer=ans_seq,
+                        packet=pkt,
+                        details={"timing_jitter": tj, "gap_not_space": gap_enc, "minimal_recurrence": rec_q},
+                        method={"hand_check_witness": rec_q if rec_q is not None else {"step_residuals": resids}},
+                    )
+                if rec_q is not None:
+                    headline = (
+                        f"Discovered exact order-{rec_q['order']} rational recurrence "
+                        f"(coeffs={_fmt_val(rec_q['coeffs'])}, det(H_{{d+1}})=0, next={_fmt_val(rec_q['next_predicted_term'])})."
+                    )
+                    pkt_r = ObservationPacket(
+                        whole=len(target),
+                        view_for=len(target) - rec_q["order"],
+                        lift_aft=rec_q["order"],
+                        residual_un=0,
+                        carrier_kind=CarrierKind.ORDERED,
+                        persistence=Persistence.CLOSED,
+                        recomposed_exact=True,
+                        minimal_discriminator=headline,
+                        provenance="workbench.inspect (rational_recurrence_sequence)",
+                        algebra_law="additive",
+                        unit="terms",
+                    )
+                    return _make_report(
+                        kind="rational_recurrence_sequence",
+                        domain=domain,
+                        title="Exact Rational Minimal Recurrence & Hankel Collapse",
+                        headline=headline,
+                        naive_trap="Polynomial regression or floating-point FFT misses exact rational linear recurrences and Hankel rank collapse.",
                         answer={
                             "sample_count": len(target),
-                            "nominal_step_period": modal_p,
-                            "step_residuals": resids,
-                            "un_cycle_slip_indices": slips,
-                            "gap_not_space_voids": gap_enc["excluded_void_count"] if gap_enc else None,
+                            "minimal_recurrence": rec_q,
                         },
-                        packet=pkt,
-                        details={"timing_jitter": tj, "gap_not_space": gap_enc},
+                        packet=pkt_r,
+                        details={"minimal_recurrence": rec_q},
+                        method={"hand_check_witness": rec_q},
                     )
             return protect_weights(target, domain=domain)
 
@@ -3383,8 +3706,8 @@ def capabilities() -> dict[str, Any]:
             {
                 "name": "Declarative Closure Graph, Implicatory Cartography & Formal Proofs",
                 "summary": "Iterative 10-edge ClosureEngine, 21-blade PRCTSwissMultitool, Q160 typed interpretation atlases, Anti-Hall-of-Mirrors & Operating Operators engine, open m-way interference striping, 7-domain terminology lenses, interactive HTML/HTTP UI, optional 6-repo cross-ecosystem bridges, 100 Python suites & 70 zero-sorry Lean 4 theorems.",
-                "python_api": ("ClosureEngine", "PRCTSwissMultitool", "audit_typed_interpretation_atlas", "audit_open_mway_interference_striping", "audit_unbounded_tessellation_and_cartography", "audit_anti_hall_of_mirrors", "audit_operating_operators", "detect_downstream_consensus_mirage", "audit_reflexive_echo_drift", "audit_falsifier_non_vacuity", "audit_spectral_gap_ut8b", "audit_cylinder_tower_ut6", "enumerate_reassociation_fan_ut3", "check_early_collapse_trap", "map_domains", "generate_report", "serve_report_http", "verify_all", "discover_ecosystem", "audit_ecosystem"),
-                "cli_commands": ("inspect --close", "analyze --close", "tessellate", "anti-mirror", "multitool", "cowork", "reveal", "engines", "report --map/--serve", "ecosystem", "verify --ecosystem"),
+                "python_api": ("ClosureEngine", "PRCTSwissMultitool", "audit_typed_interpretation_atlas", "audit_open_mway_interference_striping", "audit_unbounded_tessellation_and_cartography", "audit_anti_hall_of_mirrors", "audit_operating_operators", "audit_real_data_early_collapse", "audit_user_reflexive_drift", "detect_downstream_consensus_mirage", "audit_reflexive_echo_drift", "audit_falsifier_non_vacuity", "audit_spectral_gap_ut8b", "audit_cylinder_tower_ut6", "enumerate_reassociation_fan_ut3", "check_early_collapse_trap", "map_domains", "generate_report", "serve_report_http", "verify_all", "discover_ecosystem", "audit_ecosystem"),
+                "cli_commands": ("inspect --explain/--close", "analyze --close", "tessellate --collapse-data/--collapse-csv", "anti-mirror --operators/--drift", "multitool", "cowork", "reveal", "engines", "report --map/--serve", "ecosystem", "verify --ecosystem"),
             },
         ),
         "domains": tuple(PRCT_DOMAIN_PROFILES.keys()),

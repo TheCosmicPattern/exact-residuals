@@ -4501,8 +4501,36 @@ def run_self_test() -> dict[str, Any]:
             em["mirage_detected"] is True
             and em["redundant_mirror_views"] == ("is_dept_A",)
             and em["skipped_address_views"] == ("row_id",)
-            and em["skipped_constant_views"] == ("study",),
-            "Workbench automatic READER-only downstream echo detection failed",
+            and em["skipped_constant_views"] == ("study",)
+            and bool(em["strict_downstream_mirrors"])
+            and isinstance(rep_echo["method"]["mechanism"], str)
+            and isinstance(rep_echo["method"]["what_it_is_blind_to"], str)
+            and "Method        :" in rep_echo.explain(),
+            "Workbench automatic READER-only downstream echo detection & glass-box method failed",
+        )
+
+        # 5. Real-data UT1/UT2 early-collapse, user reflexive drift, supercharged matrix & recurrence inspection
+        from .tessellation import audit_real_data_early_collapse, audit_user_reflexive_drift
+
+        ec_real = audit_real_data_early_collapse([Fraction(3, 5), Fraction(3, 5), Fraction(3, 5)], step=1, mode="floor")
+        ud_trap = audit_user_reflexive_drift(0, Fraction(3, 4), step=1, mode="floor", steps=6)
+        ud_ok = audit_user_reflexive_drift(0, 2, modulus=7, steps=6)
+        rep_fib = wb_inspect([1, 1, 2, 3, 5, 8, 13, 21])
+        rep_osc = wb_inspect([1, 0, -1, 0, 1, 0])
+        rep_sym = wb_inspect([[2, 1], [1, 2]])
+        require(
+            ec_real["verdict"] == "EARLY_COLLAPSE_DISTORTS_AGGREGATE"
+            and ec_real["ut1_telescoping_exact"] is True
+            and ec_real["early_collapse_bin_drift"] == 1
+            and ud_trap["first_divergence_step"] == 2
+            and ud_trap["mirror_trapped_in_false_cycle"] is True
+            and ud_ok["mirror_drift_free"] is True
+            and rep_fib["answer"]["minimal_recurrence"]["next_predicted_term"] == Fraction(34)
+            and rep_osc["kind"] == "rational_recurrence_sequence"
+            and rep_osc["answer"]["minimal_recurrence"]["next_predicted_term"] == Fraction(-1)
+            and rep_sym["answer"]["symmetric_charpoly_inertia"]["inertia"] == (2, 0, 0)
+            and rep_sym["answer"]["lll_reduced_basis"]["all_exact"] is True,
+            "Real-data early-collapse, user drift, matrix spectral/LLL, or recurrence inspection failed",
         )
 
     run_suite("100_anti_hall_of_mirrors_consensus_echo_vacuity_and_scope", s100)
