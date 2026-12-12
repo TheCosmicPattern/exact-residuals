@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-r"""The arithmetic and bitwise operators dissolved into their native place in the 3x+q / correlary structure,
+r"""The arithmetic and bitwise operators dissolved into their native place in the 3x+q / corollary structure,
 combined with PRCT (negative rendition + dispersed whole) and the Operators atlas (OP_02..OP_09), and the mod NOT field defined.
 Zero floats and no third-party package.
 
 Operator placements in the ledger 2^L * v = 3^k * v + C (Operators atlas OP_02..OP_09):
   +  (OP_03)  the offset q / accumulated C ; via x+y = (x^y) + 2*(x&y) = (x|y) + (x&y)
-  -  (OP_02)  correlary negation x -> -x : F_{3,1}(-x) = -F_{3,-1}(x) (couples 3x+1 <-> 3x-1 across sign)
+  -  (OP_02)  corollary negation x -> -x : F_{3,1}(-x) = -F_{3,-1}(x) (couples 3x+1 <-> 3x-1 across sign)
   *  (OP_04)  odd-step multiplier 3 ; M = 3^k is k odd steps
   /  (OP_05)  halving ; W = 2^L is L halvings, floor quotient x // 2
   %  (OP_08)  residue class x mod 2^k (block determinant) ; kernel = dropped winding x // 2^k
@@ -18,7 +18,7 @@ Identities verified:
   - D2 (ledger 2^L * v == 3^k * v + C) from native operators *, /, +
   - D3 (mod NOT field, OP_08 + OP_09): NOT_m(x) = (-1 - x) mod m is an involution with center (m-1)/2
   - D4 / D4b (uniqueness of 3x+1): 3*NOT(x) + q == NOT(3x+q) + 2*(q - 1) identically over Z[x, q]
-  - D5 / D5b (correlary sign conjugation, OP_02): F_{3,1}(-x) == -F_{3,-1}(x), matching negative/positive cycle minima
+  - D5 / D5b (corollary sign conjugation, OP_02): F_{3,1}(-x) == -F_{3,-1}(x), matching negative/positive cycle minima
   - D6 (Euclidean block/winding split, OP_08): x == (x // m)*m + (x % m)
   - CT (adversarial failing twin): odd step commutes with NOT for all q is REJECTED (only q=1)
 
@@ -95,10 +95,10 @@ def run_collatz_dissolution_checks() -> dict[str, object]:
     check("D5", d5_ok, "minus conjugates F_{3,1}(-x) == -F_{3,-1}(x) for n=1..499")
 
     # D5b: cycles carried across sign for every nonzero start up to 2000
-    cm = core["correlary_cycle_minima"]
+    cm = core["corollary_cycle_minima"]
     check(
         "D5b",
-        core["correlary_cycles_exact"],
+        core["corollary_cycles_exact"],
         f"3x-1 on 1..2000 reaches {cm['3x-1 from 1..2000']}; 3x+1 on -2000..-1 reaches {cm['3x+1 from -2000..-1']}",
     )
 

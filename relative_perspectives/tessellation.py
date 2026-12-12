@@ -574,7 +574,7 @@ def audit_cylinder_tower_ut6(
 ) -> dict[str, Any]:
     """UT6.4 unbounded projective cylinder tower `H_{2^r - 1}` (`r = 2..max_rank`) vs rank-free `H_inf`.
 
-    Proves that `[7,4,3]` (`r = 3`, 7 bits) is strictly one finite cylinder in the unbounded ladder
+    Checks, for every rank up to `max_rank`, that `[7,4,3]` (`r = 3`, 7 bits) is strictly one finite cylinder in the unbounded ladder
     `n_r = 2^r - 1` (`3, 7, 15, 31, 63, ...`):
       1. Every rank `r >= 2` is complement-blind (`XOR_{j=1}^{2^r-1} j == 0`).
       2. For any signed integer `word`, `h_inf_window(dev(word), 2^r - 1)` stabilizes identically to
@@ -794,13 +794,14 @@ def audit_typed_interpretation_atlas(
     edges: Sequence[Mapping[str, Any]],
     samples_by_vertex: Mapping[str, Sequence[Any]],
 ) -> dict[str, Any]:
-    """Q160 Typed Interpretation Atlas: spanning-forest path independence & uncollapsed discrepancy vector.
+    """Q160 Typed Interpretation Atlas: parallel-route path independence & uncollapsed discrepancy vector.
 
     Each edge dict declares:
       `{"id": str, "u": str, "v": str, "map": Callable[[Any], Any], "retained": [...], "forgotten": [...]}`
     Checks:
-      1. Composes maps along a spanning forest per connected component.
-      2. Tests every non-tree chord `(u, v)` against parallel tree routes via `D_(P,Q)(x) = (F_P(x), F_Q(x))`.
+      1. Counts connected components and the cycle rank `|E| - |V| + c` of the underlying graph.
+      2. For every ordered vertex pair joined by two or more simple directed routes, compares the first
+         route `P` against each other route `Q` via `D_(P,Q)(x) = (F_P(x), F_Q(x))` on the sample inputs.
       3. Preserves the complete typed discrepancy record (off-diagonal pairs, forgotten structure,
          enlarged kernel fibers `Eq(q) <= Eq(f)`) instead of collapsing to a single pass/fail bit.
     """
@@ -816,7 +817,7 @@ def audit_typed_interpretation_atlas(
         adj_undir[u].append((v, idx, 1))
         adj_undir[v].append((u, idx, -1))
 
-    # Build directed spanning forest from each reachable root (following forward edges cleanly)
+    # Forward adjacency, used to enumerate simple directed routes
     fwd_adj: dict[str, list[tuple[str, int]]] = defaultdict(list)
     for idx, e in enumerate(edges):
         fwd_adj[str(e["u"])].append((str(e["v"]), idx))
@@ -825,7 +826,6 @@ def audit_typed_interpretation_atlas(
     # plus spanning forest on the undirected underlying graph for fundamental cycle count |E| - |V| + c.
     visited_u: set[str] = set()
     components = 0
-    tree_edge_indices: set[int] = set()
     for v0 in vertices:
         if v0 in visited_u:
             continue
@@ -837,7 +837,6 @@ def audit_typed_interpretation_atlas(
             for nxt, eidx, _ in adj_undir[cur]:
                 if nxt not in visited_u:
                     visited_u.add(nxt)
-                    tree_edge_indices.add(eidx)
                     q.append(nxt)
 
     cycle_rank = len(edges) - len(vertices) + components
@@ -1750,7 +1749,7 @@ def audit_anti_hall_of_mirrors() -> dict[str, Any]:
     """Run all four Anti-Hall-of-Mirrors pillars with paired passing controls & failing twins.
 
     1. Downstream Consensus Mirage (`Eq(q) <= Eq(f_i o q)`): 3 seemingly independent views derived from
-       `x % 4` collapse to effective basis 1 with 12 blind pairs, broken immediately by 1 transverse view `x // 4`.
+       `x % 4` collapse to effective basis 1 with 24 blind pairs, broken immediately by 1 transverse view `x // 4`.
     2. Reflexive Self-Fed Echo Drift: feeding floor-quantized `x` back into `x -> x + 3/4` traps in a
        zero-progress fixed point (`mirror_trapped_in_false_cycle=True`, `first_divergence_step=2`),
        whereas a UT2-congruent `mod 7` lens under `x -> x + 2` has zero mirror drift across all steps.

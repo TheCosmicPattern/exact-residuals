@@ -5,7 +5,7 @@ This repository has been decomposed out of its monolithic prototype into the
 modular zero-dependency package ``relative_perspectives`` (see README.md & ARCHITECTURE.md).
 
 All original public APIs, internal CLI helpers, CLI subcommands, and verification suites
-(Suites 01-100, plus THE ONE unified facade, unbounded nonsymmetric tessellation, implicatory
+(Suites 01-101, plus THE ONE unified facade, unbounded nonsymmetric tessellation, implicatory
 cartography, Anti-Hall-of-Mirrors engine, frontier solvers, and hardware/silicon engines) remain importable
 and executable identically via ``PRCT_TOOL_a1.py`` or ``python3 -m relative_perspectives``.
 """

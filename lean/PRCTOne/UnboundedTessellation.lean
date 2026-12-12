@@ -1,6 +1,6 @@
 /-
   PRCTOne/UnboundedTessellation.lean
-  Formally proves the Unbounded Nonsymmetric Tessellation laws (UT0-UT7) and
+  Formally proves the Unbounded Nonsymmetric Tessellation laws (UT0-UT8) and
   Implicatory Cartography unequal-window boundary-flux laws:
     1. `ut1_tree_root_telescoping`: arbitrary nonsymmetric planar binary tree root telescoping
        over ANY map `h : X -> Int` (no homomorphism hypothesis).
@@ -78,14 +78,6 @@ theorem ut3_reassociation_displacement {A X : Type} (interp : A → X → X → 
 def feedbackFinal {X : Type} : X → List ((X → X → X) × (X → X)) → X
   | x, [] => x
   | x, (star, phi) :: rest => feedbackFinal (star x (phi x)) rest
-
-def feedbackTelescopeRhs {X : Type} (h : X → Int) : X → List ((X → X → X) × (X → X)) → Int
-  | x, [] => h x
-  | x, (star, phi) :: rest =>
-      let fb := phi x
-      let nxt := star x fb
-      let delta := h nxt - h x - h fb
-      feedbackTelescopeRhs h nxt rest - (h nxt - (h x + h fb + delta))
 
 def feedbackTermsSum {X : Type} (h : X → Int) : X → List ((X → X → X) × (X → X)) → Int
   | _, [] => 0
@@ -241,7 +233,7 @@ theorem cartographic_window_flux_oriented :
       | mk x y =>
           cases x <;> cases y <;> simp [countPair, massLeft, massRight, bitInt] <;> omega
 
-/-- UT2 Homomorphism Corollory: any homomorphism `q (star x y) = op (q x) (q y)` universally preserves `ker(q)`. -/
+/-- UT2 Homomorphism Corollary: any homomorphism `q (star x y) = op (q x) (q y)` universally preserves `ker(q)`. -/
 theorem ut2_homomorphism_always_congruence {X Y : Type} (q : X → Y) (star : X → X → X) (op : Y → Y → Y)
     (hhom : ∀ x y, q (star x y) = op (q x) (q y)) :
     ∀ x x' y y', q x = q x' → q y = q y' → q (star x y) = q (star x' y') :=

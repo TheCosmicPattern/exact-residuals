@@ -943,7 +943,7 @@ def build_parser(*, show_all: bool = False) -> argparse.ArgumentParser:
         epilog=_CLI_EPILOG,
     )
     p.add_argument("--help-all", action="store_true", help="Expand full argparse option listings for all specialist subcommands")
-    p.add_argument("--self-test", action="store_true", help=_h("Run all 100 verification suites (each with failing twins, plus Suite 72 showcase illustrations and Suite 74 bookkeeping checks)"))
+    p.add_argument("--self-test", action="store_true", help=_h("Run all 101 verification suites (each with failing twins, plus Suite 72 showcase illustrations and Suite 74 bookkeeping checks)"))
     p.add_argument("--json", action="store_true", help=_h("Emit machine-readable JSON for --self-test"))
     p.add_argument("--summary", action="store_true", help=_h("Print concise summary verdict for legacy JSON commands"))
     sub = p.add_subparsers(
@@ -1028,7 +1028,7 @@ def build_parser(*, show_all: bool = False) -> argparse.ArgumentParser:
     s_rp.add_argument("--json", action="store_true", default=False, help="Emit raw JSON")
 
     # --- Legacy & expert subcommands (hidden from default `--help`, visible with `--help-all`) ---
-    s_st = _lsub("self-test", "Run all 100 verification suites (failing twins, plus Suite 72 illustrations and Suite 74 bookkeeping checks)")
+    s_st = _lsub("self-test", "Run all 101 verification suites (failing twins, plus Suite 72 illustrations and Suite 74 bookkeeping checks)")
     s_st.add_argument("--json", action="store_true")
 
     s_an = _lsub("analyze", "Legacy Push/Pop analyzer over any file, JSON, graph, table, equation, BF16, ECC, AXIOMS, or Collatz")
@@ -1323,11 +1323,11 @@ def build_parser(*, show_all: bool = False) -> argparse.ArgumentParser:
     s_am.add_argument("--steps", type=int, default=8, help="Number of iteration steps for --drift (default: 8)")
     s_am.add_argument("--json", action="store_true", default=True)
 
-    s_bs = _lsub("bitspace", "Pure-bitwise playdough algebra, 16-op crossing lens, dynamic SEC-DED, emergent Mersenne, coprime phase, layout separation, RRNS CRT & live AST self-audit")
+    s_bs = _lsub("bitspace", "Pure-bitwise playdough algebra, 16-op crossing lens, dynamic SEC-DED, emergent Mersenne, multi-pitch phase, layout separation, RRNS CRT & live AST self-audit")
     s_bs.add_argument("--self-audit", action="store_true", help="Run live AST + runtime package self-audit (zero hardcoded lists)")
     s_bs.add_argument("--classify", default=None, help="Self-classify binary operator (xor, and, or, add, nand, nor, xnor, mul, sub) in the 16-op crossing span")
     s_bs.add_argument("--width", type=int, default=4, help="Bit-width for --classify (default: 4)")
-    s_bs.add_argument("--phase", default=None, help="Comma-separated integers for coprime-pitch phase + exact integer WHT dissolution")
+    s_bs.add_argument("--phase", default=None, help="Comma-separated integers for multi-pitch phase + exact integer WHT dissolution")
     s_bs.add_argument("--layout", nargs=2, metavar=("EMITTED", "RECEIVED"), default=None, help="Two comma-separated int sequences to separate lane layout swap from value faults")
     s_bs.add_argument("--lane-width", type=int, default=4, help="Lane width for --layout (default: 4)")
     s_bs.add_argument("--crt", type=int, default=None, help="Encode value into carry-free RRNS CRT membrane (R=999999) and test optional perturbation")
@@ -1835,6 +1835,8 @@ def _dispatch_cli(parser: argparse.ArgumentParser, args: argparse.Namespace, *, 
         return 0 if lv.get("all_exact") else 1
 
     if args.cmd == "silicon":
+        from .silicon import run_one_maximum_potential_showcase
+
         if args.b16_bytes:
             bs = [int(x.strip(), 0) for x in args.b16_bytes.split(",") if x.strip()]
             out_si = run_one_maximum_potential_showcase()

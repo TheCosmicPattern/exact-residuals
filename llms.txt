@@ -43,7 +43,7 @@
 
 ## Documentation & Ecosystem Map
 - `README.md`: Concrete 4-lie quickstart, annotated output, progressive paths by domain, honest negative results, benchmarks.
-- `ARCHITECTURE.md`: Open 7-pillar capability map (`er.capabilities()`), package layout, invariant dataflow, and 1-to-1 formal shorthand key.
+- `ARCHITECTURE.md`: Open capability map (`er.capabilities()`), package layout, invariant dataflow, and 1-to-1 formal shorthand key.
 - `docs/SPECIFICATION.md`: Mathematical specification, 18 safeguards, exact float/external-run scope disclosure.
 - `docs/PROOFS_AND_PLAYBOOKS.md`: Inline proofs, verification suites `01-101`, Lean 4 kernel inventory (`74` theorems), 11 CLI playbooks.
 - `examples/catch_four_lies.py` & `examples/the_one_walkthrough.py`: Executable quickstart and full-surface walkthroughs.

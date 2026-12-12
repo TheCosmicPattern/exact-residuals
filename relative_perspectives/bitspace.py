@@ -1,8 +1,9 @@
-"""Pure Bitspace Algebra, Emergent Mersenne Tessellation, Coprime-Phase Dissolution, CRT Membranes & Self-Audit.
+"""Pure Bitspace Algebra, Emergent Mersenne Tessellation, Multi-Pitch Phase Dissolution, CRT Membranes & Self-Audit.
 
 Zero external dependencies; pure bitwise operations (`& | ^ ~ << >>`) and exact `int`/`Fraction`
 arithmetic throughout. Every width, carrier geometry, stopping epoch, and package invariant is
-derived from the data or live source tree rather than hand-curated lookup tables or fixed caps.
+derived from the data or the live source tree wherever it can be; the fixed tables that remain
+(the 16 crossing-lens labels and the default pitch set) are named as such where they appear.
 
 Five integrated layers:
   A. Pure-bitwise arithmetic (smear, prefix-AND, Kogge-Stone carry, cyclic end-around carry with
@@ -11,7 +12,8 @@ Five integrated layers:
   B. Topology-emergent self-sizing Mersenne tessellation (`w = 2^r - 1` derived from data bit
      extent), mirror-pair displacement classification, top-down dichotomy localization, and
      continuous delta streaming (zero work on static frames, residual-derived adaptive stride).
-  C. Coprime-pitch phase dissolution (`{3, 5, 7, 11, 13, 15}`, `LCM = 15015`) + exact integer
+  C. Multi-pitch phase dissolution (default pitches `{3, 5, 7, 11, 13, 15}`, not pairwise coprime
+     since 15 shares factors with 3 and 5; their `LCM = 15015`) + exact integer
      Walsh-Hadamard spectrum (zero floats/FFT) and layout-before-value permutation separation.
   D. Carry-free Redundant Residue Number System (RRNS) CRT membrane (`999999 = 27*7*11*13*37`
      with check moduli `{41, 43}`, or arbitrary pairwise-coprime moduli) localizing 100% of
@@ -583,7 +585,7 @@ def emergent_mersenne_tessellate(stream: Sequence[int]) -> dict[str, Any]:
     mask = (1 << w) - 1
     base_words = [v & mask for v in vals]
 
-    # Organic Category-C epoch segmentation: close an epoch whenever running folded state hits
+    # Data-driven epoch segmentation: close an epoch whenever running folded state hits
     # mirror-pair closure (class_code <= 1) instead of forcing a fixed block size.
     epochs: list[tuple[int, int, int, str]] = []
     acc = 0
@@ -685,7 +687,7 @@ def emergent_mersenne_localize(stream_a: Sequence[int], stream_b: Sequence[int])
 
 
 def continuous_delta_stream(frames: Sequence[int], *, stride_bits: int = 3) -> dict[str, Any]:
-    """Timing-zero continuous delta router: zero work on static frames (`delta == 0`), residual-driven stride."""
+    """Continuous delta router: zero work on static frames (`delta == 0`), residual-driven stride."""
     vals = [exact_int(f, "frame") for f in frames]
     if not vals:
         raise PRCTInputError("frames must be non-empty")
@@ -728,12 +730,12 @@ def continuous_delta_stream(frames: Sequence[int], *, stride_bits: int = 3) -> d
 
 
 # =============================================================================
-# PART C: COPRIME-PHASE DISSOLUTION & LAYOUT-BEFORE-VALUE MIDDLE-EPOCH AUDIT
+# PART C: MULTI-PITCH PHASE DISSOLUTION & LAYOUT-BEFORE-VALUE MIDDLE-EPOCH AUDIT
 # =============================================================================
 
 
 def walsh_hadamard_exact_Z(samples: Sequence[int]) -> dict[str, Any]:
-    """Exact integer Walsh-Hadamard transform (auto-sized power-of-2 length, zero floats, involutive)."""
+    """Exact integer Walsh-Hadamard transform (auto-sized power-of-2 length, zero floats; involutive up to the scale n, since WHT(WHT(x)) = n * x)."""
     vals = [exact_int(v, "sample") for v in samples]
     if not vals:
         raise PRCTInputError("samples must be non-empty")
@@ -780,7 +782,7 @@ def coprime_phase_dissolve(
     *,
     pitches: Sequence[int] = (3, 5, 7, 11, 13, 15),
 ) -> dict[str, Any]:
-    """Dissolve stream periodicity across pairwise-coprime pitches + exact integer WHT (zero floats/FFT)."""
+    """Dissolve stream periodicity across a set of pitches (default set not pairwise coprime) + exact integer WHT (zero floats/FFT)."""
     vals = [exact_int(v, "sample") for v in samples]
     if len(vals) < 3:
         raise PRCTInputError("coprime_phase_dissolve requires at least 3 samples")
@@ -1014,7 +1016,7 @@ def rrns_crt_membrane(
 
 
 # =============================================================================
-# PART E: SELF-SELFING ENGINE — FIXED-POINT SELF-CONSISTENCY & LIVE AST SELF-AUDIT
+# PART E: SELF-CONSISTENCY ENGINE — FIXED-POINT SELF-CONSISTENCY & LIVE AST SELF-AUDIT
 # =============================================================================
 
 
@@ -1037,7 +1039,7 @@ def audit_self_consistency_fixed_point(
     actions: list[Any] = []
     seen_first: dict[Any, int] = {initial_state: 0}
 
-    # Brent repunit cycle detection (organic Category-C termination)
+    # Brent repunit cycle detection (data-driven termination)
     tortoise = initial_state
     tortoise_idx = 0
     closed_organically = False
@@ -1242,8 +1244,8 @@ def self_audit_package() -> dict[str, Any]:
 
 
 def audit_bitspace_playdough() -> dict[str, Any]:
-    """Run all five bitspace-as-playdough & self-selfing engines with paired failing twins."""
-    # 1. Pure-bitwise arithmetic exactness across arbitrary widths (w = 5, 8, 13)
+    """Run all nine bitspace checks (arithmetic, crossing lens, SEC-DED, tessellation, phase, CRT, self-audit) with paired failing twins."""
+    # 1. Pure-bitwise arithmetic exactness across the widths w = 5, 8
     arith_exact = True
     for w in (5, 8):
         mod = 1 << w
@@ -1344,7 +1346,7 @@ def audit_bitspace_playdough() -> dict[str, Any]:
     frames = [0x100, 0x100, 0x100, 0x10F, 0x10F, 0x10F, 0x10F, 0x133, 0x133]
     dstream = continuous_delta_stream(frames)
     emergent_ok = (
-        tess["derived_mersenne_width"] == 15  # 1024 needs 11 bits -> auto-sizes to Mersenne 15!
+        tess["derived_mersenne_width"] == 15  # 1024 needs 11 bits -> auto-sizes to Mersenne 15
         and loc["localization_exact"]
         and loc["localized_indices"] == (3, 10)
         and dstream["skipped_static_frames"] == 6
@@ -1352,7 +1354,7 @@ def audit_bitspace_playdough() -> dict[str, Any]:
         and dstream["exact_roundtrip"]
     )
 
-    # 7. Coprime-phase dissolution + layout-before-value separation (BGRA vs RGBA + value-fault twin)
+    # 7. Multi-pitch phase dissolution + layout-before-value separation (BGRA vs RGBA + value-fault twin)
     periodic_7 = [((i % 7) * 10 + 3) for i in range(42)]
     phase = coprime_phase_dissolve(periodic_7)
     rgba = [10, 20, 30, 255, 40, 50, 60, 255, 70, 80, 90, 255]

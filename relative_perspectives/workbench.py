@@ -3785,7 +3785,7 @@ def capabilities() -> dict[str, Any]:
                 "cli_commands": ("weights", "compare"),
             },
             {
-                "name": "Pure Bitspace Algebra, Emergent Mersenne, Coprime-Phase & CRT Membranes",
+                "name": "Pure Bitspace Algebra, Emergent Mersenne, Multi-Pitch Phase & CRT Membranes",
                 "summary": "Pure-bitwise Kogge-Stone/EAC arithmetic, universal 16-op crossing lens with automatic GF(2) operator classification, arbitrary-width [2^m, 2^m-m-1, 4] SEC-DED, self-sizing Mersenne tessellation & continuous delta streams, coprime-phase WHT dissolution, layout-vs-value permutation separation, carry-free RRNS CRT membranes, and live AST self-audit.",
                 "python_api": ("audit_bitspace_playdough", "universal_crossing_lens", "classify_binary_operator", "dynamic_secded_encode", "dynamic_secded_decode", "eac_add", "emergent_mersenne_tessellate", "emergent_mersenne_localize", "continuous_delta_stream", "coprime_phase_dissolve", "audit_layout_vs_value_middle", "rrns_crt_membrane", "audit_self_consistency_fixed_point", "self_audit_package"),
                 "cli_commands": ("bitspace", "bitspace --self-audit", "bitspace --classify", "bitspace --layout"),

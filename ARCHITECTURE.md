@@ -62,21 +62,21 @@ exact-residuals/
 │   ├── workbench.py                   # Plain-English & domain-adaptive API (`capabilities()`, live computed method self-derivation, `.in_domain()`, `.cross_domain_map()`, duck-typed DataFrame/Tensor & sharded `.safetensors` `inspect`, `compare`, `stream_table_audit`, `generate_report`, `make_report_httpd`)
 │   ├── _html_ui.py                    # Self-contained interactive HTML5/SVG explorer template rendered by `workbench.generate_report()`
 │   ├── verify.py                      # Non-strippable 101-suite verifier (exact checks under `-O`, plus 7 isolated IEEE-754/`cmath` helpers in SPECIFICATION.md)
-│   └── cli.py                         # 8 everyday commands + all specialist workflows openly grouped in `--help` (`bitspace`, `tessellate`, `anti-mirror`, `perspective`, etc.), `--domain` lens, `capabilities`, `verify --benchmarks`
+│   └── cli.py                         # 9 everyday commands + all specialist workflows openly grouped in `--help` (`bitspace`, `tessellate`, `anti-mirror`, `perspective`, etc.), `--domain` lens, `capabilities`, `verify --benchmarks`
 ├── examples/
 │   ├── catch_four_lies.py             # 1-second 4-trap showcase matching README.md
 │   └── the_one_walkthrough.py         # Runnable end-to-end showcase across workbench, domain lenses & all engines
 ├── tests/
-│   └── test_prct.py                   # Standard-library `unittest` regression suite (100 suites + tessellation/cartography/anti-mirror + adapters + capabilities + `--help` visibility + HTTP UI + Lean 4)
+│   └── test_prct.py                   # Standard-library `unittest` regression suite (101 suites incl. bitspace + tessellation/cartography/anti-mirror + adapters + capabilities + `--help` visibility + HTTP UI + Lean 4)
 └── docs/
     ├── SPECIFICATION.md               # Formal Four-Face specification, Unbounded Tessellation (UT0-UT8) & 18 structural safeguards
-    ├── PROOFS_AND_PLAYBOOKS.md        # Complete inline proofs for Theorems I–IV + Suites 67–100 + 11 playbooks
+    ├── PROOFS_AND_PLAYBOOKS.md        # Complete inline proofs for Theorems I–IV + Suites 67–101 + 11 playbooks
     └── COLLATZ_OPERATORS_DISSOLVED.md # Modular-complement operator placement verifier guide
 ```
 
 ---
 
-## Open 7-Pillar Capability Index (`rp.capabilities()`) & Shorthand Key
+## Open Capability Index (`rp.capabilities()` lists 8 pillars; the table groups the same surface into 7) & Shorthand Key
 
 All functionality—everyday front-end tools, exact algebraic/Lean engines, and declarative PRCT research orchestrators—is exposed openly without hidden subcommands (`prct --help`, `prct capabilities`, and `rp.capabilities()`). Top-level `rp.__all__` highlights curated primary APIs while keeping every legacy and research symbol lazily importable via `relative_perspectives.__getattr__`:
 

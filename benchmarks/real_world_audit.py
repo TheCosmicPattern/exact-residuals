@@ -221,7 +221,7 @@ def run_all_benchmarks(*, verbose: bool = True) -> dict[str, Any]:
         _check(full_aud["answer"]["sampled_wind13_bytes"] < full_aud["answer"]["sampled_raw_bytes"], "Expected Wind13 compression savings")
         _check(full_aud["details"]["rows"][0]["chunks"] >= 128, "Expected chunked packing on 16K tensor")
 
-    # Chunk pack + SECDED stress over all 65,536 weights (2,048 16-word partner pairs; 4,096 16-word blocks)
+    # Chunk pack over all 65,536 weights; SECDED stress over the first 512 of the 2,048 partner-pair blocks (32 words each)
     all_words = w0 + w1 + w2 + w3
     wt_all = Wind13Codec.pack_tensor_chunks(all_words, chunk_size=256)
     _check(wt_all["tensor_words"] == total_weights and wt_all["all_bit_exact"] is True, "65,536-weight Wind13 chunk pack failed")

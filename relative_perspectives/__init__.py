@@ -7,7 +7,7 @@ Everyday high-level workflow (zero external dependencies):
   * `causal_effect(...)`   — Detect Simpson reversals & compute exact backdoor P(Y | do(X))
   * `protect_weights(...)` — Compress BF16/float rows (Wind13) + arm zero-RAM SECDED bit-flip healing
   * `generate_report(...)` — Emit standalone interactive HTML explorer + diagnostics
-  * `verify_all()`         — Run all 100 exact Z/Q verification suites (paired with failing twins)
+  * `verify_all()`         — Run all 101 exact Z/Q verification suites (paired with failing twins)
 
 Lower-level unified engines & modular layers:
   * `analyze` / `ClosureEngine` / `showcase` (`one`)
