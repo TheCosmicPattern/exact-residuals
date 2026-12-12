@@ -52,4 +52,4 @@ $$D_2(x, q) := \bigl(3 \cdot (-1 - x) + q\bigr) - \bigl(-1 - (3x + q)\bigr) = 2(
 
 *Open in working notes:* Earlier working notes also read cycle minima as the repunit `11` in the relative base $p = n - 1$; because every integer $n$ writes as $11_{(n-1)}$, that remark does not yet select cycles independently — the verified selector here is the ledger identity $\mu = 2^L - 3^k$, and what the base-$(n-1)$ reading adds remains an open question.
 
-*Scope Note:* This establishes exact algebraic operator placement and equivariance defects inside the $3x + q$ carrier relation (`OP_02`..`OP_09`); it is not a claim solving the classical Collatz stopping conjecture.
+*Scope Note:* This script verifies exact finite algebraic operator placement and the `2(q - 1)` equivariance defect inside the $3x + q$ carrier relation; the full nonsymmetric scene-level closure and single-carrier scope boundaries live in sibling repository `TheCosmicPattern/collatz`.
