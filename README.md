@@ -64,6 +64,8 @@ Every check splits what you measured into three commuting parts (`int` / `Fracti
 estimate + offset + remainder == whole
 ```
 
+In plain terms, `estimate` is what one reading shows ($s(q(x))$), `remainder` is what that reading left behind ($r$), and `offset` is the carry or seam jump that appears the moment two readings rub against each other — like the half-unit blocked by integer parity in `2x + 4y = 1`, the hidden department reversing a hospital average, or the 8 exponent bits flipping at `2.0`. Keeping all three together stops what is ruled out, what is merely tied, and what is reflected from collapsing into one silent error.
+
 - **Why terminology adapts to your field (`--domain`):** A remainder means an **ECC bit residual / quantization gap** in ML, a **confounder / collision discrepancy** in CSV pipelines, a **sub-cycle phase slip** in control & timing, or an **isolated edge defect** in networks.
 - Add `--domain {plain,ml,data,signal,systems,physics,prct}` on any CLI command (or call `.in_domain(...)` on any report) to translate status labels and balance rows into your field's terms **without changing a single computed number**, or inspect the full alignment table via `python3 -m exact_residuals report --map`.
 
@@ -119,7 +121,7 @@ Following the empirical standard of sibling C99 repository [`TheCosmicPattern/ke
 - **Why binary `[7,4,3]` weight snapping fails:** Snapping 7-bit `bfloat16` mantissas to nearest `[7,4,3]` Hamming codewords ignores positional bit significance (LSB moves a weight by `0.78%`, bit 6 moves it by `50%`—both Hamming distance `1`). Tested on a real 30-layer transformer in [`TheCosmicPattern/kernels`](https://github.com/TheCosmicPattern/kernels), naive snapping drove perplexity from `188.54` to `2,254.94`. Here, ordered exponent-tier packing (`Wind13`) preserves every weight bit-exactly (`18.55%` measured reduction on `65,536` weights across `256` chunks), while finite-field parity stays strictly in error recovery (`BF16SecdedInplace`: `224/224` 1-bit heals, `560/560` 3-word detections, and partner-LSB CRC tamper rejection).
 - **Measured real-world benchmarks (`benchmarks/real_world_audit.py`):** Reproduces classic Simpson reversals on **UC Berkeley 1973 Admissions** (`Bickel et al., Science 1975`, `N = 4,526`: `+14.16% -> -4.26%`) and **Charig et al. (1986) Kidney Stones** (`BMJ 1986`, `N = 700`: `-4.57% (-8/175) -> +5.37% (3274803/61016000)`), scans sharded `*.safetensors.index.json` checkpoints in $O(\text{header})$ RAM, and streams `20,000`-row CSV key audits in bounded memory.
 - **Not a float GPU matrix runtime:** Core math runs exclusively in exact Python `int` and `Fraction` (with duck-typed zero-import support for live PyTorch tensors, NumPy arrays, and Pandas/Polars DataFrames); `7` explicitly isolated helper/test routines using `float`/`cmath` are enumerated in [`docs/SPECIFICATION.md`](docs/SPECIFICATION.md).
-- **Finite algorithms only on open conjectures:** Modules in [`relative_perspectives/frontiers.py`](relative_perspectives/frontiers.py) and [`collatz_operators_dissolved.py`](collatz_operators_dissolved.py) prove exact finite algebraic identities (such as the `2(q - 1)` commutator law separating `3x + 1` from `3x + q` at modulus `24`), supplying exact finite pieces of the closures of Collatz and RH, not those closures themselves: the closures are stated in the `collatz` repository's paper (the positivity cut `n = 0`) and in the Relational Distinction monograph (§8.1, Theorem 8A).
+- **Exact finite algebraic verifiers:** Modules in [`relative_perspectives/frontiers.py`](relative_perspectives/frontiers.py) and [`collatz_operators_dissolved.py`](collatz_operators_dissolved.py) verify exact finite algebraic witnesses (including the `2(q - 1)` commutator law separating `3x + 1` from `3x + q` at modulus `24`, the uniform `-2` $2$-adic complement-carry defect at $n = 0$, and the $14{,}641$-map unrestricted halving-uniqueness check `D7`). The full nonsymmetric scene-level closures and single-carrier scope boundaries live in sibling repositories `collatz` and `relational-distinction` (`§§6–6A, 8.1`).
 
 ---
 
@@ -147,9 +149,15 @@ python3 -B -O -m exact_residuals verify --lean
 
 `exact-residuals` is the zero-dependency Python + Lean 4 applied-diagnostics workbench (causal reversals, integer torsion, graph fault isolation, and BF16 weight audits) inside `TheCosmicPattern`. Sibling public repositories apply the same exact-remainder discipline in their native domains:
 
-- **[`TheCosmicPattern/kernels`](https://github.com/TheCosmicPattern/kernels)** — Standalone single-header C99 kernels (`bf16_wind13.h`, `exact_dot_f40.h`, `argmax_prescreen.h`, `tier_gemv.h`, `bf16_secded_inplace.h`, `mersenne_tess.h`, `epoch_stream.h`) benchmarked directly against `SmolLM2-135M-Instruct` checkpoints.
-- **[`TheCosmicPattern/prismatic-lens`](https://github.com/TheCosmicPattern/prismatic-lens)** — Exact integer channel decomposition on repeating decimal blocks such as `1/7 = 0.142857...` with OEIS sequence matching.
-- **[`TheCosmicPattern/riemann-masullo`](https://github.com/TheCosmicPattern/riemann-masullo)** — Open formalization in Lean 4 tracking gaps and repairs cleanly in public.
+- **`TheCosmicPattern/relational-distinction`** — Complete mathematical monograph, seven standalone LaTeX extracts, `133`-theorem Lean 4 kernel, and five-toolchain verification suite.
+- **`TheCosmicPattern/collatz`** — Carrier-free pure-order characterization, three-primitive affine/duality/covering closure, and $2$-adic complement-carry dissolution at $n = 0$.
+- **`TheCosmicPattern/axioms`** — First-principles zero-float relational axioms and minimal-packing incidence laws.
+- **`TheCosmicPattern/dossiers`** — Applied handbook, `19` standalone zero-dependency demonstrators, and `10` domain benchmarks.
+- **`TheCosmicPattern/kernels`** — Standalone single-header C99 kernels (`bf16_wind13.h`, `exact_dot_f40.h`, `argmax_prescreen.h`, `tier_gemv.h`, `bf16_secded_inplace.h`, `mersenne_tess.h`, `epoch_stream.h`) benchmarked directly against `SmolLM2-135M-Instruct` checkpoints.
+- **`TheCosmicPattern/Rubicon`** — Verified `[7,4,3]` / `[8,4,4]` finite-code core, syndrome charts, and horizon notes.
+- **`TheCosmicPattern/prismatic-lens`** — Exact integer channel decomposition on repeating decimal blocks such as `1/7 = 0.142857...` with OEIS sequence matching.
+- **`TheCosmicPattern/notes`** & **`TheCosmicPattern/mathlint`** — Standalone applied engineering letters with exact verifiers, and Unicode/SI-unit homograph linter.
+- **`TheCosmicPattern/riemann-masullo`** — Open formalization in Lean 4 tracking gaps and repairs cleanly in public.
 
 ---
 

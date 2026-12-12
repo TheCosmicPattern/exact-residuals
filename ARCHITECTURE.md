@@ -26,7 +26,7 @@ exact-residuals/
 ├── pyproject.toml                     # Zero-dependency packaging (`exact-residuals`, `prct`, `rp` scripts + URLs)
 ├── exact_residuals.py                 # Clean top-level module alias (`import exact_residuals`, `python3 -m exact_residuals`)
 ├── PRCT_TOOL_a1.py                    # ~200-line backward-compatible shim (all legacy public exports)
-├── collatz_operators_dissolved.py     # Standalone zero-SymPy Collatz operator verifier (9 checks)
+├── collatz_operators_dissolved.py     # Standalone zero-SymPy Collatz operator verifier (10 checks)
 ├── benchmarks/
 │   └── real_world_audit.py            # Peer-reviewed UC Berkeley 1973, Charig 1986 & 65K-weight sharded BF16 suite
 ├── lean/                              # Standalone Lean 4.36 formal kernel (zero sorry, 74 theorems)
@@ -91,10 +91,10 @@ All functionality—everyday front-end tools, exact algebraic/Lean engines, and 
 | **7. Declarative Graph & Multi-Blade Research API** | `ClosureEngine` (`10`-edge `transition_table()`), `analyze`, `showcase`, `discover_ecosystem`, `audit_ecosystem`, `PRCTSwissMultitool`, `PRCTWhole`, `cowork_auto_pipeline`, `reveal_from_nots_and_nts` ([`one.py`](relative_perspectives/one.py), [`ecosystem.py`](relative_perspectives/ecosystem.py), [`PRCT_TOOL_a1.py`](PRCT_TOOL_a1.py)) | Unified 10-edge closure orchestration across arbitrary domains, optional sibling-repo cross-verification, 21-blade interactive multitool, and full legacy surface preserved via lazy imports. |
 
 ### 1-to-1 Operator Shorthand Key (PRCT Research Terms <-> Standard Math)
-Internal identifiers in `one.py` and the research modules use compressed relational shorthand. Every token maps 1-to-1 onto standard concepts (`map_domains()` in [`_core.py`](relative_perspectives/_core.py)):
-- **`NOT`**: Exclusions / kernel annihilators (`row(A)`, forbidden joint tuples $N(\Omega)$, polarity flush).
+Internal identifiers in `one.py` and the research modules use compressed relational shorthand. Every token maps 1-to-1 onto standard concepts (`map_domains()` in [`_core.py`](relative_perspectives/_core.py)) and aligns with `relational-distinction`'s **three NOTs** (*containment-NOT*, *distinction-NOT*, *relation-NOT*) and `axioms`'s **five complements & eight absences** (`Axiom I.5`):
+- **`NOT`**: Exclusions / kernel annihilators (`row(A)`, forbidden joint tuples $N(\Omega)$, polarity flush — realizing *containment-NOT* and *distinction-NOT*).
 - **`ARE`**: Attained image / shared equivalence tie fiber ($\ker(q) \setminus \Delta_K$).
-- **`n't` (`nt`)**: Internal non-commuting step differential ($\nabla u$, discrete carry gap, torsion obstruction).
+- **`n't` (`nt`)**: Internal non-commuting step differential ($\nabla u$, discrete carry gap, torsion obstruction, or *relation-NOT* involution defect).
 - **`FOR` / `AFT` / `UN`**: Observed coarse reading ($q(x)$) + baseline section lift ($s(q(x))$) + exact conserved remainder ($r$) satisfying `FOR + AFT + UN == whole` (ordered/additive) or `FOR ^ AFT ^ UN == whole` (parity/XOR) in matching `unit`.
 
 ---
@@ -105,11 +105,11 @@ Every subsystem shares **four universal invariants** instead of inventing domain
 
 ### 1. Lossless Observation-Lift-Remainder Packet (`ObservationPacket`) & `ClosureEngine`
 
-Every reading splits an underlying situation ($w$, `whole`) into an observed projection ($q$, `view_for`), a baseline section lift ($s$, `lift_aft`), and an exact un-erased remainder ($r$, `residual_un`), optionally paired with an exact `interval_cert` (`CertifiedInterval`) and surviving follow-up `next_cut` chained iteratively by `ClosureEngine.close()`:
+Every reading splits an underlying situation ($w$, `whole`) into an observed projection ($q$, `view_for`), a baseline section lift ($s$, `lift_aft`), and an exact un-erased remainder ($r$, `residual_un`), optionally paired with an exact `interval_cert` (`CertifiedInterval`) and surviving follow-up `next_cut` chained iteratively by `ClosureEngine.close()`. Here `CarrierKind` designates the **implicit local algebraic regime** inferred by the readings (never a prior container box, matching `relational-distinction`'s locality lens $P_s + Q_s = I$):
 
-- **Ordered / Metric Carriers (`CarrierKind.ORDERED`):** Additive conservation `view_for + lift_aft + residual_un == whole`.
-- **Parity / Linear-Check Carriers (`CarrierKind.PARITY`):** Field / bitwise conservation `view_for ^ lift_aft ^ residual_un == whole`.
-- **Coupled Mixed Carriers (`CarrierKind.MIXED`):** Explicit hybrid persistence with exact double-entry verification (`packet.verify_double_entry()`).
+- **Ordered / Metric Regime (`CarrierKind.ORDERED`):** Additive conservation `view_for + lift_aft + residual_un == whole`.
+- **Parity / Linear-Check Regime (`CarrierKind.PARITY`):** Field / bitwise conservation `view_for ^ lift_aft ^ residual_un == whole`.
+- **Coupled Mixed Regime (`CarrierKind.MIXED`):** Explicit hybrid persistence with exact double-entry verification (`packet.verify_double_entry()`).
 
 Four persistence states track whether a split closes cleanly:
 
