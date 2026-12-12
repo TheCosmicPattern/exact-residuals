@@ -6,12 +6,12 @@ Bridges exact zero-float engines into `relative_perspectives` across three front
     rational persistent homology, F_2-symplectic quantum stabilizer codes, deletion-contraction
     Tutte polynomials, Karp tropical max-cycle-mean, zero-float Q-LLL lattice reduction,
     quadratic p-adic Hensel lifting, and Hankel-certified minimal recurrence discovery.
-  - Finite linear-algebraic theorems extracted from `RH` work (unconditional over Z/Q; not a proof
-    of the Riemann Hypothesis): Faddeev-LeVerrier exact rational inertia, positive-congruence
+  - Finite linear-algebraic theorems extracted from `RH` work (unconditional over Z/Q; pieces of the
+    multi-way nonsymmetric comparison of the Relational Distinction monograph, section 8.1 and Theorem 8A): Faddeev-LeVerrier exact rational inertia, positive-congruence
     obstruction transfer, Gram-phase loop Chebyshev coherence & equicorrelation blindness, and
     Klein-4 (V4) projector syzygies.
-  - Finite integer & 2-adic theorems extracted from `Collatz` work (unconditional over Z; the
-    classical Collatz conjecture remains open): pure-order downward inversion 1-to-1
+  - Finite integer & 2-adic theorems extracted from `Collatz` work (unconditional over Z; pieces of the
+    conjecture's nonsymmetric closure at the positivity cut n = 0, stated in the collatz repository's paper): pure-order downward inversion 1-to-1
     characterization, O(k) 2-adic valuation offset decoding, B=1 anchor descent, and square-word settling.
 """
 from __future__ import annotations

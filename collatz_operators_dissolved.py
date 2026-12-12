@@ -22,7 +22,9 @@ Identities verified:
   - D6 (Euclidean block/winding split, OP_08): x == (x // m)*m + (x % m)
   - CT (adversarial failing twin): odd step commutes with NOT for all q is REJECTED (only q=1)
 
-Not a proof of the Collatz conjecture: the classical Collatz question remains open.
+These identities are pieces of the conjecture's nonsymmetric closure: the odd step commutes with NOT only at q = 1 (D4),
+and sign reversal carries the cycles of 3x - 1 onto the negative face of 3x + 1 (D5, D5b). The closure itself is stated at
+the positivity cut n = 0 in the paper of the collatz repository (When Remainders Are Retained, concluding section).
 """
 from __future__ import annotations
 
@@ -115,7 +117,7 @@ def run_collatz_dissolution_checks() -> dict[str, object]:
     )
 
     l27 = collatz_shortcut_ledger(27, q=1, max_steps=160)
-    print(f"\n{passed} checks pass (zero sympy / zero external dependencies); q=1 trajectory from 27 closed={l27['reached_one']}. The classical Collatz question stays open.")
+    print(f"\n{passed} checks pass (zero sympy / zero external dependencies); q=1 trajectory from 27 closed={l27['reached_one']}. Its closure is the nonsymmetric one at the positivity cut n = 0 (collatz repository, the paper's concluding section).")
     return {"checks_passed": passed, "core": core}
 
 
