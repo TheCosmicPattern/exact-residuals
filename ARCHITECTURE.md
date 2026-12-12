@@ -90,12 +90,12 @@ All functionality—everyday front-end tools, exact algebraic/Lean engines, and 
 | **6. Formal Verification & Benchmarks** | `verify_all()`, `101` suites ([`verify.py`](relative_perspectives/verify.py)), `74` theorems ([`lean/PRCTOne/`](lean/PRCTOne)), `self_audit_package()` ([`bitspace.py`](relative_perspectives/bitspace.py)), [`benchmarks/real_world_audit.py`](benchmarks/real_world_audit.py) | Non-strippable verification identical under `-B` and `-B -O`, paired failing twins, live AST package self-audit, Lean 4.36 `#print axioms` purity, and peer-reviewed UC Berkeley / Charig / 65K-weight suites. |
 | **7. Declarative Graph & Multi-Blade Research API** | `ClosureEngine` (`10`-edge `transition_table()`), `analyze`, `showcase`, `discover_ecosystem`, `audit_ecosystem`, `PRCTSwissMultitool`, `PRCTWhole`, `cowork_auto_pipeline`, `reveal_from_nots_and_nts` ([`one.py`](relative_perspectives/one.py), [`ecosystem.py`](relative_perspectives/ecosystem.py), [`PRCT_TOOL_a1.py`](PRCT_TOOL_a1.py)) | Unified 10-edge closure orchestration across arbitrary domains, optional sibling-repo cross-verification, 21-blade interactive multitool, and full legacy surface preserved via lazy imports. |
 
-### 1-to-1 Operator Shorthand Key (PRCT Research Terms <-> Standard Math)
-Internal identifiers in `one.py` and the research modules use compressed relational shorthand. Every token maps 1-to-1 onto standard concepts (`map_domains()` in [`_core.py`](relative_perspectives/_core.py)) and aligns with `relational-distinction`'s **three NOTs** (*containment-NOT*, *distinction-NOT*, *relation-NOT*) and `axioms`'s **five complements & eight absences** (`Axiom I.5`):
-- **`NOT`**: Exclusions / kernel annihilators (`row(A)`, forbidden joint tuples $N(\Omega)$, polarity flush — realizing *containment-NOT* and *distinction-NOT*).
-- **`ARE`**: Attained image / shared equivalence tie fiber ($\ker(q) \setminus \Delta_K$).
-- **`n't` (`nt`)**: Internal non-commuting step differential ($\nabla u$, discrete carry gap, torsion obstruction, or *relation-NOT* involution defect).
-- **`FOR` / `AFT` / `UN`**: Observed coarse reading ($q(x)$) + baseline section lift ($s(q(x))$) + exact conserved remainder ($r$) satisfying `FOR + AFT + UN == whole` (ordered/additive) or `FOR ^ AFT ^ UN == whole` (parity/XOR) in matching `unit`.
+### 1-to-1 Shorthand Key (Module Identifiers <-> Standard Math)
+Internal identifiers in `one.py` and the research modules use four short labels. Each maps 1-to-1 onto standard concepts (`map_domains()` in [`_core.py`](relative_perspectives/_core.py)) and matches the same three-way split used across `relational-distinction` and `axioms` (`Axiom I.5`):
+- **`NOT`**: Excluded combinations and kernel annihilators (`row(A)`, forbidden joint tuples $N(\Omega)$, polarity flush — what the scene rules out or what two readings fail to separate).
+- **`ARE`**: Attained image and shared equivalence fibers ($\ker(q) \setminus \Delta_K$).
+- **`n't` (`nt`)**: Non-commuting step differentials ($\nabla u$, discrete carry gaps, integer torsion walls, or mirror-reflection defects).
+- **`FOR` / `AFT` / `UN`**: Observed reading ($q(x)$) + baseline section lift ($s(q(x))$) + conserved remainder ($r$) satisfying `FOR + AFT + UN == whole` (ordered/additive) or `FOR ^ AFT ^ UN == whole` (parity/XOR) in matching `unit`.
 
 ---
 
