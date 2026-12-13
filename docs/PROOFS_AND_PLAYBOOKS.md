@@ -1,6 +1,6 @@
-# PRCT Complete Proofs & Practitioner's Handbook
+# Exact Residuals — Complete Proofs & Practitioner's Handbook
 
-This handbook is a complete, self-contained mathematical proof reference and operational manual for **Relative Perspectives (`exact-residuals`)** and its exact integer/rational ($\mathbb{Z}/\mathbb{Q}$) library [`relative_perspectives/`](../relative_perspectives/__init__.py) (also runnable via the backward-compatible [`PRCT_TOOL_a1.py`](../PRCT_TOOL_a1.py) shim). For the concise architectural specification and cross-field vocabulary, see [SPECIFICATION.md](SPECIFICATION.md) and [`ARCHITECTURE.md`](../ARCHITECTURE.md).
+This handbook is a complete, self-contained mathematical proof reference and operational manual for **`exact-residuals`** (`python3 -m exact_residuals` / `import exact_residuals`, backed by [`relative_perspectives/`](../relative_perspectives/__init__.py) with [`PRCT_TOOL_a1.py`](../PRCT_TOOL_a1.py) preserved as a backward-compatible shim). For the concise architectural specification and cross-field vocabulary, see [SPECIFICATION.md](SPECIFICATION.md) and [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 
 Every theorem in Parts II–V is organized under the **Four Self-Reproducing Faces** (no single mathematical parent), carries a **complete inline proof** ($\blacksquare$), names an explicit **failing twin** proving the theorem separates true from false, pairs `74` foundational cross-Face claims with zero-`sorry` Lean 4 proofs in [`lean/PRCTOne/`](../lean/PRCTOne), and points directly to its executable verification suite in [`relative_perspectives/verify.py`](../relative_perspectives/verify.py) (`101` suites — covering all `66` core PRCT theorems plus `35` unified ONE / silicon hardware / `AXIOMS` bridge / cross-corpus frontier / unbounded tessellation & implicatory cartography / Anti-Hall-of-Mirrors & Operating Operators / streaming workbench / HTTP UI / domain-lens / unit-pure adapter / Collatz suites).
 
@@ -735,53 +735,55 @@ flowchart TD
 
 ### Eleven Pen-and-Paper + CLI Playbooks
 
-1. **Unified ONE Analysis, Closure Chaining, Silicon & Lean 4 Verification:** Route any input automatically via `analyze` (add `--close` for iterative `ClosureEngine` chains), run all silicon engines, or audit all `74` Lean 4 theorems.
-   - `python3 -B -O -m relative_perspectives showcase --summary`
-   - `python3 -B -O -m relative_perspectives analyze '{"b16_words":[16256,16320,16384]}' --close --summary`
-   - `python3 -B -O -m relative_perspectives silicon --summary`
-   - `python3 -B -O -m relative_perspectives lean-verify --summary`
-2. **Tabular Records & Minimal Probes:** Keep duplicate rows, separate `CONSTANT` / `ADDRESS` / `READER`, compute minimal hitting sets and forbidden tuples, and check target certainty on closed finite $I_{t,\mathrm{eq}}$.
-   - `python3 -B PRCT_TOOL_a1.py synthesize-scene clinic.csv --target outcome --pins a=1,b=0 --nkots`
-3. **Split Database Views & Phantom-Join Repair:** Subtract base table $R$ from natural join $\bowtie_k \pi_{V_k}(R)$ and cover every phantom row with minimal disagreement transversals.
-   - `python3 -B PRCT_TOOL_a1.py repair-views joint.csv --views '{"AB":["a","b"],"BC":["b","c"],"AC":["a","c"]}'`
-4. **Residuals, Quantizers & Rational Schur Splits:** Center via $p_i = n z_i - \sum z_k$, wrap quantizers losslessly via $\operatorname{Hol}_{(a,b)}(x) = (a(x), b(a(x))-x)$, and split covariance via $B = C P^T (P C P^T)^{-1}$.
-   - `python3 -B PRCT_TOOL_a1.py analyze-residuals "10,12,15,9,11,14,13,16,10,22"`
-   - `python3 -B PRCT_TOOL_a1.py wrap-cleave "-7/3,0,11/5,19/4" --mode quantize --step 1/3`
-5. **Sensor Meshes, Zero-Smear Cut Faults & Edge-Bound Guards:** Compute chord holonomies $s = C_{\mathrm{fund}} y$, subtract minimal-support faults ($2w < \lambda(G)$), and pass `--edge-bounds` to catch vertex clock biases even when cycle curl vanishes.
-   - `python3 -B PRCT_TOOL_a1.py holonomy-mesh --num-vertices 4 --edges '[[0,1,3],[1,3,7],[0,2,7],[2,3,8],[1,2,4]]' --locate-faults`
-   - `python3 -B PRCT_TOOL_a1.py holonomy-mesh --edges '[[0,1,11],[1,2,-9],[0,2,2]]' --edge-bounds '1,1,2'` *(outputs `exact_conservative: true`, `cycle_consistent_but_metric_impossible: true`, `2` bound violations)*
-6. **Periodic Base-Shear Tomography & Cross-Instrument Bijection:** Test $\gcd_{\mathbb{Q}[z]}(P_{m,b}, z^m - 1) = 1$, unblind via sheared base $b' = b + mh$, or check $\ker(f) = \ker(g)$ across aligned tables.
-   - `python3 -B PRCT_TOOL_a1.py cyclotomic-shear --m 12 --b 3 --bounds "7:0:10,10:0:7,11:2:6"`
-   - `python3 -B PRCT_TOOL_a1.py reciprocal-match a.csv b.csv --col-a reading --col-b code`
-7. **Arrival Jitter, 8-Lane Cycle Slips & Zero-Overshoot Delayed Control:** Separate predecessor jitter $r_k \in [-2J, +2J]$, out-of-order swaps ($\Delta t_k < 0$), full-turn slips, and flush lag buffers on `u_t * e_t <= 0`.
-   - `python3 -B PRCT_TOOL_a1.py timing-jitter --ticks -5,98,195,402,495 --period 100 --jitter-bound 8 --delay-tau 4 --lag-and-chiral`
-8. **Binary/Ternary Streams, `EpochInverse` & Golay `[24,12,8]`:** Pack `1.000x` $O(1)$-seekable streams via zero-syndrome resets, decode 3-bit Golay errors, or run `CRT(8, 9) = 72`.
-   - `python3 -B PRCT_TOOL_a1.py automaton-4096 --audit-all`
-   - `python3 -B PRCT_TOOL_a1.py automaton-256 --byte 0x5A --hops "0x15,0x63,0x2F"`
-9. **Post-Linear Inversion, Non-Abelian Loops & Tropical Creases:** Invert homographic ratios in 3 trials, subtract $K[v,v]$ before $J^{-1}$, repair single $\mathrm{SO}(3,\mathbb{Q})$ faults, and locate lower-hull tropical breakpoints.
-   - `python3 -B PRCT_TOOL_a1.py aha "(3*x + 2)/(2*x - 5) = 25/4"`
-   - `python3 -B PRCT_TOOL_a1.py nonlinear --mobius --thiele --jet --nonabelian --unfreeze --tropical --fixpoint`
-10. **Multi-Eye Sightline QEC & Spectral/Calibration Engines:** Repair single broken cameras via $s_{ijk} = 0$, compute monic Jacobi bond-flux chains, check normalized shunts $N_d$, and audit `EM` / Schur boundaries.
-    - `python3 -B PRCT_TOOL_a1.py vision --x 27 --y -5 --fault-cam 2 --fault-delta 5/3`
-    - `python3 -B PRCT_TOOL_a1.py engines --flux --seked --extension --calibrate`
-11. **Unbounded Nonsymmetric Tessellation, Implicatory Cartography, Anti-Topography Gate & Flat-View Probes (`tessellate`, `perspective`, `reveal`):** Run the complete `UT0`–`UT8` rank-free $H_\infty$ audit (with `[7,4,3]` demoted to its 7-bit terminal cylinder) plus `Q160` typed interpretation atlases, asymmetric $(\ell_-, \ell_+)$ `(7, 10)` window resolution (`3` vs. `8`), covariant `[7,4,3]` transport vs. frozen-$H$ failing twin, and `C09` open $m$-way interference striping via `tessellate --all --summary` or `perspective --tessellation --summary`; or test whether Negative Rendition + Dispersed Whole already fixes a structure (`--anti-topography`) and evaluate exact $\mathbb{Z}/\mathbb{Q}$ Jacobians, blind rings, moving anchors, equipoise, Hankel, seam discriminants, or shear bridges.
-    - `python3 -B PRCT_TOOL_a1.py tessellate --all --summary`
-    - `python3 -B PRCT_TOOL_a1.py perspective --tessellation --anti-topography --summary`
-    - `python3 -B PRCT_TOOL_a1.py perspective --stretch-j '[["3/5","-4/5"],["4/5","3/5"]]' --seam-center 3 --seam-g 2,0,-2 --shear-bridge 6:2:1 --summary`
-    - `python3 -B PRCT_TOOL_a1.py perspective --stretch-j '[[2,0],[0,"1/2"]]' --blind-ring '[[5,0],[0,5],[-5,0]]' --observer '[3,4]' --equipoise-roots '-3,-1,0,2,5' --hankel-atoms '0,10' --hankel-conj '[[5,6,1]]' --summary`
-    - `python3 -B PRCT_TOOL_a1.py reveal --purify-contacts --horizon-decimation --harmonic-perspectives --summary`
-    - `python3 -B PRCT_TOOL_a1.py reveal data.json --summary`
-    - `python3 -B PRCT_TOOL_a1.py cowork data.csv --target outcome --summary`
+All commands below use `python3 -B -O -m exact_residuals` (with `python3 -B -O -m relative_perspectives` and `python3 -B PRCT_TOOL_a1.py` preserved as aliases):
 
-### Everyday Workbench CLI (`9` Verbs) & Legacy Reference (`--help-all`)
-- **Everyday Workbench (`python3 -m relative_perspectives`):** `inspect`, `compare`, `solve`, `causal`, `weights`, `capabilities`, `verify`, `ecosystem`, `report` (add `--domain {auto,plain,ml,data,signal,systems,physics,prct}` to switch terminology lenses; pass `--json` for structured output; pass `--help-all` to reveal all legacy/expert workflows):
+1. **Unified Analysis, Closure Chaining, Silicon & Lean 4 Verification:** Route any input automatically via `analyze` (add `--close` for iterative `ClosureEngine` chains), run all silicon engines, or audit all `74` Lean 4 theorems.
+   - `python3 -B -O -m exact_residuals showcase --summary`
+   - `python3 -B -O -m exact_residuals analyze '{"b16_words":[16256,16320,16384]}' --close --summary`
+   - `python3 -B -O -m exact_residuals silicon --summary`
+   - `python3 -B -O -m exact_residuals lean-verify --summary`
+2. **Tabular Records & Minimal Probes:** Keep duplicate rows, separate `CONSTANT` / `ADDRESS` / `READER`, compute minimal hitting sets and forbidden tuples, and check target certainty on closed finite $I_{t,\mathrm{eq}}$.
+   - `python3 -B -O -m exact_residuals synthesize-scene clinic.csv --target outcome --pins a=1,b=0 --nkots`
+3. **Split Database Views & Phantom-Join Repair:** Subtract base table $R$ from natural join $\bowtie_k \pi_{V_k}(R)$ and cover every phantom row with minimal disagreement transversals.
+   - `python3 -B -O -m exact_residuals repair-views joint.csv --views '{"AB":["a","b"],"BC":["b","c"],"AC":["a","c"]}'`
+4. **Residuals, Quantizers & Rational Schur Splits:** Center via $p_i = n z_i - \sum z_k$, wrap quantizers losslessly via $\operatorname{Hol}_{(a,b)}(x) = (a(x), b(a(x))-x)$, and split covariance via $B = C P^T (P C P^T)^{-1}$.
+   - `python3 -B -O -m exact_residuals analyze-residuals "10,12,15,9,11,14,13,16,10,22"`
+   - `python3 -B -O -m exact_residuals wrap-cleave "-7/3,0,11/5,19/4" --mode quantize --step 1/3`
+5. **Sensor Meshes, Zero-Smear Cut Faults & Edge-Bound Guards:** Compute chord holonomies $s = C_{\mathrm{fund}} y$, subtract minimal-support faults ($2w < \lambda(G)$), and pass `--edge-bounds` to catch vertex clock biases even when cycle curl vanishes.
+   - `python3 -B -O -m exact_residuals holonomy-mesh --num-vertices 4 --edges '[[0,1,3],[1,3,7],[0,2,7],[2,3,8],[1,2,4]]' --locate-faults`
+   - `python3 -B -O -m exact_residuals holonomy-mesh --edges '[[0,1,11],[1,2,-9],[0,2,2]]' --edge-bounds '1,1,2'` *(outputs `exact_conservative: true`, `cycle_consistent_but_metric_impossible: true`, `2` bound violations)*
+6. **Periodic Base-Shear Tomography & Cross-Instrument Bijection:** Test $\gcd_{\mathbb{Q}[z]}(P_{m,b}, z^m - 1) = 1$, unblind via sheared base $b' = b + mh$, or check $\ker(f) = \ker(g)$ across aligned tables.
+   - `python3 -B -O -m exact_residuals cyclotomic-shear --m 12 --b 3 --bounds "7:0:10,10:0:7,11:2:6"`
+   - `python3 -B -O -m exact_residuals reciprocal-match a.csv b.csv --col-a reading --col-b code`
+7. **Arrival Jitter, 8-Lane Cycle Slips & Zero-Overshoot Delayed Control:** Separate predecessor jitter $r_k \in [-2J, +2J]$, out-of-order swaps ($\Delta t_k < 0$), full-turn slips, and flush lag buffers on `u_t * e_t <= 0`.
+   - `python3 -B -O -m exact_residuals timing-jitter --ticks -5,98,195,402,495 --period 100 --jitter-bound 8 --delay-tau 4 --lag-and-chiral`
+8. **Binary/Ternary Streams, `EpochInverse` & Golay `[24,12,8]`:** Pack `1.000x` $O(1)$-seekable streams via zero-syndrome resets, decode 3-bit Golay errors, or run `CRT(8, 9) = 72`.
+   - `python3 -B -O -m exact_residuals automaton-4096 --audit-all`
+   - `python3 -B -O -m exact_residuals automaton-256 --byte 0x5A --hops "0x15,0x63,0x2F"`
+9. **Post-Linear Inversion, Non-Abelian Loops & Tropical Creases:** Invert homographic ratios in 3 trials, subtract $K[v,v]$ before $J^{-1}$, repair single $\mathrm{SO}(3,\mathbb{Q})$ faults, and locate lower-hull tropical breakpoints.
+   - `python3 -B -O -m exact_residuals aha "(3*x + 2)/(2*x - 5) = 25/4"`
+   - `python3 -B -O -m exact_residuals nonlinear --mobius --thiele --jet --nonabelian --unfreeze --tropical --fixpoint`
+10. **Multi-Eye Sightline QEC & Spectral/Calibration Engines:** Repair single broken cameras via $s_{ijk} = 0$, compute monic Jacobi bond-flux chains, check normalized shunts $N_d$, and audit `EM` / Schur boundaries.
+    - `python3 -B -O -m exact_residuals vision --x 27 --y -5 --fault-cam 2 --fault-delta 5/3`
+    - `python3 -B -O -m exact_residuals engines --flux --seked --extension --calibrate`
+11. **Unbounded Nonsymmetric Tessellation, Implicatory Cartography, Anti-Topography Gate & Flat-View Probes (`tessellate`, `perspective`, `reveal`):** Run the complete `UT0`–`UT8` rank-free $H_\infty$ audit (with `[7,4,3]` demoted to its 7-bit terminal cylinder) plus `Q160` typed interpretation atlases, asymmetric $(\ell_-, \ell_+)$ `(7, 10)` window resolution (`3` vs. `8`), covariant `[7,4,3]` transport vs. frozen-$H$ failing twin, and `C09` open $m$-way interference striping via `tessellate --all --summary` or `perspective --tessellation --summary`; or test whether Negative Rendition + Dispersed Whole already fixes a structure (`--anti-topography`) and evaluate exact $\mathbb{Z}/\mathbb{Q}$ Jacobians, blind rings, moving anchors, equipoise, Hankel, seam discriminants, or shear bridges.
+    - `python3 -B -O -m exact_residuals tessellate --all --summary`
+    - `python3 -B -O -m exact_residuals perspective --tessellation --anti-topography --summary`
+    - `python3 -B -O -m exact_residuals perspective --stretch-j '[["3/5","-4/5"],["4/5","3/5"]]' --seam-center 3 --seam-g 2,0,-2 --shear-bridge 6:2:1 --summary`
+    - `python3 -B -O -m exact_residuals perspective --stretch-j '[[2,0],[0,"1/2"]]' --blind-ring '[[5,0],[0,5],[-5,0]]' --observer '[3,4]' --equipoise-roots '-3,-1,0,2,5' --hankel-atoms '0,10' --hankel-conj '[[5,6,1]]' --summary`
+    - `python3 -B -O -m exact_residuals reveal --purify-contacts --horizon-decimation --harmonic-perspectives --summary`
+    - `python3 -B -O -m exact_residuals reveal data.json --summary`
+    - `python3 -B -O -m exact_residuals cowork data.csv --target outcome --summary`
+
+### Everyday Workbench CLI (`9` Verbs) & Specialist Reference (`--help`)
+- **Everyday Workbench (`python3 -m exact_residuals`):** `inspect`, `compare`, `solve`, `causal`, `weights`, `capabilities`, `verify`, `ecosystem`, `report` (add `--domain {auto,plain,ml,data,signal,systems,physics,prct}` to switch terminology lenses; pass `--json` for structured output; all specialist workflows are openly grouped in `--help`):
   - `inspect <INPUT_OR_FILE> [--close] [--stream] [--domain ...]`, `compare <BEFORE> <AFTER>`, `solve <EQUATIONS>`, `causal <FILE_OR_JSON>`, `weights [--demo | ...] [--domain ...]`
   - `verify [--lean] [--summary | --json]`, `report [--showcase | --map [CONCEPT] [--full] | --out PATH | --serve] [--domain ...]`
-- **Unified ONE Front Door, Silicon & Lean 4 (`--help-all`):** `analyze [INPUT] [--close]`, `silicon`, `showcase`, `lean-verify`, `self-test [--json | --summary]`
-- **Core, Catalog & Unfolding (`--help-all`):** `reveal [INPUT_OR_FILE]`, `cowork <INPUT>`, `multitool` (alias `swiss`), `catalog [--face I..IV] [--disambiguate R|epoch|im|negation|roles|all]`, `glossary [TERM] [--domain ...] [--text]`, `audit-cleaves`
+- **Unified Front Door, Silicon & Lean 4:** `analyze [INPUT] [--close]`, `silicon`, `showcase`, `lean-verify`, `self-test [--json | --summary]`
+- **Core, Catalog & Unfolding:** `reveal [INPUT_OR_FILE]`, `cowork <INPUT>`, `multitool` (alias `swiss`), `catalog [--face I..IV] [--disambiguate R|epoch|im|negation|roles|all]`, `glossary [TERM] [--domain ...] [--text]`, `audit-cleaves`
 - **Face I (Relational & Views):** `synthesize-scene <FILE>`, `repair-views <FILE> --views JSON`, `reciprocal-match <A> <B>`, `wrap-cleave <DATA>`
 - **Face II (Discrete, Arithmetic & Streams):** `tessellate`, `anti-mirror`, `aha <EXPR>`, `appose`, `automaton-256`, `automaton-4096`
 - **Faces III–IV (Networks, Geometry, Timing, Sightlines & Calibration):** `analyze-residuals <DATA>`, `holonomy-mesh`, `perspective`, `cyclotomic-shear`, `timing-jitter`, `postlinear` (alias `nonlinear`), `vision`, `engines` (aliases `disk-engines`, `hunt`)
 
 ### Runtime Verification & Scope Boundary
-`python3 -B -O -m relative_perspectives verify` (or `python3 -B -O PRCT_TOOL_a1.py self-test --summary` or `import relative_perspectives as rp; rp.verify_all()`) runs **`101` independent suites (`41,000+` exact checks)** using non-strippable `require()` checks — passing identically under `python3 -B` and `python3 -B -O` with zero external libraries, alongside `python3 -B -O -m relative_perspectives verify --lean` (or `lean-verify --summary`) checking all `74` Lean 4 theorems with zero `sorry` and [`benchmarks/real_world_audit.py`](../benchmarks/real_world_audit.py) running peer-reviewed UC Berkeley 1973 & Charig 1986 causality, sharded `65,536`-weight BF16 checks, and Operating Operators / Anti-Mirror audits. Seven explicitly isolated non-core routine groups use IEEE-754 `float` / `cmath` and are catalogued in [`SPECIFICATION.md`](SPECIFICATION.md); empirical floating-point benchmarks live outside the exact $\mathbb{Z}/\mathbb{Q}$ core with explicit numerical precision budgets.
+`python3 -B -O -m exact_residuals verify` (or `python3 -B -O PRCT_TOOL_a1.py self-test --summary` or `import exact_residuals as er; er.verify_all()`) runs **`101` independent suites (`41,000+` exact checks)** using non-strippable `require()` checks — passing identically under `python3 -B` and `python3 -B -O` with zero external libraries, alongside `python3 -B -O -m exact_residuals verify --lean` (or `lean-verify --summary`) checking all `74` Lean 4 theorems with zero `sorry` and [`benchmarks/real_world_audit.py`](../benchmarks/real_world_audit.py) running peer-reviewed UC Berkeley 1973 & Charig 1986 causality, sharded `65,536`-weight BF16 checks, and Operating Operators / Anti-Mirror audits. Seven explicitly isolated non-core routine groups use IEEE-754 `float` / `cmath` and are catalogued in [`SPECIFICATION.md`](SPECIFICATION.md); empirical floating-point benchmarks live outside the exact $\mathbb{Z}/\mathbb{Q}$ core with explicit numerical precision budgets.
