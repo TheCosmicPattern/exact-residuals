@@ -1,8 +1,8 @@
 # Exact Residuals
 
-**Why this exists:** Averages, $L^2$ least-squares fits, rational solvers, and silent interval truncation hide real faults — solve `2x + 4y = 1; 6y = 6`, pool a two-hospital study, fit a graph over one broken link, or quantize a `bfloat16` weight across `2.0`, and ordinary tools return a clean, confident wrong answer every time. Exact conservation never lives inside one isolated point summary; it lives in the cross-reading invariants (`estimate + offset + remainder == whole`) that expose where a summary silently contradicted the whole.
+Solve `2x + 4y = 1; 6y = 6`, pool a two-hospital clinical study, fit least squares over one broken sensor link, or quantize a `bfloat16` weight across `2.0` — standard tools return a clean, confident wrong answer every time because they drop the remainder.
 
-**Checkable in one command:** `exact-residuals` (`relative_perspectives`, Python 3.9+, `0` dependencies, `101` non-strippable Python suites + `74` zero-`sorry` Lean 4 theorems) turns everyday data, solver, graph, weight, and CI pipelines into self-auditing exact `int`/`Fraction` conservation checks. Every catch returns a hand-checkable witness — reproducing UC Berkeley 1973 (`+14.16% -> -4.26%`) and Charig 1986 (`-4.57% -> +5.37%`) causal reversals, isolating single broken links with zero $L^2$ smear, and enforcing the `Wind13`-vs.-SECDED magnitude/parity boundary (where naive `[7,4,3]` Hamming snapping fails across `0x3FFF -> 0x4000`).
+`exact-residuals` (`relative_perspectives`, Python `3.9+`, `0` dependencies, `101` non-strippable Python suites + `74` zero-`sorry` Lean 4 theorems) keeps exact `int`/`Fraction` accounting (`estimate + offset + remainder == whole`) across everyday data, solver, graph, weight, and CI pipelines. Every catch returns a hand-checkable witness — reproducing UC Berkeley 1973 (`+14.16% -> -4.26%`) and Charig 1986 (`-4.57% -> +5.37%`) Simpson reversals, isolating single broken graph links with zero $L^2$ smear, and enforcing the `Wind13`-vs.-SECDED magnitude/parity boundary.
 
 ```bash
 git clone https://github.com/TheCosmicPattern/exact-residuals.git
@@ -147,17 +147,10 @@ python3 -B -O -m exact_residuals verify --lean
 
 ## Part of [`TheCosmicPattern`](https://github.com/TheCosmicPattern)
 
-`exact-residuals` is the zero-dependency Python + Lean 4 applied-diagnostics workbench (causal reversals, integer torsion, graph fault isolation, and BF16 weight audits) inside `TheCosmicPattern`. Sibling public repositories apply the same exact-remainder discipline in their native domains:
-
-- **[`TheCosmicPattern/relational-distinction`](https://github.com/TheCosmicPattern/relational-distinction)** — Complete mathematical monograph, seven standalone LaTeX extracts, `139`-theorem Lean 4 kernel, and five-toolchain verification suite.
-- **[`TheCosmicPattern/collatz`](https://github.com/TheCosmicPattern/collatz)** — Carrier-free pure-order characterization, three-primitive affine/duality/covering closure, and $2$-adic complement-carry dissolution at $n = 0$.
-- **[`TheCosmicPattern/axioms`](https://github.com/TheCosmicPattern/axioms)** — First-principles zero-float relational axioms and minimal-packing incidence laws.
-- **[`TheCosmicPattern/dossiers`](https://github.com/TheCosmicPattern/dossiers)** — Applied handbook, `19` standalone zero-dependency demonstrators, and `10` domain benchmarks.
-- **[`TheCosmicPattern/kernels`](https://github.com/TheCosmicPattern/kernels)** — Standalone single-header C99 kernels (`bf16_wind13.h`, `exact_dot_f40.h`, `argmax_prescreen.h`, `tier_gemv.h`, `bf16_secded_inplace.h`, `mersenne_tess.h`, `epoch_stream.h`, `safetensors_locate.h`) benchmarked directly against `SmolLM2-135M-Instruct` checkpoints.
-- **[`TheCosmicPattern/Rubicon`](https://github.com/TheCosmicPattern/Rubicon)** — Verified `[7,4,3]` / `[8,4,4]` finite-code core, syndrome charts, and horizon notes.
-- **[`TheCosmicPattern/prismatic-lens`](https://github.com/TheCosmicPattern/prismatic-lens)** — Exact integer channel decomposition on repeating decimal blocks such as `1/7 = 0.142857...` with OEIS sequence matching.
-- **[`TheCosmicPattern/notes`](https://github.com/TheCosmicPattern/notes)** & **[`TheCosmicPattern/mathlint`](https://github.com/TheCosmicPattern/mathlint)** — Standalone applied engineering letters with exact verifiers, and Unicode/SI-unit homograph linter.
-- **[`TheCosmicPattern/riemann-masullo`](https://github.com/TheCosmicPattern/riemann-masullo)** — Open formalization in Lean 4 tracking gaps and repairs cleanly in public.
+`exact-residuals` is the everyday Python + Lean 4 diagnostics workbench inside [`TheCosmicPattern`](https://github.com/TheCosmicPattern), directly paired with:
+- **[`relational-distinction`](https://github.com/TheCosmicPattern/relational-distinction)** (`139`-theorem Lean 4 monograph) & **[`axioms`](https://github.com/TheCosmicPattern/axioms)** (first-principles zero-float relational grammar);
+- **[`kernels`](https://github.com/TheCosmicPattern/kernels)** (C99 single-header `Wind13` / exact-dot / SECDED implementations on `SmolLM2-135M-Instruct`) & **[`dossiers`](https://github.com/TheCosmicPattern/dossiers)** (`19` standalone applied demonstrators);
+- **[`collatz`](https://github.com/TheCosmicPattern/collatz)** (full pure-order `3x + 1` dynamics behind `collatz_operators_dissolved.py`) & **[`Rubicon`](https://github.com/TheCosmicPattern/Rubicon)** (finite-code chart & governance boundary).
 
 ---
 
