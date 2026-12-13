@@ -149,15 +149,15 @@ python3 -B -O -m exact_residuals verify --lean
 
 `exact-residuals` is the zero-dependency Python + Lean 4 applied-diagnostics workbench (causal reversals, integer torsion, graph fault isolation, and BF16 weight audits) inside `TheCosmicPattern`. Sibling public repositories apply the same exact-remainder discipline in their native domains:
 
-- **`TheCosmicPattern/relational-distinction`** — Complete mathematical monograph, seven standalone LaTeX extracts, `133`-theorem Lean 4 kernel, and five-toolchain verification suite.
-- **`TheCosmicPattern/collatz`** — Carrier-free pure-order characterization, three-primitive affine/duality/covering closure, and $2$-adic complement-carry dissolution at $n = 0$.
-- **`TheCosmicPattern/axioms`** — First-principles zero-float relational axioms and minimal-packing incidence laws.
-- **`TheCosmicPattern/dossiers`** — Applied handbook, `19` standalone zero-dependency demonstrators, and `10` domain benchmarks.
-- **`TheCosmicPattern/kernels`** — Standalone single-header C99 kernels (`bf16_wind13.h`, `exact_dot_f40.h`, `argmax_prescreen.h`, `tier_gemv.h`, `bf16_secded_inplace.h`, `mersenne_tess.h`, `epoch_stream.h`) benchmarked directly against `SmolLM2-135M-Instruct` checkpoints.
-- **`TheCosmicPattern/Rubicon`** — Verified `[7,4,3]` / `[8,4,4]` finite-code core, syndrome charts, and horizon notes.
-- **`TheCosmicPattern/prismatic-lens`** — Exact integer channel decomposition on repeating decimal blocks such as `1/7 = 0.142857...` with OEIS sequence matching.
-- **`TheCosmicPattern/notes`** & **`TheCosmicPattern/mathlint`** — Standalone applied engineering letters with exact verifiers, and Unicode/SI-unit homograph linter.
-- **`TheCosmicPattern/riemann-masullo`** — Open formalization in Lean 4 tracking gaps and repairs cleanly in public.
+- **[`TheCosmicPattern/relational-distinction`](https://github.com/TheCosmicPattern/relational-distinction)** — Complete mathematical monograph, seven standalone LaTeX extracts, `139`-theorem Lean 4 kernel, and five-toolchain verification suite.
+- **[`TheCosmicPattern/collatz`](https://github.com/TheCosmicPattern/collatz)** — Carrier-free pure-order characterization, three-primitive affine/duality/covering closure, and $2$-adic complement-carry dissolution at $n = 0$.
+- **[`TheCosmicPattern/axioms`](https://github.com/TheCosmicPattern/axioms)** — First-principles zero-float relational axioms and minimal-packing incidence laws.
+- **[`TheCosmicPattern/dossiers`](https://github.com/TheCosmicPattern/dossiers)** — Applied handbook, `19` standalone zero-dependency demonstrators, and `10` domain benchmarks.
+- **[`TheCosmicPattern/kernels`](https://github.com/TheCosmicPattern/kernels)** — Standalone single-header C99 kernels (`bf16_wind13.h`, `exact_dot_f40.h`, `argmax_prescreen.h`, `tier_gemv.h`, `bf16_secded_inplace.h`, `mersenne_tess.h`, `epoch_stream.h`, `safetensors_locate.h`) benchmarked directly against `SmolLM2-135M-Instruct` checkpoints.
+- **[`TheCosmicPattern/Rubicon`](https://github.com/TheCosmicPattern/Rubicon)** — Verified `[7,4,3]` / `[8,4,4]` finite-code core, syndrome charts, and horizon notes.
+- **[`TheCosmicPattern/prismatic-lens`](https://github.com/TheCosmicPattern/prismatic-lens)** — Exact integer channel decomposition on repeating decimal blocks such as `1/7 = 0.142857...` with OEIS sequence matching.
+- **[`TheCosmicPattern/notes`](https://github.com/TheCosmicPattern/notes)** & **[`TheCosmicPattern/mathlint`](https://github.com/TheCosmicPattern/mathlint)** — Standalone applied engineering letters with exact verifiers, and Unicode/SI-unit homograph linter.
+- **[`TheCosmicPattern/riemann-masullo`](https://github.com/TheCosmicPattern/riemann-masullo)** — Open formalization in Lean 4 tracking gaps and repairs cleanly in public.
 
 ---
 

@@ -105,6 +105,36 @@ def run_collatz_dissolution_checks() -> dict[str, object]:
     # D6: % split x == (x // 2^k)*2^k + (x % 2^k)
     check("D6", (27 // 16) * 16 + (27 % 16) == 27, "mod block residue + dropped winding split")
 
+    # D7: 2-adic complement-carry ruler & unrestricted all-map pure-order halving uniqueness (zero odd monotonicity)
+    def carry2(a_c: int, b_c: int) -> int:
+        return (a_c + b_c) ^ a_c ^ b_c
+
+    def v2_int(n_v: int) -> int:
+        return (abs(n_v) & -abs(n_v)).bit_length() - 1
+
+    ruler_ok = all(
+        (carry2(xc, yc) ^ carry2(-1 - xc, -1 - yc)) == (0 if xc + yc == -1 else -(1 << (v2_int(xc + yc + 1) + 1)))
+        for xc in range(-20, 21)
+        for yc in range(-20, 21)
+    ) and all((carry2(xo, 2 * xo + 1) ^ carry2(-1 - xo, -1 - (2 * xo + 1))) == -2 for xo in range(-25, 26, 2))
+    uniq_4 = [
+        (o0, o1, o2, o3)
+        for o0 in range(1, 12)
+        for o1 in range(1, 12)
+        for o2 in range(1, 12)
+        for o3 in range(1, 12)
+        if tuple(
+            max(0, (vm - 1) - (mi + 1) + 1) + sum(1 for ri in range(mi + 1, 4) if (o0, o1, o2, o3)[ri] < vm)
+            for mi, vm in enumerate((o0, o1, o2, o3))
+        )
+        == (1, 3, 5, 7)
+    ]
+    check(
+        "D7",
+        ruler_ok and uniq_4 == [(2, 5, 8, 11)],
+        f"2-adic complement-carry ruler (odd-step defect -2) & unrestricted {11**4:,}-map pure-order uniqueness",
+    )
+
     # CT: q=1 unique NOT-equivariant constant; failing twin q!=1 rejected
     checks_q = core["q_commutativity_checks"]
     commute_all = all(c["commutes_on_z"] for c in checks_q)
