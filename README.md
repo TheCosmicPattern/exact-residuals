@@ -1,8 +1,8 @@
 # Exact Residuals
 
-**Solve `2x + 4y = 1; 6y = 6`, pool a two-hospital study, fit least-squares over one broken network link, or quantize a `bfloat16` weight across `2.0`: ordinary tools hand back a clean, confident wrong answer on every one—because they discard the remainder.**
+**What this repository brings, checkable in one command:** solve `2x + 4y = 1; 6y = 6`, pool a two-hospital study, fit least-squares over one broken network link, or quantize a `bfloat16` weight across `2.0` — ordinary tools hand back a clean, confident wrong answer on every one because each summary cancels co-negations out of the whole without checking indirect carry conservation.
 
-This zero-dependency Python 3.9+ library and CLI (`exact-residuals` / `relative_perspectives`, backed by standalone Lean 4 proofs) keeps the exact `int` or `Fraction` remainder beside every estimate, shows *which* shortcut misled you, and returns a witness small enough to check by hand.
+`exact-residuals` (`relative_perspectives`, Python 3.9+, `0` dependencies, `101` non-strippable Python suites + `74` zero-`sorry` Lean 4 theorems) turns everyday data, solver, graph, weight, and CI pipelines into self-auditing exact `int`/`Fraction` conservation checks (`estimate + offset + remainder == whole`). Every catch returns a hand-checkable witness — reproducing UC Berkeley 1973 (`+14.16% -> -4.26%`) and Charig 1986 (`-4.57% -> +5.37%`) causal reversals, isolating single broken links with zero $L^2$ smear, and enforcing the `Wind13`-vs.-SECDED magnitude/parity boundary (where naive `[7,4,3]` Hamming snapping fails across `0x3FFF -> 0x4000`).
 
 ```bash
 git clone https://github.com/TheCosmicPattern/exact-residuals.git
@@ -64,7 +64,7 @@ Every check splits what you measured into three commuting parts (`int` / `Fracti
 estimate + offset + remainder == whole
 ```
 
-In plain terms, `estimate` is what one reading shows ($s(q(x))$), `remainder` is what that reading left behind ($r$), and `offset` is the carry or seam jump that appears the moment two readings rub against each other — like the half-unit blocked by integer parity in `2x + 4y = 1`, the hidden department reversing a hospital average, or the 8 exponent bits flipping at `2.0`. Keeping all three together stops what is ruled out, what is merely tied, and what is reflected from collapsing into one silent error.
+In plain terms, `estimate` ($s(q(x))$) is the face selected by one focus, `remainder` ($r$) is the shared lack differentiating that reading from the whole, and `offset` is the indirect carry or cocycle jump exposed whenever two readings meet — like the half-unit blocked by integer parity in `2x + 4y = 1`, the hidden department reversing a hospital average, or the 8 exponent bits flipping at `2.0`. Auditing all three together conserves exact carry calibration and stops what is ruled out, what is merely tied, and what is reflected from collapsing into one silent error.
 
 - **Why terminology adapts to your field (`--domain`):** A remainder means an **ECC bit residual / quantization gap** in ML, a **confounder / collision discrepancy** in CSV pipelines, a **sub-cycle phase slip** in control & timing, or an **isolated edge defect** in networks.
 - Add `--domain {plain,ml,data,signal,systems,physics,prct}` on any CLI command (or call `.in_domain(...)` on any report) to translate status labels and balance rows into your field's terms **without changing a single computed number**, or inspect the full alignment table via `python3 -m exact_residuals report --map`.
