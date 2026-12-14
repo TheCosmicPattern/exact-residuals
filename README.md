@@ -148,7 +148,7 @@ python3 -B -O -m exact_residuals verify --lean
 ## Part of [`TheCosmicPattern`](https://github.com/TheCosmicPattern)
 
 `exact-residuals` is the everyday Python + Lean 4 diagnostics workbench inside [`TheCosmicPattern`](https://github.com/TheCosmicPattern), directly paired with:
-- **[`relational-distinction`](https://github.com/TheCosmicPattern/relational-distinction)** (`139`-theorem Lean 4 monograph) & **[`axioms`](https://github.com/TheCosmicPattern/axioms)** (first-principles zero-float relational grammar);
+- **[`relational-distinction`](https://github.com/TheCosmicPattern/relational-distinction)** (`147`-theorem Lean 4 monograph) & **[`axioms`](https://github.com/TheCosmicPattern/axioms)** (first-principles zero-float relational grammar);
 - **[`kernels`](https://github.com/TheCosmicPattern/kernels)** (C99 single-header `Wind13` / exact-dot / SECDED implementations on `SmolLM2-135M-Instruct`) & **[`dossiers`](https://github.com/TheCosmicPattern/dossiers)** (`19` standalone applied demonstrators);
 - **[`collatz`](https://github.com/TheCosmicPattern/collatz)** (full pure-order `3x + 1` dynamics behind `collatz_operators_dissolved.py`) & **[`Rubicon`](https://github.com/TheCosmicPattern/Rubicon)** (finite-code chart & governance boundary).
 
