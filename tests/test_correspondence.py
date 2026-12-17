@@ -1,0 +1,185 @@
+"""Witnesses for changing participants, subdivisions and declared evidence."""
+from collections import Counter
+from itertools import combinations, permutations, product
+from math import comb, gcd
+from pathlib import Path
+import unittest
+
+from relative_perspectives import tessellation as t
+
+
+def placements(totals):
+    # Every least-square placement. Rows have load one or two in each section.
+    choices = [tuple(combinations(range(3), n - 3)) for n in totals]
+    for selected in product(*choices):
+        yield tuple(tuple(1 + (j in row) for j in range(3)) for row in selected)
+
+
+def counts(rows):
+    # Sum over the section assignments themselves, then sort by displacement.
+    hist = Counter()
+    for s, a in product((1, -1), range(7)):
+        r, p, q = (rows[(a + s * i) % 7] for i in (1, 2, 4))
+        for i, j, k in product(range(3), repeat=3):
+            hist[s, (j - i) % 3, (k - i) % 3] += r[i] * p[j] * q[k]
+    return tuple(hist[key] for key in sorted(hist))
+
+
+class Correspondence(unittest.TestCase):
+    def test_proof_evidence(self):
+        from relative_perspectives.cli import _lean_evidence
+        import re
+
+        harness = (Path(__file__).resolve().parents[1] / "lean/Main.lean").read_text(encoding="utf8")
+        names = re.findall(r"^#print axioms (\S+)$", harness, re.M)
+        self.assertEqual(len(set(names)), 74)
+        lines = [f"'{n}' does not depend on any axioms" for n in names]
+        lines.extend(("Checked dependencies of 76 PRCTOne theorems",
+                      "PRCTOne.transport_negation_iff example",
+                      "PRCTOne.all_source_exclusions_iff example"))
+
+        def accepted(records):
+            return _lean_evidence(harness, "\n".join(records))["complete"]
+
+        self.assertTrue(accepted(lines))
+        self.assertFalse(accepted(["74 core theorems verified (zero sorry, standard axioms only)."]))
+        self.assertFalse(accepted(lines[:-1]))
+        self.assertFalse(accepted([lines[1]] + lines[1:]))
+        self.assertFalse(accepted([f"'{names[0]}' depends on axioms: [custom]"] + lines[1:]))
+
+    def test_subdivision(self):
+        for p, q in product(range(1, 10), repeat=2):
+            d = p * q // gcd(p, q)
+            for a, b in product(range(p), range(q)):
+                expected = tuple(i for i in range(d) if i % p == a and i % q == b)
+                for obs in permutations(((p, (a - p,)), (q, (b,)))):
+                    self.assertEqual(t.compatible_offsets(obs), (d, expected))
+        self.assertEqual(t.compatible_offsets([]), (1, (0,)))
+        self.assertEqual(t.compatible_offsets([(3, ())]), (3, ()))
+        # Three sets have pairwise intersections. None survives all three.
+        choices = [(3, (0, 1)), (3, (1, 2)), (3, (2, 0))]
+        for part in combinations(choices, 2):
+            self.assertTrue(t.compatible_offsets(part)[1])
+        self.assertEqual(t.compatible_offsets(choices), (3, ()))
+
+    def test_seven_places(self):
+        left = [(a, counts(a)) for a in placements((3, 3, 3, 5, 4, 5, 5))]
+        right = [(b, counts(b)) for b in placements((5, 3, 3, 4, 3, 5, 5))]
+        self.assertEqual((len(left), len(right)), (81, 81))
+        rows = []
+        for (a, u), (b, v) in product(left, right):
+            diff = tuple(x - y for x, y in zip(u, v))
+            self.assertEqual((sum(diff[:9]), sum(diff[9:])), (4, 4))
+            # A change of population. Two occupants move to place 0, one
+            # from 3 and one from 4. Each keeps its section. All others stay.
+            fixed = all(a[i] == b[i] for i in (1, 2, 5, 6))
+            possible = fixed and all(
+                a[3][j] >= b[3][j] and a[4][j] >= b[4][j] and
+                b[0][j] - a[0][j] == a[3][j] - b[3][j] + a[4][j] - b[4][j]
+                for j in range(3))
+            rows.append((diff, (a, b), possible))
+        classes = t.audit_joint_correspondence(tuple(dict.fromkeys(d for d, _, _ in rows)),
+                                               rows, exhaustive=True)
+        self.assertEqual(len(classes), 729)
+        ties = [c for c in classes if c["cell"][0] == c["cell"][9] == 0]
+        self.assertEqual(len(ties), 60)
+        for c in classes:
+            self.assertEqual(len(c["for"]) + len(c["against"]), 9)
+            # The second population's relative translation is still free.
+            offsets = Counter((b[5].index(1) - a[5].index(1)) % 3
+                              for a, b in c["for"] + c["against"])
+            self.assertEqual(offsets, {0: 3, 1: 3, 2: 3})
+        # Independent count. In A choose a double section at 3, distinct
+        # from the double at 4, then move one from each. No choices in B remain.
+        moves = sum(sum(row[3][j] == 2 and row[4][j] == 1 for j in range(3))
+                    for row, _ in left)
+        self.assertEqual(sum(len(c["for"]) for c in classes), moves)
+        self.assertEqual(moves, 108)
+        self.assertEqual(Counter(c["status"] for c in classes), {"mixed": 36, "excluded": 693})
+        self.assertEqual(Counter(c["status"] for c in ties), {"excluded": 48, "mixed": 12})
+        self.assertEqual(sum(len(c["for"]) for c in ties), 36)
+        # Lift actual transitions. A fine slot can receive a moving person
+        # only if the slot is vacant at the destination.
+        for k in range(2, 6):
+            options = {n: tuple(map(frozenset, combinations(range(k), n))) for n in (1, 2)}
+            migrations = sum(len(src - dst) for src, dst in product(options[2], options[1]))
+            self.assertEqual(migrations, k * (k - 1)**2)
+            for c in ties:
+                for a, b in c["for"]:
+                    total = 1
+                    for j in range(3):
+                        changed = [i for i in range(7) if a[i][j] != b[i][j]]
+                        if changed:
+                            self.assertEqual(len(changed), 2)
+                            total *= migrations
+                        for i in range(7):
+                            if i not in changed:
+                                total *= len(options[a[i][j]])
+                    self.assertEqual(total, k**14 * comb(k, 2)**5 * (k-1)**4)
+
+    def test_inside_every_section(self):
+        for k in range(2, 9):
+            for r in range(3):
+                lifts = t.compatible_offsets(((3, (r,)), (3*k, range(3*k))))[1]
+                self.assertEqual(lifts, tuple(range(r, 3*k, 3)))
+                # All rotations inside each parent, compared with rotations
+                # preserving one common cyclic order through all parents.
+                local = {tuple((j + r) % 3 + 3 * ((j // 3 + shift[j % 3]) % k)
+                               for j in range(3*k)) for shift in product(range(k), repeat=3)}
+                global_maps = {tuple((j + x) % (3*k) for j in range(3*k)) for x in lifts}
+                self.assertEqual(len(local), k**3)
+                self.assertTrue(global_maps < local)
+            for pop in ((3, 3, 3, 5, 4, 5, 5), (5, 3, 3, 4, 3, 5, 5)):
+                for a in placements(pop):
+                    ways = 1
+                    for row in a:
+                        for value in row:
+                            ways *= len(tuple(combinations(range(k), value)))
+                    self.assertEqual(ways, k**14 * comb(k, 2)**7)
+            for m in range(2, 6):
+                # Distinct final slots need not have distinct parents.
+                kept = sum(x % k != y % k for x, y in combinations(range(k*m), 2))
+                self.assertEqual(kept, comb(k, 2) * m**2)
+                self.assertEqual(comb(k*m, 2) - kept, k * comb(m, 2))
+
+    def test_joint_exclusions(self):
+        # Every proper projection agrees. All the complete occurrences differ.
+        n = 11
+        words = list(product((0, 1), repeat=n))
+        parity = [set(w for w in words if sum(w) % 2 == b) for b in (0, 1)]
+        for j in range(n):
+            self.assertEqual(*({w[:j]+w[j+1:] for w in p} for p in parity))
+        for p, target in zip(parity, ("forced", "excluded")):
+            rows = [(w[:-1], w, w[-1] == sum(w[:-1]) % 2) for w in p]
+            verdicts = t.audit_joint_correspondence(list(product((0, 1), repeat=n-1)),
+                                                    rows, exhaustive=True)
+            self.assertEqual(Counter(c["status"] for c in verdicts), {target: 1024})
+        rows = [(0, "one", True), (0, "one", True), (False, "unread", None)]
+        cells = t.audit_joint_correspondence([0, False, 2], rows, exhaustive=True)
+        self.assertEqual([x["status"] for x in cells], ["forced", "unresolved", "unsupported"])
+        self.assertEqual(cells[0]["for"], ("one", "one"))
+        self.assertEqual(t.audit_joint_correspondence([0], rows[:2], exhaustive=False)[0]["status"],
+                         "unresolved")
+
+    def test_missing_evidence(self):
+        for value in (None, "FAIL", 0, 1, [], ()):
+            for good, bad in ((True, value), (value, False)):
+                result = t.audit_falsifier_non_vacuity(lambda x: x, good, {"other": bad})
+                self.assertFalse(result["is_non_vacuous_separator"])
+                self.assertEqual(result["verdict"], "INCOMPLETE_EVIDENCE")
+        with self.assertRaises(t.PRCTInputError):
+            t.audit_rankfree_bit_chart_ut6_ut7([])
+        with self.assertRaises(t.PRCTInputError):
+            t.audit_spectral_gap_ut8b(dyadic_times=(4, 4))
+        with self.assertRaises(t.PRCTInputError):
+            t.audit_typed_interpretation_atlas(["a", "b"], [{"u":"a","v":"b","map":int}]*2, {})
+        for word in (1920, ~1920):
+            report = t.audit_cylinder_tower_ut6(word, max_rank=3)
+            self.assertIsNone(report["stabilization_exact"])
+            self.assertFalse(report["all_exact"])
+            self.assertEqual(report["first_permanent_agreement_rank"], 2)
+        # Equal omitted contributions at two different scales cancel only together.
+        word = (1 << 3) | (1 << 7) | (1 << 11)
+        report = t.audit_cylinder_tower_ut6(word, max_rank=4)
+        self.assertEqual([r["matches_h_inf"] for r in report["levels"]], [True, False, True])
+        self.assertEqual(report["first_permanent_agreement_rank"], 4)

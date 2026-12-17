@@ -807,20 +807,18 @@ def _run_lean_verify() -> dict[str, Any]:
         }
     b_res = subprocess.run([lake_bin, "build"], cwd=str(lean_dir), env=env, capture_output=True, text=True, timeout=180)
     c_res = subprocess.run([lake_bin, "exe", "check"], cwd=str(lean_dir), env=env, capture_output=True, text=True, timeout=180)
-    combined = "\n".join([b_res.stdout, b_res.stderr, c_res.stdout, c_res.stderr])
-    seen_ax: list[str] = []
-    seen_set: set[str] = set()
-    for ln in combined.splitlines():
-        if "depends on axioms:" in ln or "does not depend on any axioms" in ln:
-            s_ln = ln.strip()
-            if s_ln not in seen_set:
-                seen_set.add(s_ln)
-                seen_ax.append(s_ln)
+    # Build logs may be cached and the executable's banner is just text.
+    # Ask Lean to elaborate the harness afresh and account for each declaration.
+    direct = subprocess.run([lake_bin, "env", "lean", "Main.lean"], cwd=str(lean_dir),
+                            env=env, capture_output=True, text=True, timeout=180)
+    combined = "\n".join([b_res.stdout, b_res.stderr, c_res.stdout, c_res.stderr,
+                          direct.stdout, direct.stderr])
+    evidence = _lean_evidence((lean_dir / "Main.lean").read_text(encoding="utf-8"), direct.stdout)
     c_lines = [ln.strip() for ln in c_res.stdout.splitlines() if ln.strip()]
     verdict_lines = [ln for ln in c_lines if "PRCTOne kernel:" in ln]
     verdict = verdict_lines[-1] if verdict_lines else (c_lines[-1] if c_lines else "")
     no_sorry = ("sorryAx" not in combined) and ("uses 'sorry'" not in combined)
-    ok = (b_res.returncode == 0) and (c_res.returncode == 0) and no_sorry and ("zero sorry" in verdict)
+    ok = b_res.returncode == c_res.returncode == direct.returncode == 0 and no_sorry and evidence["complete"]
     return {
         "status": "ALL_PASS" if ok else "FAILED",
         "all_exact": ok,
@@ -828,14 +826,38 @@ def _run_lean_verify() -> dict[str, Any]:
         "lake_bin": lake_bin,
         "build_returncode": b_res.returncode,
         "check_returncode": c_res.returncode,
-        "theorem_axiom_checks": len(seen_ax),
-        "no_sorry_confirmed": no_sorry,
+        "direct_returncode": direct.returncode,
+        "theorem_axiom_checks": len(evidence["lines"]),
+        "no_sorry_confirmed": ok,
+        "missing_declarations": evidence["missing"],
         "verdict": verdict,
-        "axiom_lines": seen_ax,
+        "axiom_lines": evidence["lines"],
     }
 
 
 _EMIT_MODE_CTX: ContextVar[tuple[bool, Optional[str]]] = ContextVar("_EMIT_MODE_CTX", default=(False, None))
+
+
+def _lean_evidence(harness: str, output: str) -> dict[str, Any]:
+    """Match names, multiplicities and dependencies in direct Lean output."""
+    name = r"(PRCTOne[.][A-Za-z0-9_']+)"
+    expected = Counter(re.findall(r"^#print axioms " + name + r"$", harness, re.M))
+    observed = Counter()
+    lines = []
+    approved = True
+    for line in output.splitlines():
+        match = re.fullmatch("'" + name + r"' (?:does not depend on any axioms|depends on axioms: \[([^\]]*)\])", line)
+        if match:
+            lines.append(line)
+            observed[match[1]] += 1
+            if match[2]:
+                approved &= set(match[2].split(", ")) <= {"propext", "Classical.choice", "Quot.sound"}
+    scope = re.search(r"^Checked dependencies of (\d+) PRCTOne theorems$", output, re.M)
+    extra = ("transport_negation_iff", "all_source_exclusions_iff")
+    complete = (approved and len(expected) == 74 and len(lines) == 74 and expected == observed
+                and scope is not None and int(scope[1]) >= 76
+                and all(f"PRCTOne.{n} " in output for n in extra))
+    return {"complete": complete, "missing": sorted((expected - observed).elements()), "lines": lines}
 
 
 def _emit(

@@ -1,6 +1,6 @@
 /-
   PRCTOne/UnboundedTessellation.lean
-  Formally proves the Unbounded Nonsymmetric Tessellation laws (UT0-UT8) and
+  Selected results for nonsymmetric tessellations, transport of exclusions and
   Implicatory Cartography unequal-window boundary-flux laws:
     1. `ut1_tree_root_telescoping`: arbitrary nonsymmetric planar binary tree root telescoping
        over ANY map `h : X -> Int` (no homomorphism hypothesis).
@@ -14,6 +14,51 @@
        for arbitrary finite binary contact windows.
 -/
 namespace PRCTOne
+
+/-- W can be a whole joint configuration including the choice of correspondence.
+    The target need share no participants or indexing with the original situation. -/
+def possibleAt {W Y : Type} (admitted : W → Y → Prop) (p : W → Prop) (y : Y) :=
+  ∃ w, admitted w y ∧ p w
+
+/-- Existential transport preserves this complement exactly on a supported
+    cell where no two admitted witnesses disagree about the condition. -/
+theorem transport_negation_iff {W Y : Type} (r : W → Y → Prop) (p : W → Prop) (y : Y) :
+    (possibleAt r (fun w => ¬ p w) y ↔ ¬ possibleAt r p y) ↔
+    (∃ w, r w y) ∧ (∀ a b, r a y → r b y → p a → p b) := by
+  classical
+  constructor
+  · intro law
+    constructor
+    · by_cases h : possibleAt r p y
+      · obtain ⟨w, hw, _⟩ := h
+        exact ⟨w, hw⟩
+      · obtain ⟨w, hw, _⟩ := law.mpr h
+        exact ⟨w, hw⟩
+    · intro a b ha hb pa
+      exact Classical.byContradiction fun nb => law.mp ⟨b, hb, nb⟩ ⟨a, ha, pa⟩
+  · rintro ⟨⟨w, hw⟩, agree⟩
+    constructor
+    · rintro ⟨b, hb, nb⟩ ⟨a, ha, pa⟩
+      exact nb (agree a b ha hb pa)
+    · intro none
+      exact ⟨w, hw, fun pw => none ⟨w, hw, pw⟩⟩
+
+/-- Agreement on *all* source predicates requires one source value, even if
+    its occurrences, alignments and continuations are numerous. -/
+theorem all_source_exclusions_iff {W X Y : Type} (r : W → Y → Prop)
+    (source : W → X) (y : Y) :
+    (∀ p : X → Prop, possibleAt r (fun w => ¬ p (source w)) y ↔
+                     ¬ possibleAt r (fun w => p (source w)) y) ↔
+    (∃ w, r w y) ∧ (∀ a b, r a y → r b y → source a = source b) := by
+  constructor
+  · intro law
+    refine ⟨((transport_negation_iff r (fun _ => True) y).mp (law (fun _ => True))).1, ?_⟩
+    intro a b ha hb
+    exact ((transport_negation_iff r (fun w => source a = source w) y).mp
+      (law (fun x => source a = x))).2 a b ha hb rfl
+  · rintro ⟨supported, unique⟩ p
+    apply (transport_negation_iff r (fun w => p (source w)) y).mpr
+    exact ⟨supported, fun a b ha hb pa => (unique a b ha hb) ▸ pa⟩
 
 /-- Free nonsymmetric planar binary tree `Tree_A(Sigma)` with operation labels `A` and raw leaves `X` (UT0). -/
 inductive RawTree (A X : Type) where

@@ -1,10 +1,9 @@
 """Unbounded Nonsymmetric Tessellation (UT0-UT8) & Implicatory Cartography (Q160, Asymmetric Windows, Open m-Way Striping).
 
-Replaces a fixed carrier, fixed rank, fixed generator graph, or preselected observation window
-as the parent construction. Raw nonsymmetric planar expressions (`RawLeaf` / `RawNode`) evaluate
-first without any observation argument; observations, finite code windows, ratios, and typed
-interpretation atlases act strictly on completed raw forms, gated by the Delayed-Observation
-Congruence Criterion (UT2).
+Planar expressions specify ordered binary operations. The correspondence audit
+also accepts simultaneous conditions of arbitrary arity. Neither a tree nor a
+common set of participants is required there. Its witnesses specify which
+configurations can actually occur together, including those the readings merge.
 
 Zero external dependencies; 100% exact `int` / `Fraction` arithmetic throughout.
 """
@@ -366,6 +365,8 @@ def audit_rankfree_bit_chart_ut6_ut7(
 ) -> dict[str, Any]:
     """Verify UT6 rank-free bit chart `H_inf`, `[7,4,3]` terminal cylinder, UT7 operation natures & UT2 failures."""
     vals = [exact_int(v, "value") for v in values]
+    if not vals:
+        raise PRCTInputError("no integer supplied for the operation checks")
 
     # 1. UT6.4: [7,4,3] Hamming syndrome IS the 7-bit terminal cylinder of H_inf
     window7_exact = True
@@ -531,7 +532,7 @@ def audit_spectral_gap_ut8b(
     if any(v < 0 for v in eigs):
         raise PRCTInputError("UT8b requires nonnegative spectrum eigenvalues >= 0")
     times = tuple(positive_int(t, "dyadic_time") for t in dyadic_times)
-    if len(times) < 2:
+    if len(set(times)) < 2:
         raise PRCTInputError("dyadic_times requires at least 2 distinct positive integer times")
 
     has_zero_mode = any(v == 0 for v in eigs)
@@ -540,8 +541,9 @@ def audit_spectral_gap_ut8b(
         raise PRCTInputError("UT8b requires at least one strictly positive eigenvalue (I - P_0 != 0)")
     delta = min(pos_eigs)
 
-    projected_norms = {t: Fraction(1, 1 << (t * delta)) for t in times}
-    raw_norms = {t: Fraction(1, 1 << (t * min(eigs))) for t in times}
+    # Compute each mode before comparing the observed ratio to the predicted gap.
+    projected_norms = {t: max(Fraction(1, 1 << (t * v)) for v in pos_eigs) for t in times}
+    raw_norms = {t: max(Fraction(1, 1 << (t * v)) for v in eigs) for t in times}
 
     pairwise_exact = True
     for i in range(len(times)):
@@ -574,12 +576,15 @@ def audit_cylinder_tower_ut6(
 ) -> dict[str, Any]:
     """UT6.4 unbounded projective cylinder tower `H_{2^r - 1}` (`r = 2..max_rank`) vs rank-free `H_inf`.
 
-    Checks, for every rank up to `max_rank`, that `[7,4,3]` (`r = 3`, 7 bits) is strictly one finite cylinder in the unbounded ladder
+    Checks the finite windows through max_rank. The seven-bit window belongs to the family
     `n_r = 2^r - 1` (`3, 7, 15, 31, 63, ...`):
       1. Every rank `r >= 2` is complement-blind (`XOR_{j=1}^{2^r-1} j == 0`).
       2. For any signed integer `word`, `h_inf_window(dev(word), 2^r - 1)` stabilizes identically to
-         `h_inf_rankfree(word)` at the exact first rank `r*` with `2^r* - 1 >= dev(word).bit_length()`.
-      3. Words exceeding 7 bits (e.g. `257`) break `[7,4,3]` while stabilizing cleanly at `r >= 4` (`15` bits).
+         `h_inf_rankfree(word)` once the entire support is present. Earlier agreement
+         can be permanent or temporary. Each omitted shell contributes its own XOR.
+      3. Word 257 loses bit 9 in seven positions. In contrast the four omitted
+         positions 8,9,10,11 in 1920 have XOR zero. Both claims include the
+         negative words given by bitwise complementation.
     """
     wv = exact_int(word, "word")
     mr = positive_int(max_rank, "max_rank")
@@ -616,18 +621,30 @@ def audit_cylinder_tower_ut6(
         })
 
     win7 = next(lv for lv in levels if lv["rank_r"] == 3)
+    # Beyond the support every shell is empty. Within it, permanent agreement
+    # starts just after the last shell with nonzero XOR, even beyond max_rank.
+    shell_changes: dict[int, int] = {}
+    for pos in range(1, dev_bits + 1):
+        if dev & (1 << (pos - 1)):
+            r = max(2, pos.bit_length())
+            shell_changes[r] = shell_changes.get(r, 0) ^ pos
+    permanent = max((r for r, change in shell_changes.items() if change), default=2)
+    covered = stabilization_rank is not None
     return {
         "word": wv,
         "deviation_word": dev,
         "deviation_bit_length": dev_bits,
         "h_inf_exact": target_h,
         "stabilization_rank_r": stabilization_rank,
+        "first_permanent_agreement_rank": permanent,
+        "nonempty_shell_changes": tuple(sorted(shell_changes.items())),
+        "full_support_reached": covered,
         "window7_matches_h_inf": win7["matches_h_inf"],
         "exceeds_7bit_cylinder": dev_bits > 7,
         "all_ranks_complement_blind": all_comp_blind,
-        "stabilization_exact": stabilization_monotone_exact and (stabilization_rank is not None if dev_bits <= (1 << mr) - 1 else True),
+        "stabilization_exact": stabilization_monotone_exact if covered else None,
         "levels": tuple(levels),
-        "all_exact": all_comp_blind and stabilization_monotone_exact,
+        "all_exact": all_comp_blind and stabilization_monotone_exact and covered,
     }
 
 
@@ -789,6 +806,78 @@ def check_early_collapse_trap(
 # =============================================================================
 
 
+def compatible_offsets(
+    observations: Iterable[tuple[int, Iterable[int]]],
+) -> tuple[int, tuple[int, ...]]:
+    """All cyclic offsets satisfying simultaneous restrictions at arbitrary widths.
+
+    Each width supplies its complete allowed set. Empty evidence leaves all
+    integers available. An empty allowed set excludes all of them. The returned
+    period is the common refinement, which need not be the least period.
+    """
+    period, allowed = 1, {0}
+    for width, choices in observations:
+        d = positive_int(width, "width")
+        local = {exact_int(c, "offset") % d for c in choices}
+        g = gcd(period, d)
+        step = d // g
+        inv = pow(period // g, -1, step) if step > 1 else 0
+        allowed = {
+            a + period * (((b - a) // g * inv) % step)
+            for a in allowed for b in local if (b - a) % g == 0
+        }
+        period *= step
+    return period, tuple(sorted(allowed))
+
+
+def audit_joint_correspondence(
+    cells: Sequence[Any],
+    witnesses: Iterable[tuple[Any, Any, Optional[bool]]],
+    *,
+    exhaustive: bool,
+) -> tuple[dict[str, Any], ...]:
+    """Transfer a condition along explicitly admitted joint occurrences.
+
+    Each row gives a target cell, the whole joint witness and the truth of the
+    condition there (None for an unavailable reading). Multiple rows can have
+    identical contents. Include the alignment itself when it varies. No join
+    of marginal tables supplies this relation. Exhaustiveness is a premise
+    supplied by the caller, never inferred from success on available rows.
+
+    On a complete relation, existence of a witness for the negation is the
+    negation of existence for the condition exactly at nonempty uniform cells.
+    A mixed cell has both witnesses. An unsupported cell has neither.
+    """
+    if type(exhaustive) is not bool:
+        raise PRCTInputError("declare whether the joint domain is exhaustive")
+    buckets: dict[Any, Any] = {}
+    for cell in cells:
+        key = typed_reading_key(cell)
+        if key in buckets:
+            raise PRCTInputError("duplicate target cell")
+        buckets[key] = (cell, [], [], [])
+    for cell, joint, value in witnesses:
+        key = typed_reading_key(cell)
+        if key not in buckets:
+            raise PRCTInputError("witness outside the declared target")
+        if value is not None and type(value) is not bool:
+            raise PRCTInputError("a condition requires True, False or None")
+        buckets[key][1 if value is True else 2 if value is False else 3].append(joint)
+    result = []
+    for cell, yes, no, unknown in buckets.values():
+        if yes and no:
+            state = "mixed"
+        elif unknown or not exhaustive:
+            state = "unresolved"
+        elif not (yes or no):
+            state = "unsupported"
+        else:
+            state = "forced" if yes else "excluded"
+        result.append({"cell": cell, "status": state, "exhaustive": exhaustive,
+                       "for": tuple(yes), "against": tuple(no), "unknown": tuple(unknown)})
+    return tuple(result)
+
+
 def audit_typed_interpretation_atlas(
     vertices: Sequence[str],
     edges: Sequence[Mapping[str, Any]],
@@ -806,8 +895,8 @@ def audit_typed_interpretation_atlas(
          enlarged kernel fibers `Eq(q) <= Eq(f)`) instead of collapsing to a single pass/fail bit.
     """
     v_set = set(vertices)
-    if not v_set:
-        raise PRCTInputError("vertices must be non-empty")
+    if not v_set or len(v_set) != len(vertices):
+        raise PRCTInputError("vertices must be non-empty and distinct")
 
     adj_undir: dict[str, list[tuple[str, int, int]]] = defaultdict(list)
     for idx, e in enumerate(edges):
@@ -866,15 +955,17 @@ def audit_typed_interpretation_atlas(
     parallel_pairs_checked = 0
     all_parallel_agree = True
 
+    untested = []
     for u in vertices:
         u_samples = list(samples_by_vertex.get(u, ()))
-        if not u_samples:
-            continue
         for v in vertices:
             if u == v:
                 continue
             paths = _find_directed_paths(u, v, max_len=len(vertices))
             if len(paths) < 2:
+                continue
+            if not u_samples:
+                untested.append((u, v))
                 continue
             p0 = paths[0]
             for pk in paths[1:]:
@@ -963,12 +1054,15 @@ def audit_typed_interpretation_atlas(
                     "collision_witness": witness,
                 })
 
+    if all_parallel_agree and (not parallel_pairs_checked or untested):
+        raise PRCTInputError(f"parallel-route agreement untested: {parallel_pairs_checked} comparisons, missing {untested}")
     return {
         "vertex_count": len(vertices),
         "edge_count": len(edges),
         "components": components,
         "fundamental_cycle_rank": cycle_rank,
         "parallel_route_pairs_checked": parallel_pairs_checked,
+        "untested_parallel_routes": tuple(untested),
         "path_independent": all_parallel_agree,
         "discrepancy_vector": tuple(discrepancies),
         "edge_kernel_audits": tuple(edge_kernel_audits),
@@ -1397,8 +1491,16 @@ def audit_unbounded_tessellation_and_cartography() -> dict[str, Any]:
     strip4_twin = [row + [1] for row in strip4]
     c09_twin = audit_open_mway_interference_striping(strip4_twin, target_values=["t0", "t1", "t2", "t3", "t4", "t5"])
 
+    # The two refinements share a three-section reading. The joint restrictions
+    # on the six-section and nine-section readings still matter at width 18.
+    relative = compatible_offsets(((6, (1, 4)), (9, (1, 4, 7))))
+    joint = audit_joint_correspondence(
+        (0, 1, 2), ((x % 3, x, x % 6 == 1) for x in relative[1]), exhaustive=True)
     all_exact = (
         ut1["ut1_exact"]
+        and relative == (18, (1, 4, 7, 10, 13, 16))
+        and joint[1]["for"] == (1, 7, 13) and joint[1]["against"] == (4, 10, 16)
+        and tuple(row["status"] for row in joint) == ("unsupported", "mixed", "unsupported")
         and ut2_xor["congruence_holds_on_samples"]
         and not ut2_add["congruence_holds_on_samples"]
         and not ut2_quant["congruence_holds_on_samples"]
@@ -1453,6 +1555,7 @@ def audit_unbounded_tessellation_and_cartography() -> dict[str, Any]:
         "ut5_terminal_ratios": ut5,
         "ut6_ut7_rankfree_chart": ut67,
         "ut6_cylinder_tower": ut6_tower,
+        "joint_offsets": joint,
         "ut8_germ_order": ut8,
         "ut8b_spectral_gap": ut8b,
         "q160_typed_atlas": {"commuting_diamond": atlas_ok, "noncommuting_twin": atlas_bad},
@@ -1720,16 +1823,25 @@ def audit_falsifier_non_vacuity(
     """
     if not isinstance(adversarial_twins, Mapping) or not adversarial_twins:
         raise PRCTInputError("adversarial_twins must be a non-empty mapping {twin_name: broken_input}")
-    clean_ok = bool(check_fn(clean_input))
+    clean_result = check_fn(clean_input)
+    clean_ok = clean_result is True
     separated: list[str] = []
     rubber_stamped: list[str] = []
+    unanswered: list[str] = []
     for name, twin_val in adversarial_twins.items():
-        if bool(check_fn(twin_val)):
-            rubber_stamped.append(str(name))
+        if not isinstance(name, str):
+            raise PRCTInputError("use distinct string names for the controls")
+        answer = check_fn(twin_val)
+        if answer is True:
+            rubber_stamped.append(name)
+        elif answer is False:
+            separated.append(name)
         else:
-            separated.append(str(name))
+            unanswered.append(name)
     total_twins = len(adversarial_twins)
-    if not clean_ok:
+    if type(clean_result) is not bool or unanswered:
+        verdict = "INCOMPLETE_EVIDENCE"
+    elif not clean_ok:
         verdict = "CLEAN_REJECTED"
     elif rubber_stamped:
         verdict = "HALL_OF_MIRRORS_VACUOUS"
@@ -1738,6 +1850,8 @@ def audit_falsifier_non_vacuity(
     return {
         "verdict": verdict,
         "clean_passed": clean_ok,
+        "clean_decided": type(clean_result) is bool,
+        "unanswered_twins": tuple(unanswered),
         "separated_twins": tuple(separated),
         "rubber_stamped_twins": tuple(rubber_stamped),
         "separation_ratio": Fraction(len(separated), total_twins),
@@ -1804,6 +1918,9 @@ def audit_anti_hall_of_mirrors() -> dict[str, Any]:
     )
 
     # Pillar 4: Self-echo token loop escape + external scope enlargement anchor
+    incomplete = audit_falsifier_non_vacuity(
+        lambda x: x, True, {"negative": False, "absent": None, "text": "FAIL", "numeric": 0}
+    )
     loop_escape = SubstrateWitness4Polarity.fracture_decode_guard(
         [1, 2, 1, 2, 1, 2], [5, 10, 2, 1], enable_fracture=True
     )
@@ -1831,6 +1948,9 @@ def audit_anti_hall_of_mirrors() -> dict[str, Any]:
         and len(vacuous_gate["rubber_stamped_twins"]) == 2
         and separating_gate["verdict"] == "SEPARATING"
         and separating_gate["separation_ratio"] == Fraction(1, 1)
+        and incomplete["verdict"] == "INCOMPLETE_EVIDENCE"
+        and incomplete["separated_twins"] == ("negative",)
+        and incomplete["unanswered_twins"] == ("absent", "text", "numeric")
         and loop_escape["fractured"] is True
         and loop_escape["chosen"] == 0
         and scope_anchor["enlargement_breaks_determination"] is True
@@ -1842,6 +1962,7 @@ def audit_anti_hall_of_mirrors() -> dict[str, Any]:
         "pillar_2_congruent_control": drift_clean,
         "pillar_3_vacuous_mirror_caught": vacuous_gate,
         "pillar_3_separating_check_certified": separating_gate,
+        "pillar_3_incomplete": incomplete,
         "pillar_4_echo_loop_escape": loop_escape,
         "pillar_4_scope_enlargement_anchor": scope_anchor,
         "all_exact": all_exact,
@@ -2129,6 +2250,7 @@ __all__ = [
     "audit_asymmetric_window_resolution",
     "audit_cylinder_tower_ut6",
     "audit_falsifier_non_vacuity",
+    "audit_joint_correspondence",
     "audit_open_mway_interference_striping",
     "audit_operating_operators",
     "audit_rankfree_bit_chart_ut6_ut7",
@@ -2142,6 +2264,7 @@ __all__ = [
     "check_delayed_observation_congruence",
     "check_early_collapse_trap",
     "compare_reassociation_chords",
+    "compatible_offsets",
     "detect_downstream_consensus_mirage",
     "deviation_word",
     "enumerate_reassociation_fan_ut3",
