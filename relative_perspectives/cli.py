@@ -873,14 +873,15 @@ def _lean_evidence(harness: str, output: str) -> dict[str, Any]:
             observed[match[1]] += 1
             if match[2]:
                 approved &= set(match[2].split(", ")) <= {"propext", "Classical.choice", "Quot.sound"}
-    scope = re.search(r"^Checked dependencies of (\d+) PRCTOne theorems$", output, re.M)
+    scopes = re.findall(r"^Checked dependencies of (\d+) PRCTOne theorems$", output, re.M)
     extra = ("transport_negation_iff", "all_source_exclusions_iff",
-             "relative_parity_iff", "mixed_refinement", "replay_residual", "carry_return")
+             "relative_parity_iff", "mixed_refinement", "replay_residual", "carry_return",
+             "joint_exclusion", "transfer_collision", "transfer_obstruction")
     declared = Counter(re.findall(r"^#check " + name + r"$", harness, re.M))
     headers = Counter(re.findall(r"^" + name + r" (?=[({])", output, re.M))
     required = Counter("PRCTOne." + n for n in extra)
     complete = (approved and len(expected) == 74 and len(lines) == 74 and expected == observed
-                and scope is not None and int(scope[1]) >= 74 + len(extra)
+                and len(scopes) == 1 and int(scopes[0]) >= 74 + len(extra)
                 and declared == required == headers)
     return {"complete": complete, "missing": sorted((expected - observed).elements()), "lines": lines}
 

@@ -90,6 +90,28 @@ def h_inf_rankfree(x: int) -> int:
     return out
 
 
+def h_inf_crossings(u: int, v: int) -> dict[int, tuple[int, int]]:
+    """Exponent -> (signed count, XOR per crossing). Keep even zero effects.
+
+    Nonzero boundaries are partitioned by exact 2-adic valuation. Key -1
+    denotes the sign change at zero. Include the larger value only.
+    """
+    if type(u) is not int or type(v) is not int:
+        raise TypeError("integer addresses required")
+    out = {}
+    if (u < 0) != (v < 0):
+        out[-1] = (1 if v > u else -1, 0)
+    change = 0
+    for k in range(max(abs(u),abs(v)).bit_length()):
+        change ^= k+1
+        offset = 1 << k
+        width = 2*offset
+        count = (v-offset)//width - (u-offset)//width
+        if count:
+            out[k] = (count, change)
+    return out
+
+
 def h_inf_window(w: int, nbits: int) -> int:
     """Terminal finite cylinder of `H_inf` restricted to `nbits` bits (`columns = binary(1..nbits)`, UT6.4)."""
     wv = exact_int(w, "w")

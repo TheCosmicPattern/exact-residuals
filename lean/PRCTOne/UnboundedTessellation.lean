@@ -15,6 +15,40 @@
 -/
 namespace PRCTOne
 
+/-- A report may retain any family of facts on a whole occurrence.
+    Even for infinitely many facts, negating existence of a common witness
+    differs from excluding an individual fact on every witness. -/
+theorem joint_exclusion {W I : Type} (adm : W → Prop) (p : I → W → Prop) :
+    (¬ ∃ w, adm w ∧ ∀ i, p i w) ↔ ∀ w, adm w → ∃ i, ¬ p i w := by
+  classical
+  constructor
+  · intro absent w hw
+    exact Classical.byContradiction fun none =>
+      absent ⟨w, hw, fun i => Classical.byContradiction fun hi => none ⟨i, hi⟩⟩
+  · rintro exclude ⟨w, hw, all⟩
+    obtain ⟨i, hi⟩ := exclude w hw
+    exact hi (all i)
+
+/-- Shortcut map on all integers. A transfer is the signed amount removed. -/
+def shortcutZ (x : Int) : Int := if x % 2 = 0 then x / 2 else (3*x+1)/2
+def transferZ (x : Int) : Int := x - shortcutZ x
+
+/-- Exact collision criterion, including the full exceptional set. -/
+theorem transfer_collision (x y : Int) :
+    (transferZ x = transferZ y ∧ transferZ (shortcutZ x) = transferZ (shortcutZ y)) ↔
+      x = y ∨ (x = 0 ∧ y = -1) ∨ (x = -1 ∧ y = 0) := by
+  unfold transferZ shortcutZ
+  repeat' split
+  all_goals omega
+
+/-- Separate existence of each stretch cannot replace the common state. -/
+theorem transfer_obstruction (x : Int) :
+    transferZ x = 5 → transferZ (shortcutZ x) = -3 →
+    transferZ (shortcutZ (shortcutZ x)) = 4 := by
+  unfold transferZ shortcutZ
+  repeat' split
+  all_goals omega
+
 /-- W can be a whole joint configuration including the choice of correspondence.
     The target need share no participants or indexing with the original situation. -/
 def possibleAt {W Y : Type} (admitted : W → Y → Prop) (p : W → Prop) (y : Y) :=

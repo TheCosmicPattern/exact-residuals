@@ -26,6 +26,37 @@ def counts(rows):
 
 
 class Correspondence(unittest.TestCase):
+    def test_signed_crossings(self):
+        H = t.h_inf_rankfree
+        for u,v in product(range(-34,35), repeat=2):
+            direct = Counter()
+            for n in range(min(u,v)+1,max(u,v)+1):
+                k = (n & -n).bit_length()-1
+                direct[k] += 1 if v>u else -1
+            rows = t.h_inf_crossings(u,v)
+            self.assertEqual({k:a for k,(a,b) in rows.items()},dict(direct))
+            change = 0
+            for k,(count,delta) in rows.items():
+                self.assertEqual(delta==0,k==-1 or k%4==2)
+                if count%2:
+                    change ^= delta
+            self.assertEqual(change,H(u)^H(v))
+        self.assertEqual(t.h_inf_crossings(3,4),{2:(1,0)})
+        self.assertEqual(t.h_inf_crossings(0,-1),{-1:(-1,0)})
+        for k in range(130):
+            n = -(1<<k)
+            self.assertEqual(t.h_inf_crossings(n-1,n),{k:(1,H(n)^H(-n))})
+        def defect(*xs):
+            value = H(sum(xs))
+            for x in xs:
+                value ^= H(x)
+            return value
+        self.assertEqual((defect(1,3),defect(4,5)),(1,4))
+        self.assertEqual((defect(3,5),defect(1,8)),(5,0))
+        self.assertEqual(defect(1,3,5),5)
+        with self.assertRaises(TypeError):
+            t.h_inf_crossings(1.5,2)
+
     def test_proof_evidence(self):
         from relative_perspectives.cli import _run_lean_verify
         from unittest.mock import patch
@@ -52,23 +83,27 @@ class Correspondence(unittest.TestCase):
         names = re.findall(r"^#print axioms (\S+)$", harness, re.M)
         self.assertEqual(len(set(names)), 74)
         lines = [f"'{n}' does not depend on any axioms" for n in names]
-        lines.extend(("Checked dependencies of 80 PRCTOne theorems",
+        lines.extend(("Checked dependencies of 83 PRCTOne theorems",
                       "PRCTOne.transport_negation_iff {W Y : Type}",
                       "PRCTOne.all_source_exclusions_iff {W X Y : Type}",
                       "PRCTOne.relative_parity_iff {I : Type}",
                       "PRCTOne.mixed_refinement {W : Type}",
                       "PRCTOne.replay_residual {w : Nat}",
-                      "PRCTOne.carry_return (r d t : Bool)"))
+                      "PRCTOne.carry_return (r d t : Bool)",
+                      "PRCTOne.joint_exclusion {W I : Type}",
+                      "PRCTOne.transfer_collision (x y : Int)",
+                      "PRCTOne.transfer_obstruction (x : Int)"))
 
         def accepted(records):
             return _lean_evidence(harness, "\n".join(records))["complete"]
 
         self.assertTrue(accepted(lines))
-        for i in range(1, 7):
+        for i in range(1, 11):
             forged = list(lines)
             forged[-i] = "skipped " + forged[-i]
             self.assertFalse(accepted(forged))
             self.assertFalse(accepted(lines + [lines[-i]]))
+        self.assertFalse(accepted(lines[:74]+["Checked dependencies of 82 PRCTOne theorems"]+lines[75:]))
         self.assertFalse(accepted(["74 core theorems verified (zero sorry, standard axioms only)."]))
         self.assertFalse(accepted(lines[:-1]))
         self.assertFalse(accepted([lines[1]] + lines[1:]))

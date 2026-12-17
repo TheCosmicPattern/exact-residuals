@@ -748,6 +748,34 @@ counts occurrences by occupied and vacant names. Indeed a single occurrence supp
 
 One can keep the names themselves. Give each name $i$ its own variables $x_i,y_i$ in the same proof. Each occurrence contributes the product of $x_i$ on its support and $y_i$ off it. The coefficient of that product counts the occurrences with exactly that support. Identifying all the $x_i$ and all the $y_i$ preserves the distribution of sizes but can merge different placements. Different histories on the same support contribute to the same coefficient even with the names retained.
 
+#### What survives when a contribution is subdivided?
+
+In the sum 3 let $a_i$ mark the name holding the units bit and $b_i$ the name holding the twos bit. The four assignments contribute
+
+$$a_1 b_1 + a_1 b_2 + a_2 b_1 + a_2 b_2.$$
+
+The middle terms distinguish 1 + 2 from 2 + 1. The outer terms have a vacancy. Requiring different names gives a binomial. Excluding only the last assignment gives a trinomial. A specified assignment gives a monomial. Multiplication of the unrestricted sums would put the excluded term back. Attach the occupancy and vacancy factors above to **each actual assignment** before collecting terms.
+
+More generally let $W$ contain the admitted occurrences, including which subdivisions belong together. Each place $j$ has a value $d_j(w)$ wherever specified. For finite complete records use one factor $z_{j,d_j(w)}$ per place in the term for $w$. Coefficients count multiplicities. A joint exclusion removes exactly the terms with no admissible witness. If an absence itself is known, give it its own value. Unknown data require the compatible extensions and their actual conditions. Where those extensions have no given multiplicities there is no warrant for equal weights. For an unbounded family, ask which finite specifications have a **common** witness in $W$. Agreement on all finite restrictions need not imply that an infinite assignment occurs. Every finite set of ones can occur in a finite-support binary sequence, yet the all-ones sequence cannot.
+
+For any retained data, an extra label for a requested distinction must distinguish all its possible values **within the same data**. On finite records the largest such count is necessary and sufficient, since labels can be reused across different data. Each additional shared condition can reduce this minimum by removing incompatible rows. Adding unrelated candidate readings to a table does nothing until there is evidence for their values.
+
+#### When does a signed crossing disappear?
+
+The existing function `h_inf_rankfree` takes the exclusive OR of the one-based positions of bits different from the eventual sign bit. Write this value as $H(n)$. Bitwise complement preserves $H$, so $H(-n)=H(n-1)$. The change across the integer boundary at $n$ is therefore also the discrepancy under arithmetic negation.
+
+For $n\ne0$ let $k$ be the exponent of 2 in $|n|$. The carry changes exactly the first $k+1$ bits, with the same sign extension on both sides. Thus
+
+$$H(n)\mathbin{\mathrm{xor}} H(-n) = 1\mathbin{\mathrm{xor}} 2\mathbin{\mathrm{xor}}\cdots\mathbin{\mathrm{xor}}(k+1).$$
+
+Four consecutive positions starting at a multiple of four cancel. The displayed value vanishes exactly for $k\equiv2\pmod4$. The boundary at zero is exceptional. All bits switch from ones to zeros, including the tail. Both deviation sets are empty. At 4 the tail stays fixed and three changes cancel. In a return across 4 the actual crossings still occur even though each is invisible to $H$.
+
+This gives a calculation on the [same steps as Figure 1](https://github.com/TheCosmicPattern/collatz/blob/c82c9c4c609ee9aa58ae2110ea95461446efccb0/manuscript/figures/F1_seam_cascade.svg). Across any integer displacement take the exclusive OR of these boundary changes. Interior values cancel, leaving $H(u)\mathbin{\mathrm{xor}}H(v)$. The nonzero boundaries with exponent $k$ form exactly the offset $2^k$ at width $2^{k+1}$. Hence the parity of their signed count, weighted by the displayed XOR, supplies their whole contribution. This works at every scale and for every finite collection of steps. Reversal changes the signs of the counts while preserving their parity. A zero discrepancy can reflect a stationary step, invisible individual crossings or cancellation across different scales. No hypothetical intermediate Collatz iterates enter this calculation.
+
+Retaining the tree of contributions matters too. At an addition with inputs $a,b$, record $H(a)\mathbin{\mathrm{xor}} H(b)\mathbin{\mathrm{xor}} H(a+b)$. On $(1+3)+5$ the internal records are 1 and 4. On $1+(3+5)$ they are 5 and 0. Both combine to 5. The root is 9 in each case. Each internal value cancels once as an output and once as an input. This explains exactly what an aggregate loses. The argument works with any number of inputs per node. At a shared node count every incidence, since a value cancels only with even multiplicity.
+
+For the signed transfer $h=x-T(x)$, 5 followed by −3 requires the intermediate integer 5. The continuation −3 followed by 1 requires −6 there. Both local records exist. Their proposed overlap fails. The proof of [the exact overlap length](https://github.com/TheCosmicPattern/collatz/blob/c82c9c4c609ee9aa58ae2110ea95461446efccb0/arxiv_submission/Collatz_Residual.tex) uses the shortcut rule. The [Lean file](../lean/PRCTOne/UnboundedTessellation.lean) checks the collision law for all integers, this incompatible continuation and the exclusion criterion for arbitrary families. The latter says that for every admitted occurrence some required condition fails. Which condition fails can depend on the occurrence.
+
 For the unrestricted digits, $F(S)$ is the product over columns of the coefficients of $u^{t_j}$ in $(1+u+\cdots+u^{b-1})^{|S|}$. In the binary example with totals 1 and 1 the polynomial is $2xy+2x^2$. Require the occupied bits to share a name and it becomes $2xy$. Require distinct names and it becomes $2x^2$. Both restricted families give each bit to either name equally often. They still have the same carries. What differs is the incidence of the exclusions. The [independent test](../tests/test_correspondence.py) compares full assignments, coefficients and the correspondence routine on the same occurrences.
 
 #### Which carry distinguishes the common flip?
