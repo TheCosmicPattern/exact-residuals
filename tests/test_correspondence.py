@@ -62,6 +62,62 @@ class Correspondence(unittest.TestCase):
             self.assertTrue(t.compatible_offsets(part)[1])
         self.assertEqual(t.compatible_offsets(choices), (3, ()))
 
+    def test_every_proper_subdivision(self):
+        def project(load, d):
+            return tuple(sum(load[i::d]) for i in range(d))
+
+        for n in range(1, 65):
+            divisors = [d for d in range(1, n) if n % d == 0]
+            rows = list(t.subdivision_contrasts(n))
+            keys = {x for x, _ in rows}
+            self.assertEqual(len(keys), sum(gcd(i, n) == 1 for i in range(n)))
+            self.assertEqual(len(keys), len(rows))
+            if n > 1:
+                balanced = sum(all(i % d != j % d for d in divisors if d > 1)
+                               for i, j in combinations(range(n), 2))
+                self.assertEqual(2*balanced, n*len(rows))
+            for x, delta in rows:
+                self.assertEqual(set(delta) & keys, {x})
+                self.assertEqual(delta[x], 1)
+                vector = tuple(delta.get(i, 0) for i in range(n))
+                for d in divisors:
+                    self.assertEqual(project(vector, d), (0,)*d)
+            # Independent invisible change. Multiplication by any unit
+            # permutes all proper margins. A translated change is still invisible.
+            for step in range(1, n+1):
+                if gcd(step, n) != 1:
+                    continue
+                target = [0]*n
+                for x, delta in rows:
+                    for i, v in delta.items():
+                        target[(step*i+1) % n] += v*(x+1)
+                actual = [0]*n
+                for x, delta in rows:
+                    for i, v in delta.items():
+                        actual[i] += target[x]*v
+                self.assertEqual(actual, target)
+
+        gaps = set(range(10)) - {10*i//7 for i in range(7)}
+        alternatives = []
+        for positions in combinations(range(10), 3):
+            if all(Counter(x % d for x in positions) == Counter(x % d for x in gaps)
+                   for d in (1, 2, 5)):
+                alternatives.append(positions)
+        self.assertEqual(alternatives, [(1, 3, 4), (1, 8, 9), (3, 6, 9)])
+        for positions in alternatives:
+            load = [int(i in positions)-int(i in gaps) for i in range(10)]
+            for x, delta in t.subdivision_contrasts(10):
+                weight = load[x]
+                for i, v in delta.items():
+                    load[i] -= weight*v
+            self.assertEqual(load, [0]*10)
+        # Six independent prime directions participate in a single contrast.
+        _, delta = next(t.subdivision_contrasts(2*3*5*7*11*13))
+        self.assertEqual(Counter(delta.values()), {-1:32, 1:32})
+        for bad in (0, -1, True):
+            with self.assertRaises(t.PRCTInputError):
+                list(t.subdivision_contrasts(bad))
+
     def test_seven_places(self):
         left = [(a, counts(a)) for a in placements((3, 3, 3, 5, 4, 5, 5))]
         right = [(b, counts(b)) for b in placements((5, 3, 3, 4, 3, 5, 5))]

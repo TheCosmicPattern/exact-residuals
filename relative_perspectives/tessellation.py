@@ -806,6 +806,39 @@ def check_early_collapse_trap(
 # =============================================================================
 
 
+def subdivision_contrasts(width: int) -> Iterable[tuple[int, dict[int, int]]]:
+    """Integral basis invisible under reduction to every proper divisor.
+
+    A signed change of counts is given as {position: change}. At its
+    distinguished position the coefficient is one and all other basis
+    elements vanish. This is a coordinate choice for reconstruction.
+    Nonnegativity, balance and incidences beyond counts require separate tests.
+    """
+    n = positive_int(width, "width")
+    remaining, p = n, 2
+    factors = []
+    while p*p <= remaining:
+        q = 1
+        while remaining % p == 0:
+            q *= p
+            remaining //= p
+        if q > 1:
+            factors.append((p, q))
+        p += 1
+    if remaining > 1:
+        factors.append((remaining, remaining))
+    # Moving by n/p changes only the highest base-p digit modulo q = p**e.
+    axes = [(p, q//p, (n//p)*pow(n//q, -1, p)) for p, q in factors]
+    for x in range(n):
+        moves = [(x//unit % p)*stride for p, unit, stride in axes]
+        if 0 in moves:
+            continue
+        change = {x: 1}
+        for move in moves:
+            change.update({(i-move) % n: -sign for i, sign in change.items()})
+        yield x, change
+
+
 def compatible_offsets(
     observations: Iterable[tuple[int, Iterable[int]]],
 ) -> tuple[int, tuple[int, ...]]:
