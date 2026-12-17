@@ -762,11 +762,27 @@ For any retained data, an extra label for a requested distinction must distingui
 
 #### Can the return distinguish motion?
 
-In the [string experiment](https://github.com/TheCosmicPattern/dossiers/blob/main/RESIDUAL_TRANSPORT_AND_FIELD_OF_FIELDS_BRIDGE.md#what-if-the-string-is-already-moving) let $g$ be initial velocity and $h$ the initial slope times wave speed. First arrivals at the left give $g+h$. What remains observable of $g-h$ depends on the whole receiving system, including the supports.
+In the [string experiment](https://github.com/TheCosmicPattern/dossiers/blob/main/RESIDUAL_TRANSPORT_AND_FIELD_OF_FIELDS_BRIDGE.md#what-if-the-string-is-already-moving) let $g$ be initial velocity and $h$ the initial slope times wave speed. The joint conditions at opposite ends for the same release position are $X=g+h$ and $Y=g-h$, each at its own arrival time. Either can vanish throughout the first transit of a moving release.
 
 For unrestricted rational profiles on any set, retain $g+h$ and any joint observation $Q(g-h)$. Both profiles are recoverable exactly when $Q$ is injective. Sufficiency follows by addition and subtraction. For necessity realize every $b$ at the same first arrival zero by taking $g=b/2$ and $h=-b/2$. With restricted shapes, boundary heights or shared calibration, apply the test only among profiles compatible with the **same** first arrival. If the instrument depends on it too, use its actual observation law there.
 
-The [Lean proof](../lean/PRCTOne/UnboundedTessellation.lean) checks the unrestricted criterion, the exact silent-return condition for a damper and the power identity on each junction branch. It assumes the stated algebraic laws. The propagation argument, alignment in time and physical assumptions are in the linked derivation.
+#### What is distinct without an observable reference?
+
+Suppose the same unknown shift applies at all places in each context. It can vary freely across contexts. Write $c(i)$ for the context of occurrence $i$. The complete record of within-context displacements has precisely the following ambiguity, with no ordering or number of places prescribed.
+
+$$\big[\forall i,j\quad c(i)=c(j)\ \Longrightarrow\ y_i-y_j=x_i-x_j\big]
+\quad\Longleftrightarrow\quad
+\big[\exists b\quad\forall i\quad y_i=x_i+b(c(i))\big].$$
+
+Indeed $y_i-x_i$ is constant throughout each occupied context. No value on an empty context matters. If only some comparisons exist, use the connected components of the actual comparisons. If admissibility couples the contexts, retain exactly the shifts consistent with **all** those conditions. For example three reports of zero difference permit a common change at all three places. A known sum fixes that change over the rationals. Over integers modulo three, it never does.
+
+At a string junction let $A,B$ be the incoming and outgoing means weighted by impedance, $V$ the shared velocity and $d$ the ratio of damping to total impedance. With readings $X=A+b$ and $Y=B+b$,
+
+$$\frac{X-Y}{2}=dV,\qquad \frac{X+Y}{2}=V+b.$$
+
+At a match $d=1$, the true outgoing mean vanishes and the difference still contains signed velocity. Declaring each channel independently adjustable would erase this information. Treating the reported zero as a physical zero would add a calibration never supplied.
+
+The [Lean proofs](../lean/PRCTOne/UnboundedTessellation.lean) cover the unrestricted release criterion, silent return, branch power, the shared reference equivalence and junction algebra over rational values. The [changing reference calculation](https://github.com/TheCosmicPattern/dossiers/blob/main/RESIDUAL_TRANSPORT_AND_FIELD_OF_FIELDS_BRIDGE.md#what-if-the-recording-reference-moves) treats the continuous heating law and missing observations separately.
 
 #### When does a signed crossing disappear?
 
@@ -826,7 +842,7 @@ The [implementation](../relative_perspectives/tessellation.py) returns the signe
 
 Build, execution and fresh elaboration have distinct clocks. The local verifier accepts positive second budgets in `PRCT_LEAN_BUILD_SECONDS`, `PRCT_LEAN_EXE_SECONDS` and `PRCT_LEAN_ENV_SECONDS` respectively, each defaulting to 180. An interruption returns INCOMPLETE with elapsed time, finished stages and partial output. A partial report cannot discharge a declaration. After an interruption rerun on the same revision with the affected budget adjusted. The complete report must still match every declaration even when the order of output changes.
 
-Run `python3 -B -m relative_perspectives verify --lean` from the checkout. The [harness](../lean/Main.lean) requests individual axiom reports for the 74 historical results below and for `release_observability`, `silent_return` and `junction_power`. The build also checks dependencies across the namespace. Nine additional declarations cover transport, exclusions, refinement, carry, replay and signed transfers. The source inventory counts named requests. A package without the harness reports that count as unavailable. The least-degree argument above remains a written proof with finite checks.
+Run `python3 -B -m relative_perspectives verify --lean` from the checkout. The [harness](../lean/Main.lean) requests individual axiom reports for the 74 historical results below and for `release_observability`, `silent_return` and `junction_power`. Eleven additional type checks cover transport, exclusions, refinement, carry, replay, signed transfers, `shared_reference` and `junction_contrast`. The namespace audit checks the dependencies of all of them. The source inventory counts named axiom requests. A package without the harness reports that count as unavailable. The least-degree argument above remains a written proof with finite checks.
 - [`ObservationPacket.lean`](../lean/PRCTOne/ObservationPacket.lean): `packet_additive_recompose`, `packet_xor_recompose`, `lens844_section_shift_recompose`, `packet_chain_two_step`, `closure_k_step_conservation`, `defect_product_two_step`
 - [`TablesClosure.lean`](../lean/PRCTOne/TablesClosure.lean): `polarized_pair_consistent_iff_eq`, `hamming7_pos_and_hallucinates_witness`
 - [`ModNotCollatz.lean`](../lean/PRCTOne/ModNotCollatz.lean): `modNot_involutive`, `modNot_16_eq_xor`, `modNot_24_neq_xor31`, `collatz_commutator_identity`, `collatz_q1_unique_commuting`, `collatz_q3_obstruction_witness`

@@ -83,7 +83,7 @@ class Correspondence(unittest.TestCase):
         names = re.findall(r"^#print axioms (\S+)$", harness, re.M)
         self.assertEqual(len(set(names)), 77)
         lines = [f"'{n}' does not depend on any axioms" for n in names]
-        lines.extend(("Checked dependencies of 86 PRCTOne theorems",
+        lines.extend(("Checked dependencies of 88 PRCTOne theorems",
                       "PRCTOne.transport_negation_iff {W Y : Type}",
                       "PRCTOne.all_source_exclusions_iff {W X Y : Type}",
                       "PRCTOne.relative_parity_iff {I : Type}",
@@ -92,19 +92,22 @@ class Correspondence(unittest.TestCase):
                       "PRCTOne.carry_return (r d t : Bool)",
                       "PRCTOne.joint_exclusion {W I : Type}",
                       "PRCTOne.transfer_collision (x y : Int)",
-                      "PRCTOne.transfer_obstruction (x : Int)"))
+                      "PRCTOne.transfer_obstruction (x : Int)",
+                      "PRCTOne.shared_reference {I T : Type}",
+                      "PRCTOne.junction_contrast (a b v d offset : Rat)"))
 
         def accepted(records):
             return _lean_evidence(harness, "\n".join(records))["complete"]
 
         self.assertTrue(accepted(lines))
-        for i in range(1, 11):
+        for i in range(1, 13):
             forged = list(lines)
             forged[-i] = "skipped " + forged[-i]
             self.assertFalse(accepted(forged))
             self.assertFalse(accepted(lines + [lines[-i]]))
-        self.assertFalse(accepted(lines[:77]+["Checked dependencies of 85 PRCTOne theorems"]+lines[78:]))
-        for name in ("release_observability","silent_return","junction_power"):
+        self.assertFalse(accepted(lines[:77]+["Checked dependencies of 87 PRCTOne theorems"]+lines[78:]))
+        for name in ("release_observability","silent_return","junction_power",
+                     "shared_reference","junction_contrast"):
             target = "PRCTOne." + name
             fake = "PRCTOne.other_claim"
             report = _lean_evidence(harness.replace(target,fake),

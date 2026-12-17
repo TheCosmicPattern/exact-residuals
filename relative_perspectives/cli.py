@@ -877,7 +877,8 @@ def _lean_evidence(harness: str, output: str) -> dict[str, Any]:
     scopes = re.findall(r"^Checked dependencies of (\d+) PRCTOne theorems$", output, re.M)
     extra = ("transport_negation_iff", "all_source_exclusions_iff",
              "relative_parity_iff", "mixed_refinement", "replay_residual", "carry_return",
-             "joint_exclusion", "transfer_collision", "transfer_obstruction")
+             "joint_exclusion", "transfer_collision", "transfer_obstruction",
+             "shared_reference", "junction_contrast")
     declared = Counter(re.findall(r"^#check " + name + r"$", harness, re.M))
     headers = Counter(re.findall(r"^" + name + r" (?=[({])", output, re.M))
     required = Counter("PRCTOne." + n for n in extra)
@@ -886,7 +887,7 @@ def _lean_evidence(harness: str, output: str) -> dict[str, Any]:
                 and len(lines) == len(expected) and expected == observed
                 and len(scopes) == 1 and int(scopes[0]) >= len(expected) + len(extra)
                 and declared == required == headers)
-    missing = (set(expected) | waves) - set(observed)
+    missing = ((set(expected) | waves) - set(observed)) | (set(required) - set(headers))
     return {"complete": complete, "missing": sorted(missing), "lines": lines}
 
 

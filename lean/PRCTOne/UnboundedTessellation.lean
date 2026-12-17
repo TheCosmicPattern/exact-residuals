@@ -15,6 +15,37 @@
 -/
 namespace PRCTOne
 
+/-- The shared reference need never be a recorded occurrence. No order
+    on contexts, prescribed origin or fixed number of participants.
+    The existential statement makes no choice part of the data. -/
+theorem shared_reference {I T : Type} (context : I → T) (x y : I → Rat) :
+    (∀ i j, context i = context j → x i - x j = y i - y j) ↔
+    ∃ shift : T → Rat, ∀ i, y i = x i + shift (context i) := by
+  classical
+  constructor
+  · intro equal
+    have localShift (t : T) : ∃ b : Rat, ∀ i, context i = t → y i = x i + b := by
+      by_cases h : ∃ j, context j = t
+      · obtain ⟨j,hj⟩ := h
+        refine ⟨y j - x j, ?_⟩
+        intro i hi
+        have same := equal i j (hi.trans hj.symm)
+        grind
+      · exact ⟨0, fun i hi => False.elim (h ⟨i,hi⟩)⟩
+    exact ⟨fun t => Classical.choose (localShift t),
+      fun i => Classical.choose_spec (localShift (context i)) i rfl⟩
+  · rintro ⟨b,h⟩ i j hij
+    rw [h i, h j, hij]
+    grind
+
+/-- The force contrast at a moving junction is independent of a common
+    additive shift. At a match it still includes the signed velocity. -/
+theorem junction_contrast (a b v d offset : Rat)
+    (incoming : a = (1+d)*v) (outgoing : b = (1-d)*v) :
+    ((a+offset)-(b+offset))/2 = d*v ∧
+    ((a+offset)+(b+offset))/2 = v+offset := by
+  grind
+
 /-- The first incident field and an arbitrary joint observation of the
     other field. Unrestricted rational profiles. No order on the sites,
     assumption of pointwise sensing, or independent sensor choices. -/
