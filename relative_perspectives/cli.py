@@ -874,10 +874,14 @@ def _lean_evidence(harness: str, output: str) -> dict[str, Any]:
             if match[2]:
                 approved &= set(match[2].split(", ")) <= {"propext", "Classical.choice", "Quot.sound"}
     scope = re.search(r"^Checked dependencies of (\d+) PRCTOne theorems$", output, re.M)
-    extra = ("transport_negation_iff", "all_source_exclusions_iff")
+    extra = ("transport_negation_iff", "all_source_exclusions_iff",
+             "relative_parity_iff", "mixed_refinement")
+    declared = Counter(re.findall(r"^#check " + name + r"$", harness, re.M))
+    headers = Counter(re.findall(r"^" + name + r" (?=[({])", output, re.M))
+    required = Counter("PRCTOne." + n for n in extra)
     complete = (approved and len(expected) == 74 and len(lines) == 74 and expected == observed
-                and scope is not None and int(scope[1]) >= 76
-                and all(f"PRCTOne.{n} " in output for n in extra))
+                and scope is not None and int(scope[1]) >= 74 + len(extra)
+                and declared == required == headers)
     return {"complete": complete, "missing": sorted((expected - observed).elements()), "lines": lines}
 
 
@@ -918,7 +922,7 @@ def _print_welcome_guide() -> None:
         "  causal <csv> -t X -o Y  Detect Simpson reversals & pairwise XOR confounders with exact P(Y | do(X))\n"
         "  weights [target]        Bit-exact Wind13 BF16 compression, partner-LSB SECDED healing, .safetensors scan\n"
         "  report [--map|--serve]  Launch interactive local UI (`--serve`), HTML explorer, or concept map (`--map`)\n"
-        "  verify [--lean|--ecosystem]  Run 101 Python suites, 74 Lean 4 theorems, or benchmarks\n"
+        "  verify [--lean|--ecosystem]  Run 101 Python suites, Lean 4 dependency checks, or benchmarks\n"
         "  capabilities            Browse all 8 capability pillars & domain mappings (add `--help` for specialist solvers)\n"
         "  ecosystem [--discover]  Discover & cross-verify sibling repos (AXIOMS, kernels, dossiers, prism)\n"
     )
@@ -1045,7 +1049,7 @@ def build_parser(*, show_all: bool = False) -> argparse.ArgumentParser:
     s_cap = sub.add_parser("capabilities", help="Show the full 8-pillar capability catalog across Python API & CLI commands")
     s_cap.add_argument("--json", action="store_true", default=False, help="Emit raw JSON")
 
-    s_vr = sub.add_parser("verify", help="Run all 101 Python suites, 74 Lean 4 theorems, benchmarks, or optional companion checks")
+    s_vr = sub.add_parser("verify", help="Run all 101 Python suites, Lean 4 dependency checks, benchmarks, or optional companion checks")
     s_vr.add_argument("--python", action="store_true", help="Run only the Python exact Z/Q verification suites")
     s_vr.add_argument("--lean", action="store_true", help="Run only the Lean 4 PRCTOne proof check")
     s_vr.add_argument("--benchmarks", action="store_true", help="Run UC Berkeley 1973, Charig 1986 & sharded BF16 benchmark suite")

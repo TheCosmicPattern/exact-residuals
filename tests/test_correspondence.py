@@ -52,18 +52,52 @@ class Correspondence(unittest.TestCase):
         names = re.findall(r"^#print axioms (\S+)$", harness, re.M)
         self.assertEqual(len(set(names)), 74)
         lines = [f"'{n}' does not depend on any axioms" for n in names]
-        lines.extend(("Checked dependencies of 76 PRCTOne theorems",
-                      "PRCTOne.transport_negation_iff example",
-                      "PRCTOne.all_source_exclusions_iff example"))
+        lines.extend(("Checked dependencies of 78 PRCTOne theorems",
+                      "PRCTOne.transport_negation_iff {W Y : Type}",
+                      "PRCTOne.all_source_exclusions_iff {W X Y : Type}",
+                      "PRCTOne.relative_parity_iff {I : Type}",
+                      "PRCTOne.mixed_refinement {W : Type}"))
 
         def accepted(records):
             return _lean_evidence(harness, "\n".join(records))["complete"]
 
         self.assertTrue(accepted(lines))
+        for i in range(1, 5):
+            forged = list(lines)
+            forged[-i] = "skipped " + forged[-i]
+            self.assertFalse(accepted(forged))
+            self.assertFalse(accepted(lines + [lines[-i]]))
         self.assertFalse(accepted(["74 core theorems verified (zero sorry, standard axioms only)."]))
         self.assertFalse(accepted(lines[:-1]))
         self.assertFalse(accepted([lines[1]] + lines[1:]))
         self.assertFalse(accepted([f"'{names[0]}' depends on axioms: [custom]"] + lines[1:]))
+
+    def test_conditional_vacancies(self):
+        # Independent counts over complete populations, retaining the decomposition.
+        # At multiplicity two, B+D and C+C have identical loads everywhere.
+        A, B, C, D = (
+            (0,1,1,1,1,1,0,1,1,1), (2,3,3,0,1,1,0,0,0,0),
+            (1,2,2,0,2,2,1,0,0,0), (0,1,1,0,3,3,2,0,0,0))
+        def add(*rows):
+            return tuple(map(sum, zip(*rows)))
+        def relative(x):
+            return tuple(sum(x[i] for i in s) % 2 for size in range(0,11,2)
+                         for s in combinations(range(10), size))
+        self.assertEqual(len(relative(A)), 512)
+        self.assertEqual(relative(A), relative(C))
+        self.assertEqual(relative(B), relative(D))
+        self.assertNotEqual(relative(A), relative(B))
+        joint = add(B,D)
+        self.assertEqual(joint, add(C,C))
+        ways = [(add(x,y), (x,y), any(z[0] == 0 for z in (x,y)))
+                for x,y in product((A,B,C,D),repeat=2) if add(x,y) == joint]
+        cell, = t.audit_joint_correspondence([joint], ways, exhaustive=True)
+        self.assertEqual(cell["status"], "mixed")
+        self.assertEqual(cell["for"], ((B,D),(D,B)))
+        self.assertEqual(cell["against"], ((C,C),))
+        # A missing observation of the constituent vacancy cannot prove exclusion.
+        pending, = t.audit_joint_correspondence([joint], ways[1:2], exhaustive=False)
+        self.assertEqual(pending["status"], "unresolved")
 
     def test_subdivision(self):
         for p, q in product(range(1, 10), repeat=2):

@@ -344,8 +344,8 @@ theorem bitspace_crossing_or_eq_xor_xor_and {w : Nat} (a b : BitVec w) :
   simp only [BitVec.getElem_xor, BitVec.getElem_and, BitVec.getElem_or]
   cases a[i] <;> cases b[i] <;> rfl
 
-/-- Bitspace Playdough II (Timing-Zero Continuous Delta Singularity, arbitrary width `w`): XOR frame
-    delta vanishes iff consecutive frames are identical, guaranteeing lossless zero-work static skipping. -/
+/-- Equality of the recorded frames. Intervening contacts and the safety of
+    omitting them require evidence about the entire compatible history. -/
 theorem bitspace_delta_stream_zero_iff_eq {w : Nat} (a b : BitVec w) :
     a ^^^ b = 0#w ↔ a = b := by
   constructor
@@ -357,6 +357,37 @@ theorem bitspace_delta_stream_zero_iff_eq {w : Nat} (a b : BitVec w) :
   · intro h
     subst h
     exact BitVec.xor_self
+
+/-- No ordering, preferred index or finite bound on the index type. The full
+    table of relative parities admits exactly a common change of polarity.
+    Whether the changed assignment belongs to the relation is a further test. -/
+theorem relative_parity_iff {I : Type} (a b : I → Bool) :
+    (∀ i j, (a i ^^ a j) = (b i ^^ b j)) ↔
+    ∃ flip : Bool, ∀ i, b i = (a i ^^ flip) := by
+  constructor
+  · intro h
+    by_cases ex : ∃ i, a i ≠ b i
+    · obtain ⟨i, hi⟩ := ex
+      refine ⟨true, fun j => ?_⟩
+      have eq := h i j
+      revert hi eq
+      cases a i <;> cases b i <;> cases a j <;> cases b j <;> decide
+    · exact ⟨false, fun i => by
+        have hi : a i = b i := Classical.byContradiction fun hn => ex ⟨i, hn⟩
+        rw [hi]
+        cases b i <;> rfl⟩
+  · rintro ⟨f, h⟩ i j
+    rw [h i, h j]
+    cases a i <;> cases a j <;> cases f <;> rfl
+
+/-- A conditional boundary exists when the same retained evidence permits
+    both a null and its negation. A refinement can remove, never create it. -/
+theorem mixed_refinement {W : Type} (small large p : W → Prop)
+    (sub : ∀ w, small w → large w)
+    (mixed : (∃ w, small w ∧ p w) ∧ (∃ w, small w ∧ ¬ p w)) :
+    (∃ w, large w ∧ p w) ∧ (∃ w, large w ∧ ¬ p w) := by
+  obtain ⟨⟨a, ha, pa⟩, ⟨b, hb, pb⟩⟩ := mixed
+  exact ⟨⟨a, sub a ha, pa⟩, ⟨b, sub b hb, pb⟩⟩
 
 /-- Bitspace Playdough III (Cyclic End-Around Carry Complement Involution, arbitrary width `w`):
     ones'-complement negation `~~~a` is an exact involution and `a ^^^ ~~~a = allOnes w`. -/

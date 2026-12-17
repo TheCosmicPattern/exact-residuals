@@ -713,6 +713,25 @@ There is a further boundary at unbounded depth. With finite choices per level an
 
 **Beyond cyclic labels.** Let W consist of whole admitted configurations, including any variable correspondences, and let R(w,y) mean that w is compatible with target cell y. No ordering or shared set of participants is needed. A condition P is possible at y if some such w satisfies P. Possibility of its negation is the negation of its possibility exactly when the cell is inhabited and all its witnesses agree on P. Mixed cells support both. Empty cells support neither. For every predicate of a source value at once, the criterion becomes equality of that value across all witnesses, by testing the predicate of equality to any one of them. Their other relationships can still differ. Both statements have [Lean proofs](../lean/PRCTOne/UnboundedTessellation.lean). Incomplete evidence requires a further distinction. The executable keeps unknown readings and refuses to certify exclusion from an incomplete list.
 
+#### Which vacancies survive superposition?
+
+Suppose a report admits several whole configurations. A vacancy is conditional on the omitted evidence precisely when the same report has a witness with that vacancy and another without it. Every less restrictive report on these same configurations still has both witnesses. This is the content of `mixed_refinement`. It says nothing about an unsupported report. An empty set of completions cannot supply either witness.
+
+Take the following loads at addresses 0 through 9. At each address t in 9, 2, 7, 4, 3, 5, 1, 8 count the occupants whose addresses plus t end in 3, 6 or 9 and subtract everyone else. Every row gives the same eight results, in that order, namely −4, −2, −4, −2, −6, −2, −2, −2.
+
+| Configuration | Loads | Odd loads | Vacancies |
+|---|---|---|---|
+| A | 0 1 1 1 1 1 0 1 1 1 | 1 2 3 4 5 7 8 9 | 0 6 |
+| B | 2 3 3 0 1 1 0 0 0 0 | 1 2 4 5 | 3 6 7 8 9 |
+| C | 1 2 2 0 2 2 1 0 0 0 | 0 6 | 3 7 8 9 |
+| D | 0 1 1 0 3 3 2 0 0 0 | 1 2 4 5 | 0 3 7 8 9 |
+
+Even the parity of the sum over **every even-sized subset** agrees between A and C. Every individual parity changed. In general all such reports agree exactly for equal or complementary parity assignments. A common flip cancels an even number of times. Conversely, if some place differs, its relative parity with every other place forces all to differ. The [proof](../lean/PRCTOne/UnboundedTessellation.lean) of `relative_parity_iff` needs no chosen order or bound on the index set. The common flip has to be admissible in the original relation. B and D agree even on odd-sized subsets. Their vacancies still differ.
+
+Now retain the **entire load** at every address after adding two configurations. The result B + D = C + C is (2,4,4,0,4,4,2,0,0,0). In the former decomposition each contributor has a vacancy at one of 0 and 6. In the latter neither has either vacancy. At 3, 7, 8 and 9 every contributor has a vacancy in both decompositions, by nonnegativity. Among ordered choices from this table there are three witnesses, including D + B. Identifying them by their sum changes which vacancy statements one can decide. [The test](../tests/test_correspondence.py) asks the correspondence routine for those very witnesses.
+
+No timestamps occur in this example. If the configurations instead record events, even a zero exclusive OR between recorded frames certifies just equality of those frames. Omission of intervening activity is justified for a specified consequence precisely when the consequence agrees across all admitted histories behind the retained evidence. This includes any effects that return through other participants.
+
 #### What survives every proper subdivision?
 
 Take all residue counts of a population on a cycle of length n, at every proper divisor of n. The widths can be incomparable. All starts, both directions and all complementary counts at these widths still leave exactly φ(n) independent **signed integer variations**. Which of them fit inside an actual population depends on its loads and its other relationships.
@@ -735,7 +754,7 @@ The [implementation](../relative_perspectives/tessellation.py) returns the signe
 
 Build, execution and fresh elaboration have distinct clocks. The local verifier accepts positive second budgets in `PRCT_LEAN_BUILD_SECONDS`, `PRCT_LEAN_EXE_SECONDS` and `PRCT_LEAN_ENV_SECONDS` respectively, each defaulting to 180. An interruption returns INCOMPLETE with elapsed time, finished stages and partial output. A partial report cannot discharge a declaration. After an interruption rerun on the same revision with the affected budget adjusted. The complete report must still match every declaration even when the order of output changes.
 
-The 74 named checks below are the historical core. The build also checks the dependencies of theorem declarations throughout the PRCTOne namespace, including the proofs of `transport_negation_iff` and `all_source_exclusions_iff`. The command `python3 -B -m relative_perspectives verify --lean` requires fresh output for each core name, both additional declarations and the namespace check. A success message alone supplies none of that evidence.
+The 74 named checks below are the historical core. The build also checks theorem dependencies throughout the PRCTOne namespace. The command `python3 -B -m relative_perspectives verify --lean` requires fresh output for each core name, the namespace check and the declarations of `transport_negation_iff`, `all_source_exclusions_iff`, `relative_parity_iff` and `mixed_refinement`. The extra declarations have to appear once each in the harness and in the compiler output. A success message alone supplies none of that evidence.
 - [`ObservationPacket.lean`](../lean/PRCTOne/ObservationPacket.lean): `packet_additive_recompose`, `packet_xor_recompose`, `lens844_section_shift_recompose`, `packet_chain_two_step`, `closure_k_step_conservation`, `defect_product_two_step`
 - [`TablesClosure.lean`](../lean/PRCTOne/TablesClosure.lean): `polarized_pair_consistent_iff_eq`, `hamming7_pos_and_hallucinates_witness`
 - [`ModNotCollatz.lean`](../lean/PRCTOne/ModNotCollatz.lean): `modNot_involutive`, `modNot_16_eq_xor`, `modNot_24_neq_xor31`, `collatz_commutator_identity`, `collatz_q1_unique_commuting`, `collatz_q3_obstruction_witness`
@@ -789,7 +808,7 @@ flowchart TD
 
 All commands below use `python3 -B -O -m exact_residuals` (with `python3 -B -O -m relative_perspectives` and `python3 -B PRCT_TOOL_a1.py` preserved as aliases):
 
-1. **Unified Analysis, Closure Chaining, Silicon & Lean 4 Verification:** Route any input automatically via `analyze` (add `--close` for iterative `ClosureEngine` chains), run all silicon engines, or audit all `74` Lean 4 theorems.
+1. **Unified Analysis, Closure Chaining, Silicon & Lean 4 Verification**. Route an input via `analyze` (add `--close` for iterative `ClosureEngine` chains), run the silicon engines or audit theorem dependencies throughout the Lean namespace.
    - `python3 -B -O -m exact_residuals showcase --summary`
    - `python3 -B -O -m exact_residuals analyze '{"b16_words":[16256,16320,16384]}' --close --summary`
    - `python3 -B -O -m exact_residuals silicon --summary`
@@ -838,4 +857,4 @@ All commands below use `python3 -B -O -m exact_residuals` (with `python3 -B -O -
 - **Faces III–IV (Networks, Geometry, Timing, Sightlines & Calibration):** `analyze-residuals <DATA>`, `holonomy-mesh`, `perspective`, `cyclotomic-shear`, `timing-jitter`, `postlinear` (alias `nonlinear`), `vision`, `engines` (aliases `disk-engines`, `hunt`)
 
 ### Runtime Verification & Scope Boundary
-`python3 -B -O -m exact_residuals verify` (or `python3 -B -O PRCT_TOOL_a1.py self-test --summary` or `import exact_residuals as er; er.verify_all()`) runs **`101` independent suites (`41,000+` exact checks)** using non-strippable `require()` checks — passing identically under `python3 -B` and `python3 -B -O` with zero external libraries, alongside `python3 -B -O -m exact_residuals verify --lean` (or `lean-verify --summary`) checking all `74` Lean 4 theorems with zero `sorry` and [`benchmarks/real_world_audit.py`](../benchmarks/real_world_audit.py) running peer-reviewed UC Berkeley 1973 & Charig 1986 causality, sharded `65,536`-weight BF16 checks, and Operating Operators / Anti-Mirror audits. Seven explicitly isolated non-core routine groups use IEEE-754 `float` / `cmath` and are catalogued in [`SPECIFICATION.md`](SPECIFICATION.md); empirical floating-point benchmarks live outside the exact $\mathbb{Z}/\mathbb{Q}$ core with explicit numerical precision budgets.
+`python3 -B -O -m exact_residuals verify` (or `python3 -B -O PRCT_TOOL_a1.py self-test --summary` or `import exact_residuals as er; er.verify_all()`) runs **101 suites** with over 41,000 checks using non-strippable `require()` calls. Compare the results under `python3 -B` and `python3 -B -O`. Run `python3 -B -O -m exact_residuals verify --lean` for the core reports and namespace dependency check described above. [`benchmarks/real_world_audit.py`](../benchmarks/real_world_audit.py) covers the UC Berkeley 1973 and Charig 1986 examples, sharded 65,536-weight BF16 checks and the Operating Operators and Anti-Mirror audits. See [`SPECIFICATION.md`](SPECIFICATION.md) for the seven non-core routine groups using IEEE-754 `float` or `cmath` and the precision budgets for empirical benchmarks.
