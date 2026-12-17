@@ -506,6 +506,26 @@ theorem relative_parity_iff {I : Type} (a b : I → Bool) :
     rw [h i, h j]
     cases a i <;> cases a j <;> cases f <;> rfl
 
+/-- A whole family of occurrences still fits a report after a common loss
+    exactly when the same admitted incidents cover every failed observation.
+    The surviving conditions may themselves depend on those incidents.
+    Each observation may constrain the family jointly. No finiteness,
+    enumeration, independence or single-incident assumption is required. -/
+theorem shared_loss_iff {W I E : Type} (family : W → Prop)
+    (fits : (E → Prop) → I → (W → Prop) → Prop) (allowed : (E → Prop) → Prop)
+    (removes : E → I → Prop) :
+    (∃ events, allowed events ∧ ∀ i,
+      (¬ ∃ e, events e ∧ removes e i) → fits events i family) ↔
+    (∃ events, allowed events ∧ ∀ i,
+      ¬ fits events i family → ∃ e, events e ∧ removes e i) := by
+  constructor
+  · rintro ⟨events, ok, keep⟩
+    exact ⟨events, ok, fun i bad =>
+      Classical.byContradiction fun h => bad (keep i h)⟩
+  · rintro ⟨events, ok, cover⟩
+    exact ⟨events, ok, fun i live =>
+      Classical.byContradiction fun h => live (cover i h)⟩
+
 /-- A conditional boundary exists when the same retained evidence permits
     both a null and its negation. A refinement can remove, never create it. -/
 theorem mixed_refinement {W : Type} (small large p : W → Prop)

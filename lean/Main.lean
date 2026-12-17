@@ -13,13 +13,14 @@ run_cmd do
       for ax in ← collectAxioms name do
         unless [`propext, `Quot.sound, `Classical.choice].contains ax do
           throwError "unapproved dependency {ax} in {name}"
-  if count < 88 then throwError "only {count} theorem declarations"
+  if count < 89 then throwError "only {count} theorem declarations"
   logInfo m!"Checked dependencies of {count} PRCTOne theorems"
 
 #check PRCTOne.transport_negation_iff
 #check PRCTOne.all_source_exclusions_iff
 #check PRCTOne.relative_parity_iff
 #check PRCTOne.mixed_refinement
+#check PRCTOne.shared_loss_iff
 #check PRCTOne.replay_residual
 #check PRCTOne.carry_return
 #check PRCTOne.joint_exclusion

@@ -876,7 +876,8 @@ def _lean_evidence(harness: str, output: str) -> dict[str, Any]:
                 approved &= set(match[2].split(", ")) <= {"propext", "Classical.choice", "Quot.sound"}
     scopes = re.findall(r"^Checked dependencies of (\d+) PRCTOne theorems$", output, re.M)
     extra = ("transport_negation_iff", "all_source_exclusions_iff",
-             "relative_parity_iff", "mixed_refinement", "replay_residual", "carry_return",
+             "relative_parity_iff", "mixed_refinement", "shared_loss_iff",
+             "replay_residual", "carry_return",
              "joint_exclusion", "transfer_collision", "transfer_obstruction",
              "shared_reference", "junction_contrast")
     declared = Counter(re.findall(r"^#check " + name + r"$", harness, re.M))

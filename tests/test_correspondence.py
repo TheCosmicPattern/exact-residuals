@@ -83,11 +83,12 @@ class Correspondence(unittest.TestCase):
         names = re.findall(r"^#print axioms (\S+)$", harness, re.M)
         self.assertEqual(len(set(names)), 77)
         lines = [f"'{n}' does not depend on any axioms" for n in names]
-        lines.extend(("Checked dependencies of 88 PRCTOne theorems",
+        lines.extend(("Checked dependencies of 89 PRCTOne theorems",
                       "PRCTOne.transport_negation_iff {W Y : Type}",
                       "PRCTOne.all_source_exclusions_iff {W X Y : Type}",
                       "PRCTOne.relative_parity_iff {I : Type}",
                       "PRCTOne.mixed_refinement {W : Type}",
+                      "PRCTOne.shared_loss_iff {W I E : Type}",
                       "PRCTOne.replay_residual {w : Nat}",
                       "PRCTOne.carry_return (r d t : Bool)",
                       "PRCTOne.joint_exclusion {W I : Type}",
@@ -100,14 +101,14 @@ class Correspondence(unittest.TestCase):
             return _lean_evidence(harness, "\n".join(records))["complete"]
 
         self.assertTrue(accepted(lines))
-        for i in range(1, 13):
+        for i in range(1, len(lines) - len(names) + 1):
             forged = list(lines)
             forged[-i] = "skipped " + forged[-i]
             self.assertFalse(accepted(forged))
             self.assertFalse(accepted(lines + [lines[-i]]))
-        self.assertFalse(accepted(lines[:77]+["Checked dependencies of 87 PRCTOne theorems"]+lines[78:]))
+        self.assertFalse(accepted(lines[:77]+["Checked dependencies of 88 PRCTOne theorems"]+lines[78:]))
         for name in ("release_observability","silent_return","junction_power",
-                     "shared_reference","junction_contrast"):
+                     "shared_reference","junction_contrast","shared_loss_iff"):
             target = "PRCTOne." + name
             fake = "PRCTOne.other_claim"
             report = _lean_evidence(harness.replace(target,fake),
@@ -389,6 +390,35 @@ class Correspondence(unittest.TestCase):
                 self.assertEqual(comb(k*m, 2) - kept, k * comb(m, 2))
 
     def test_joint_exclusions(self):
+        # Incidence restricted to 64, 67, 69, 70 in the published deck.
+        # Each varying column is injective on these four occurrences.
+        fixed = ("WHO","HOW","WHICH")
+        separate = ("WHAT","WHERE","WHEN","WHY","WAY","NOT")
+        bundle = ("mask","mod8","mod9")
+        columns = fixed + separate + bundle
+        shared = {c: (0,)*4 if c in fixed else (0,1,2,3) for c in columns}
+        for mode, expected in (("single",9),("joint",7),("protected",None),("constant",8)):
+            events = [(c,) for c in columns if c not in bundle]
+            events.extend([bundle] if mode=="joint" else [(c,) for c in bundle])
+            rows = []
+            for size in range(len(events)+1):
+                for incident in combinations(events,size):
+                    lost = {c for part in incident for c in part}
+                    if mode in ("protected","constant") and set(bundle) <= lost:
+                        continue
+                    readings = shared
+                    if mode=="constant" and {"mod8","mod9"} <= lost:
+                        readings = dict(shared,mask=(0,)*4)
+                    live = [readings[c] for c in columns if c not in lost]
+                    together = all(len(set(field))==1 for field in live)
+                    required = separate + (bundle[1:] if mode=="constant" else bundle)
+                    self.assertEqual(together, set(required) <= lost)
+                    rows.append((mode,incident,together))
+            report, = t.audit_joint_correspondence([mode],rows,exhaustive=True)
+            self.assertEqual(min(map(len,report["for"]),default=None),expected)
+            self.assertEqual(report["status"],"excluded" if expected is None else "mixed")
+            self.assertEqual(len(report["for"]),0 if expected is None else 8)
+            self.assertEqual(len(rows),len(report["for"])+len(report["against"]))
         # Every proper projection agrees. All the complete occurrences differ.
         n = 11
         words = list(product((0, 1), repeat=n))
