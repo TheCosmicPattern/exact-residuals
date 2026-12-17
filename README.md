@@ -4,7 +4,7 @@
 
 Run the four examples below, then [`benchmarks/real_world_audit.py`](benchmarks/real_world_audit.py) for the `700`-case Charig table and `4,526`-case Berkeley table. The treatment contrast is pooled versus stone-size-standardized arithmetic; causal interpretation requires a valid adjustment set. Graph recovery depends on the stated fault model and redundancy. These are different residuals with explicit maps, not one numerical correction applied to every domain.
 
-The package (`import exact_residuals`, also available as `relative_perspectives`) uses Python `3.9+` with no external dependencies. Its accounting identity, `estimate + offset + remainder == whole`, connects the solver, graph, table, interval, and weight tools; [`docs/PROOFS_AND_PLAYBOOKS.md`](docs/PROOFS_AND_PLAYBOOKS.md) maps the `101` Python suites and `74` Lean 4 theorems to their claims.
+The package (`import exact_residuals`, also available as `relative_perspectives`) uses Python 3.9+ with no external dependencies. The identity `estimate + offset + remainder == whole` connects the solver, graph, table, interval and weight tools. The [proof guide](docs/PROOFS_AND_PLAYBOOKS.md) covers the Python suites and named Lean checks, including [when a silent return conceals motion](docs/PROOFS_AND_PLAYBOOKS.md#can-the-return-distinguish-motion).
 
 ```bash
 git clone https://github.com/TheCosmicPattern/exact-residuals.git
@@ -141,7 +141,7 @@ python3 -B -O -m unittest discover -s tests -v
 python3 -B -O examples/the_one_walkthrough.py
 python3 -B -O collatz_operators_dissolved.py
 
-# Verify all 74 Lean 4.36 theorems (zero sorry, standard axioms only) if `lake` is installed
+# Verify the named reports and namespace dependencies from source with Lean 4.36
 python3 -B -O -m exact_residuals verify --lean
 ```
 

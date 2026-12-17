@@ -81,9 +81,9 @@ class Correspondence(unittest.TestCase):
 
         harness = (Path(__file__).resolve().parents[1] / "lean/Main.lean").read_text(encoding="utf8")
         names = re.findall(r"^#print axioms (\S+)$", harness, re.M)
-        self.assertEqual(len(set(names)), 74)
+        self.assertEqual(len(set(names)), 77)
         lines = [f"'{n}' does not depend on any axioms" for n in names]
-        lines.extend(("Checked dependencies of 83 PRCTOne theorems",
+        lines.extend(("Checked dependencies of 86 PRCTOne theorems",
                       "PRCTOne.transport_negation_iff {W Y : Type}",
                       "PRCTOne.all_source_exclusions_iff {W X Y : Type}",
                       "PRCTOne.relative_parity_iff {I : Type}",
@@ -103,11 +103,36 @@ class Correspondence(unittest.TestCase):
             forged[-i] = "skipped " + forged[-i]
             self.assertFalse(accepted(forged))
             self.assertFalse(accepted(lines + [lines[-i]]))
-        self.assertFalse(accepted(lines[:74]+["Checked dependencies of 82 PRCTOne theorems"]+lines[75:]))
+        self.assertFalse(accepted(lines[:77]+["Checked dependencies of 85 PRCTOne theorems"]+lines[78:]))
+        for name in ("release_observability","silent_return","junction_power"):
+            target = "PRCTOne." + name
+            fake = "PRCTOne.other_claim"
+            report = _lean_evidence(harness.replace(target,fake),
+                                    "\n".join(lines).replace(target,fake))
+            self.assertFalse(report["complete"])
+            self.assertIn(target,report["missing"])
         self.assertFalse(accepted(["74 core theorems verified (zero sorry, standard axioms only)."]))
         self.assertFalse(accepted(lines[:-1]))
         self.assertFalse(accepted([lines[1]] + lines[1:]))
         self.assertFalse(accepted([f"'{names[0]}' depends on axioms: [custom]"] + lines[1:]))
+
+    def test_harness_inventory(self):
+        from tempfile import TemporaryDirectory
+        from relative_perspectives.bitspace import live_lean_theorem_inventory
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            def count():
+                return live_lean_theorem_inventory(root)["theorem_count"]
+            self.assertIsNone(count())
+            source = root/"lean"/"PRCTOne"
+            source.mkdir(parents=True)
+            (source/"A.lean").write_text("theorem a : True := trivial\n")
+            self.assertIsNone(count())
+            harness = root/"lean"/"Main.lean"
+            harness.write_text("/-\n#print axioms PRCTOne.a\n-/\n")
+            self.assertEqual(count(),0)
+            harness.write_text("#print axioms PRCTOne.a\n"*2)
+            self.assertEqual(count(),1)
 
     def test_carry_at_every_order(self):
         # Compute carry digits independently from subsets of active places.

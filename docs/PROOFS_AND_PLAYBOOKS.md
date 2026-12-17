@@ -2,7 +2,7 @@
 
 This handbook is a complete, self-contained mathematical proof reference and operational manual for **`exact-residuals`** (`python3 -m exact_residuals` / `import exact_residuals`, backed by [`relative_perspectives/`](../relative_perspectives/__init__.py) with [`PRCT_TOOL_a1.py`](../PRCT_TOOL_a1.py) preserved as a backward-compatible shim). For the concise architectural specification and cross-field vocabulary, see [SPECIFICATION.md](SPECIFICATION.md) and [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 
-Every theorem in Parts II–V is organized under the **Four Self-Reproducing Faces** (no single mathematical parent), carries a **complete inline proof** ($\blacksquare$), names an explicit **failing twin** proving the theorem separates true from false, pairs `74` foundational cross-Face claims with zero-`sorry` Lean 4 proofs in [`lean/PRCTOne/`](../lean/PRCTOne), and points directly to its executable verification suite in [`relative_perspectives/verify.py`](../relative_perspectives/verify.py) (`101` suites — covering all `66` core PRCT theorems plus `35` unified ONE / silicon hardware / `AXIOMS` bridge / cross-corpus frontier / unbounded tessellation & implicatory cartography / Anti-Hall-of-Mirrors & Operating Operators / streaming workbench / HTTP UI / domain-lens / unit-pure adapter / Collatz suites).
+Parts II–V organize the arguments by four perspectives. For each claim compare the hypotheses, a change that breaks the conclusion, the [Python checks](../relative_perspectives/verify.py) and the scope of the [formal results](../lean/PRCTOne). The [moving string](#can-the-return-distinguish-motion) illustrates why an algebraic inverse still needs a physical observation law.
 
 ---
 
@@ -760,6 +760,14 @@ More generally let $W$ contain the admitted occurrences, including which subdivi
 
 For any retained data, an extra label for a requested distinction must distinguish all its possible values **within the same data**. On finite records the largest such count is necessary and sufficient, since labels can be reused across different data. Each additional shared condition can reduce this minimum by removing incompatible rows. Adding unrelated candidate readings to a table does nothing until there is evidence for their values.
 
+#### Can the return distinguish motion?
+
+In the [string experiment](https://github.com/TheCosmicPattern/dossiers/blob/main/RESIDUAL_TRANSPORT_AND_FIELD_OF_FIELDS_BRIDGE.md#what-if-the-string-is-already-moving) let $g$ be initial velocity and $h$ the initial slope times wave speed. First arrivals at the left give $g+h$. What remains observable of $g-h$ depends on the whole receiving system, including the supports.
+
+For unrestricted rational profiles on any set, retain $g+h$ and any joint observation $Q(g-h)$. Both profiles are recoverable exactly when $Q$ is injective. Sufficiency follows by addition and subtraction. For necessity realize every $b$ at the same first arrival zero by taking $g=b/2$ and $h=-b/2$. With restricted shapes, boundary heights or shared calibration, apply the test only among profiles compatible with the **same** first arrival. If the instrument depends on it too, use its actual observation law there.
+
+The [Lean proof](../lean/PRCTOne/UnboundedTessellation.lean) checks the unrestricted criterion, the exact silent-return condition for a damper and the power identity on each junction branch. It assumes the stated algebraic laws. The propagation argument, alignment in time and physical assumptions are in the linked derivation.
+
 #### When does a signed crossing disappear?
 
 The existing function `h_inf_rankfree` takes the exclusive OR of the one-based positions of bits different from the eventual sign bit. Write this value as $H(n)$. Bitwise complement preserves $H$, so $H(-n)=H(n-1)$. The change across the integer boundary at $n$ is therefore also the discrepancy under arithmetic negation.
@@ -814,11 +822,11 @@ At width 30,030 one variation has 32 positive and 32 negative positions. The cor
 
 The [implementation](../relative_perspectives/tessellation.py) returns the signed variations with their coefficient positions. [The tests](../tests/test_correspondence.py) independently contract them at every proper width through 64, reconstruct translated variations and enumerate the actual decimal alternatives. The theorem concerns compatible residue counts. Incidence among occupants, physical boundaries and a change of participants can impose further exclusions.
 
-### Lean 4 Formal Verification Kernel (`lean/PRCTOne/`, `74` Core Theorems, Zero `sorry`)
+### Lean 4 verification
 
 Build, execution and fresh elaboration have distinct clocks. The local verifier accepts positive second budgets in `PRCT_LEAN_BUILD_SECONDS`, `PRCT_LEAN_EXE_SECONDS` and `PRCT_LEAN_ENV_SECONDS` respectively, each defaulting to 180. An interruption returns INCOMPLETE with elapsed time, finished stages and partial output. A partial report cannot discharge a declaration. After an interruption rerun on the same revision with the affected budget adjusted. The complete report must still match every declaration even when the order of output changes.
 
-The 74 named checks below are the historical core. The build also checks theorem dependencies throughout the PRCTOne namespace. The command `python3 -B -m relative_perspectives verify --lean` requires fresh output for each core name, the namespace check and the declarations of `transport_negation_iff`, `all_source_exclusions_iff`, `relative_parity_iff`, `mixed_refinement`, `replay_residual` and `carry_return`. Each extra declaration must appear once in the harness and in the compiler output. The least-degree argument above is a written proof with finite checks. It is outside these Lean declarations.
+Run `python3 -B -m relative_perspectives verify --lean` from the checkout. The [harness](../lean/Main.lean) requests individual axiom reports for the 74 historical results below and for `release_observability`, `silent_return` and `junction_power`. The build also checks dependencies across the namespace. Nine additional declarations cover transport, exclusions, refinement, carry, replay and signed transfers. The source inventory counts named requests. A package without the harness reports that count as unavailable. The least-degree argument above remains a written proof with finite checks.
 - [`ObservationPacket.lean`](../lean/PRCTOne/ObservationPacket.lean): `packet_additive_recompose`, `packet_xor_recompose`, `lens844_section_shift_recompose`, `packet_chain_two_step`, `closure_k_step_conservation`, `defect_product_two_step`
 - [`TablesClosure.lean`](../lean/PRCTOne/TablesClosure.lean): `polarized_pair_consistent_iff_eq`, `hamming7_pos_and_hallucinates_witness`
 - [`ModNotCollatz.lean`](../lean/PRCTOne/ModNotCollatz.lean): `modNot_involutive`, `modNot_16_eq_xor`, `modNot_24_neq_xor31`, `collatz_commutator_identity`, `collatz_q1_unique_commuting`, `collatz_q3_obstruction_witness`

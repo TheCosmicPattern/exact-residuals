@@ -1,7 +1,7 @@
 import PRCTOne
 import Lean
 
--- The historical list below has 74 entries. Check the actual dependencies
+-- The named reports include the original 74. Check the actual dependencies
 -- of every theorem in this namespace, including additions outside that list.
 open Lean in
 run_cmd do
@@ -13,7 +13,7 @@ run_cmd do
       for ax in ← collectAxioms name do
         unless [`propext, `Quot.sound, `Classical.choice].contains ax do
           throwError "unapproved dependency {ax} in {name}"
-  if count < 83 then throwError "only {count} theorem declarations"
+  if count < 86 then throwError "only {count} theorem declarations"
   logInfo m!"Checked dependencies of {count} PRCTOne theorems"
 
 #check PRCTOne.transport_negation_iff
@@ -100,6 +100,9 @@ run_cmd do
 #print axioms PRCTOne.bitspace_delta_stream_zero_iff_eq
 #print axioms PRCTOne.bitspace_eac_complement_involution
 #print axioms PRCTOne.bitspace_alignment_absorbs_carry
+#print axioms PRCTOne.release_observability
+#print axioms PRCTOne.silent_return
+#print axioms PRCTOne.junction_power
 
 def main : IO Unit :=
-  IO.println "Lean 4 PRCTOne kernel: 74 core theorems plus exclusion transport. Build checks require zero sorry and standard axioms only."
+  IO.println "Lean 4 PRCTOne kernel: 74 core theorems plus exclusion transport, release and junction laws. Build checks require zero sorry and standard axioms only."

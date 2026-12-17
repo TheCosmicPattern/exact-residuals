@@ -3641,7 +3641,7 @@ def make_report_httpd(
             if parsed.path == "/health":
                 from .bitspace import live_lean_theorem_inventory
 
-                lean_n = live_lean_theorem_inventory()["theorem_count"] or 74
+                lean_n = live_lean_theorem_inventory()["theorem_count"]
                 self._send_json(200, {"status": "OK", "transition_edges": len(ClosureEngine.transition_table()), "lean_theorems": lean_n, "domains": tuple(PRCT_DOMAIN_PROFILES.keys())})
                 return
             if parsed.path == "/api/domains":
@@ -3755,7 +3755,7 @@ def capabilities() -> dict[str, Any]:
 
     lean_inv = live_lean_theorem_inventory()
     pkg_inv = self_audit_package()
-    live_lean_n = lean_inv["theorem_count"] or 74
+    live_lean_n = lean_inv["theorem_count"]
     live_suite_n = pkg_inv["discovered_suite_count"]
 
     return {
@@ -3804,7 +3804,7 @@ def capabilities() -> dict[str, Any]:
             },
             {
                 "name": "Declarative Closure Graph, Implicatory Cartography & Formal Proofs",
-                "summary": f"Iterative {len(ClosureEngine.transition_table())}-edge ClosureEngine, 21-blade PRCTSwissMultitool, Q160 typed interpretation atlases, Anti-Hall-of-Mirrors & Operating Operators engine, open m-way interference striping, 7-domain terminology lenses, interactive HTML/HTTP UI, optional 6-repo cross-ecosystem bridges, {live_suite_n} Python suites & {live_lean_n} zero-sorry Lean 4 theorems.",
+                "summary": f"Iterative {len(ClosureEngine.transition_table())}-edge ClosureEngine, 21-blade PRCTSwissMultitool, Q160 typed interpretation atlases, Anti-Hall-of-Mirrors & Operating Operators engine, open m-way interference striping, 7-domain terminology lenses, interactive HTML/HTTP UI, optional 6-repo cross-ecosystem bridges, {live_suite_n} Python suites. Run verify --lean from source for proof evidence.",
                 "python_api": ("ClosureEngine", "PRCTSwissMultitool", "audit_typed_interpretation_atlas", "audit_open_mway_interference_striping", "audit_unbounded_tessellation_and_cartography", "audit_anti_hall_of_mirrors", "audit_operating_operators", "audit_real_data_early_collapse", "audit_user_reflexive_drift", "detect_downstream_consensus_mirage", "audit_reflexive_echo_drift", "audit_falsifier_non_vacuity", "audit_spectral_gap_ut8b", "audit_cylinder_tower_ut6", "enumerate_reassociation_fan_ut3", "check_early_collapse_trap", "map_domains", "generate_report", "serve_report_http", "verify_all", "discover_ecosystem", "audit_ecosystem"),
                 "cli_commands": ("inspect --explain/--close", "analyze --close", "tessellate --collapse-data/--collapse-csv", "anti-mirror --operators/--drift", "bitspace", "multitool", "cowork", "reveal", "engines", "report --map/--serve", "ecosystem", "verify --ecosystem"),
             },

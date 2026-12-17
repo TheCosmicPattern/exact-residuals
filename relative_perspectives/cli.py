@@ -609,7 +609,8 @@ def _format_summary(cmd: Optional[str], data: Any) -> str:
                 f"host_path_leaks={len(data.get('host_path_leaks', ()))}"
             )
             lines.append(
-                f"  lean_kernel  : {li.get('theorem_count')} core theorems across {li.get('file_count')} files (sorry={li.get('sorry_count')})"
+                "  lean_kernel  : source harness unavailable" if li.get('theorem_count') is None else
+                f"  lean_kernel  : {li['theorem_count']} named axiom checks in source (sorry tokens={li.get('sorry_count')})"
             )
             return "\n".join(lines)
         if "in_crossing_span" in data:
@@ -880,10 +881,13 @@ def _lean_evidence(harness: str, output: str) -> dict[str, Any]:
     declared = Counter(re.findall(r"^#check " + name + r"$", harness, re.M))
     headers = Counter(re.findall(r"^" + name + r" (?=[({])", output, re.M))
     required = Counter("PRCTOne." + n for n in extra)
-    complete = (approved and len(expected) == 74 and len(lines) == 74 and expected == observed
-                and len(scopes) == 1 and int(scopes[0]) >= 74 + len(extra)
+    waves = {"PRCTOne.release_observability", "PRCTOne.silent_return", "PRCTOne.junction_power"}
+    complete = (approved and waves.issubset(expected) and len(expected) == 74 + len(waves)
+                and len(lines) == len(expected) and expected == observed
+                and len(scopes) == 1 and int(scopes[0]) >= len(expected) + len(extra)
                 and declared == required == headers)
-    return {"complete": complete, "missing": sorted((expected - observed).elements()), "lines": lines}
+    missing = (set(expected) | waves) - set(observed)
+    return {"complete": complete, "missing": sorted(missing), "lines": lines}
 
 
 def _emit(
@@ -1552,7 +1556,9 @@ def _dispatch_cli(parser: argparse.ArgumentParser, args: argparse.Namespace, *, 
         if args.json:
             _emit(cap, True, summary=False)
         else:
-            print(f"[Exact Residuals :: {len(cap['pillars'])} Capability Pillars | {cap['transition_edges']} Closure Edges | {cap['lean_theorems']} Lean 4 Theorems]")
+            n = cap["lean_theorems"]
+            lean_text = "Lean source unavailable" if n is None else f"{n} named Lean axiom checks"
+            print(f"[Exact Residuals :: {len(cap['pillars'])} Capability Pillars | {cap['transition_edges']} Closure Edges | {lean_text}]")
             for idx_p, pil in enumerate(cap["pillars"], start=1):
                 print(f"  {idx_p}. {pil['name']}")
                 print(f"     {pil['summary']}")

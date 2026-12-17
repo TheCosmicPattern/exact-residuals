@@ -196,7 +196,7 @@ class TestRelativePerspectivesUnified(unittest.TestCase):
         from relative_perspectives.cli import _run_lean_verify
         report = _run_lean_verify()
         self.assertTrue(report["all_exact"], report)
-        self.assertEqual(report["theorem_axiom_checks"], 74)
+        self.assertEqual(report["theorem_axiom_checks"], 77)
         self.assertEqual(report["missing_declarations"], [])
         self.assertEqual([r["returncode"] for r in report["finished"]], [0,0,0])
 
@@ -359,7 +359,7 @@ class TestRelativePerspectivesUnified(unittest.TestCase):
         try:
             with urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=5) as resp:
                 hd = json.loads(resp.read().decode("utf-8"))
-                self.assertEqual(hd["lean_theorems"], 74)
+                self.assertEqual(hd["lean_theorems"], 77)
                 self.assertEqual(hd["transition_edges"], 10)
             req = urllib.request.Request(
                 f"http://127.0.0.1:{port}/api/analyze",
@@ -529,7 +529,7 @@ class TestRelativePerspectivesUnified(unittest.TestCase):
         cap = rp.capabilities()
         self.assertEqual(len(cap["pillars"]), 8)
         self.assertEqual(cap["transition_edges"], 10)
-        self.assertEqual(cap["lean_theorems"], 74)
+        self.assertEqual(cap["lean_theorems"], 77)
         self.assertEqual(cap["python_suites"], 101)
         self.assertTrue(cap["self_audit_exact"])
         self.assertEqual(len(cap["domains"]), 7)
@@ -569,7 +569,7 @@ class TestRelativePerspectivesUnified(unittest.TestCase):
         self.assertEqual(c_cap, 0)
         cap_txt = buf.getvalue()
         self.assertIn("8 Capability Pillars", cap_txt)
-        self.assertIn("74 Lean 4 Theorems", cap_txt)
+        self.assertIn("77 named Lean axiom checks", cap_txt)
         self.assertIn("holonomy-mesh", cap_txt)
 
         buf_json = io.StringIO()
@@ -578,7 +578,7 @@ class TestRelativePerspectivesUnified(unittest.TestCase):
         self.assertEqual(c_cap_j, 0)
         cap_json = json.loads(buf_json.getvalue())
         self.assertEqual(len(cap_json["pillars"]), 8)
-        self.assertEqual(cap_json["lean_theorems"], 74)
+        self.assertEqual(cap_json["lean_theorems"], 77)
 
         buf_welcome = io.StringIO()
         with contextlib.redirect_stdout(buf_welcome):
@@ -620,7 +620,7 @@ class TestRelativePerspectivesUnified(unittest.TestCase):
                 "updateGraph",
                 "GF16_CUBE",
                 "setDomain(",
-                "74 Lean 4 zero-sorry theorems",
+                "Lean 4 from source · verify --lean",
             ):
                 self.assertIn(marker, html_txt)
 
@@ -1005,7 +1005,7 @@ class TestRelativePerspectivesUnified(unittest.TestCase):
         self.assertTrue(res["package_self_audit"]["all_exact"])
         self.assertTrue(res["package_self_audit"]["static_method_prose_eliminated"])
         self.assertEqual(res["package_self_audit"]["discovered_suite_count"], 101)
-        self.assertEqual(res["package_self_audit"]["lean_inventory"]["theorem_count"], 74)
+        self.assertEqual(res["package_self_audit"]["lean_inventory"]["theorem_count"], 77)
         self.assertEqual(res["package_self_audit"]["lean_inventory"]["sorry_count"], 0)
         self.assertEqual(res["package_self_audit"]["broken_exports"], ())
         self.assertEqual(res["package_self_audit"]["host_path_leaks"], ())

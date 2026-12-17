@@ -15,6 +15,44 @@
 -/
 namespace PRCTOne
 
+/-- The first incident field and an arbitrary joint observation of the
+    other field. Unrestricted rational profiles. No order on the sites,
+    assumption of pointwise sensing, or independent sensor choices. -/
+theorem release_observability {I Y : Type} (observe : (I → Rat) → Y) :
+    (∀ a b, observe a = observe b → a = b) ↔
+    (∀ g h u v : I → Rat, (∀ i, g i + h i = u i + v i) →
+      observe (fun i => g i - h i) = observe (fun i => u i - v i) →
+      g = u ∧ h = v) := by
+  constructor
+  · intro injective g h u v first other
+    have equal := injective _ _ other
+    have both (i : I) : g i = u i ∧ h i = v i := by
+      have sum := first i
+      have diff : g i - h i = u i - v i := congrFun equal i
+      grind
+    exact ⟨funext fun i => (both i).1, funext fun i => (both i).2⟩
+  · intro recover a b same
+    have split (x : I → Rat) : (fun i => x i / 2 - -(x i / 2)) = x := by
+      funext i
+      grind
+    have eq := recover (fun i => a i / 2) (fun i => -(a i / 2))
+      (fun i => b i / 2) (fun i => -(b i / 2)) (by intro i; grind)
+      (by rw [split, split]; exact same)
+    funext i
+    have half : a i / 2 = b i / 2 := congrFun eq.1 i
+    grind
+
+/-- A damper can absorb a nonzero wave. Exclude the degenerate zero
+    coefficient, which would leave the common speed undetermined. -/
+theorem silent_return (D Z v a : Rat) (live : D+Z ≠ 0)
+    (balance : (D+Z)*v = Z*a) : 2*v-a = 0 ↔ D = Z ∨ a = 0 := by
+  grind
+
+/-- Per-branch power. All incident waves share the junction speed. -/
+theorem junction_power (z a v : Rat) :
+    z*(a*a - (2*v-a)*(2*v-a)) = 4*v*(z*(a-v)) := by
+  grind
+
 /-- A report may retain any family of facts on a whole occurrence.
     Even for infinitely many facts, negating existence of a common witness
     differs from excluding an individual fact on every witness. -/

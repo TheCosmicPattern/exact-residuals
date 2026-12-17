@@ -3432,7 +3432,7 @@ def run_self_test() -> dict[str, Any]:
             and "updateAntiMirror" in html_txt
             and "loadTrapsPreset" in html_txt
             and "GF16_CUBE" in html_txt
-            and "74 Lean 4 zero-sorry theorems" in html_txt,
+            and "Lean 4 from source · verify --lean" in html_txt,
             "Interactive HTML5 BF16/Graph workbench markers missing",
         )
 
@@ -3655,7 +3655,8 @@ def run_self_test() -> dict[str, Any]:
                 with err:
                     got_404 = (err.code == 404)
             require(
-                h_json["status"] == "OK" and h_json["transition_edges"] == 10 and h_json["lean_theorems"] == 74
+                h_json["status"] == "OK" and h_json["transition_edges"] == 10
+                and h_json["lean_theorems"] == (77 if (Path(__file__).resolve().parents[1]/"lean"/"PRCTOne").is_dir() else None)
                 and "PRCT_TRACE_INIT" in idx_html
                 and an_json["kind"] == "anti_topography_gate"
                 and len(an_json["trace_preview"]["steps"]) == 2

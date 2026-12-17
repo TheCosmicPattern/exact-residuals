@@ -1100,7 +1100,7 @@ def audit_self_consistency_fixed_point(
 
 
 def live_lean_theorem_inventory(repo_root: Optional[Path] = None) -> dict[str, Any]:
-    """Derive exact Lean 4 theorem counts and zero-`sorry` status directly from `lean/`."""
+    """Count named requests in the source harness. Only Lean checks proofs."""
     pkg_dir = Path(__file__).resolve().parent
     root = repo_root if repo_root is not None else pkg_dir.parent
     lean_dir = root / "lean" / "PRCTOne"
@@ -1109,7 +1109,7 @@ def live_lean_theorem_inventory(repo_root: Optional[Path] = None) -> dict[str, A
         return {
             "lean_dir_present": False,
             "file_count": 0,
-            "theorem_count": 0,
+            "theorem_count": None,
             "all_declarations_count": 0,
             "sorry_count": 0,
             "files": {},
@@ -1130,12 +1130,12 @@ def live_lean_theorem_inventory(repo_root: Optional[Path] = None) -> dict[str, A
         per_file[lf.name] = n_t
         total_decls += n_t
         total_sorries += n_s
-    exported_core = total_decls
+    exported_core = None
     if main_lean.is_file():
         m_txt = main_lean.read_text(encoding="utf-8")
-        axiom_checks = re.findall(r"^\s*#print\s+axioms\s+PRCTOne\.[A-Za-z0-9_']+", m_txt, re.MULTILINE)
-        if axiom_checks:
-            exported_core = len(axiom_checks)
+        axiom_checks = re.findall(r"^\s*#print\s+axioms\s+(PRCTOne\.[A-Za-z0-9_']+)\s*$",
+                                  block_cmt_re.sub("", m_txt), re.MULTILINE)
+        exported_core = len(set(axiom_checks))
     return {
         "lean_dir_present": True,
         "file_count": len(per_file),
@@ -1213,7 +1213,8 @@ def self_audit_package() -> dict[str, Any]:
 
     # 6. Live Lean 4 theorem inventory
     lean_inv = live_lean_theorem_inventory(pkg_dir.parent)
-    lean_ok = (not lean_inv["lean_dir_present"]) or (lean_inv["sorry_count"] == 0 and lean_inv["theorem_count"] > 0)
+    lean_ok = (not lean_inv["lean_dir_present"]) or (
+        lean_inv["sorry_count"] == 0 and (lean_inv["theorem_count"] or 0) > 0)
 
     all_exact = (
         len(broken_exports) == 0
