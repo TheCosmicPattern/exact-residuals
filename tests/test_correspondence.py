@@ -27,6 +27,24 @@ def counts(rows):
 
 class Correspondence(unittest.TestCase):
     def test_proof_evidence(self):
+        from relative_perspectives.cli import _run_lean_verify
+        from unittest.mock import patch
+        import os, subprocess
+        calls = []
+        def interrupted(cmd, **options):
+            calls.append(options["timeout"])
+            if cmd[1] == "env":
+                raise subprocess.TimeoutExpired(cmd, options["timeout"], output=b"74 core theorems")
+            return subprocess.CompletedProcess(cmd, 0, "zero sorry", "")
+        with patch.dict(os.environ, PRCT_LEAN_BUILD_SECONDS="540", PRCT_LEAN_EXE_SECONDS="12",
+                        PRCT_LEAN_ENV_SECONDS="91.5"), patch("shutil.which",return_value="lake"), \
+                patch("subprocess.run", interrupted):
+            report = _run_lean_verify()
+        self.assertEqual(calls, [540,12,91.5])
+        self.assertEqual(report["status"], "INCOMPLETE")
+        self.assertFalse(report["all_exact"])
+        self.assertEqual(len(report["finished"]),2)
+        self.assertIn("74 core",report["partial_stdout"])
         from relative_perspectives.cli import _lean_evidence
         import re
 

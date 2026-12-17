@@ -193,13 +193,12 @@ class TestRelativePerspectivesUnified(unittest.TestCase):
         lake_bin = shutil.which("lake", path=env.get("PATH"))
         if not lake_bin:
             self.skipTest("Lean 4 toolchain not installed")
-        chk = subprocess.run([lake_bin, "build"], cwd=str(lean_dir), env=env, capture_output=True, text=True, timeout=180)
-        self.assertEqual(chk.returncode, 0, chk.stderr)
-        exe = subprocess.run([lake_bin, "exe", "check"], cwd=str(lean_dir), env=env, capture_output=True, text=True, timeout=180)
-        self.assertEqual(exe.returncode, 0, exe.stderr)
-        self.assertIn("74 core theorems", exe.stdout)
-        self.assertIn("zero sorry", exe.stdout)
-        self.assertNotIn("sorryAx", chk.stdout + chk.stderr + exe.stdout + exe.stderr)
+        from relative_perspectives.cli import _run_lean_verify
+        report = _run_lean_verify()
+        self.assertTrue(report["all_exact"], report)
+        self.assertEqual(report["theorem_axiom_checks"], 74)
+        self.assertEqual(report["missing_declarations"], [])
+        self.assertEqual([r["returncode"] for r in report["finished"]], [0,0,0])
 
     def test_workbench_real_inputs_and_cli(self) -> None:
         import tempfile

@@ -733,6 +733,8 @@ The [implementation](../relative_perspectives/tessellation.py) returns the signe
 
 ### Lean 4 Formal Verification Kernel (`lean/PRCTOne/`, `74` Core Theorems, Zero `sorry`)
 
+Build, execution and fresh elaboration have distinct clocks. The local verifier accepts positive second budgets in `PRCT_LEAN_BUILD_SECONDS`, `PRCT_LEAN_EXE_SECONDS` and `PRCT_LEAN_ENV_SECONDS` respectively, each defaulting to 180. An interruption returns INCOMPLETE with elapsed time, finished stages and partial output. A partial report cannot discharge a declaration. After an interruption rerun on the same revision with the affected budget adjusted. The complete report must still match every declaration even when the order of output changes.
+
 The 74 named checks below are the historical core. The build also checks the dependencies of theorem declarations throughout the PRCTOne namespace, including the proofs of `transport_negation_iff` and `all_source_exclusions_iff`. The command `python3 -B -m relative_perspectives verify --lean` requires fresh output for each core name, both additional declarations and the namespace check. A success message alone supplies none of that evidence.
 - [`ObservationPacket.lean`](../lean/PRCTOne/ObservationPacket.lean): `packet_additive_recompose`, `packet_xor_recompose`, `lens844_section_shift_recompose`, `packet_chain_two_step`, `closure_k_step_conservation`, `defect_product_two_step`
 - [`TablesClosure.lean`](../lean/PRCTOne/TablesClosure.lean): `polarized_pair_consistent_iff_eq`, `hamming7_pos_and_hallucinates_witness`

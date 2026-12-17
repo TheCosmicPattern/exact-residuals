@@ -805,12 +805,32 @@ def _run_lean_verify() -> dict[str, Any]:
             "theorem_axiom_checks": 0,
             "verdict": "No working `lake` binary found on PATH or in ~/.elan/toolchains",
         }
-    b_res = subprocess.run([lake_bin, "build"], cwd=str(lean_dir), env=env, capture_output=True, text=True, timeout=180)
-    c_res = subprocess.run([lake_bin, "exe", "check"], cwd=str(lean_dir), env=env, capture_output=True, text=True, timeout=180)
-    # Build logs may be cached and the executable's banner is just text.
-    # Ask Lean to elaborate the harness afresh and account for each declaration.
-    direct = subprocess.run([lake_bin, "env", "lean", "Main.lean"], cwd=str(lean_dir),
-                            env=env, capture_output=True, text=True, timeout=180)
+    import time
+    import math
+    stages = (("build",), ("exe", "check"), ("env", "lean", "Main.lean"))
+    runs, timings = [], []
+    for stage in stages:
+        key = "PRCT_LEAN_" + stage[0].upper() + "_SECONDS"
+        try:
+            budget = float(env.get(key, "180"))
+            if not math.isfinite(budget) or budget <= 0:
+                raise ValueError
+        except ValueError:
+            raise PRCTInputError(f"{key} requires a finite positive number of seconds")
+        start = time.monotonic()
+        try:
+            result = subprocess.run([lake_bin, *stage], cwd=str(lean_dir), env=env,
+                                    capture_output=True, text=True, timeout=budget)
+        except subprocess.TimeoutExpired as exc:
+            return {"status": "INCOMPLETE", "all_exact": False, "lean_dir": str(lean_dir),
+                    "finished": timings, "interrupted": stage, "budget_seconds": budget,
+                    "elapsed_seconds": time.monotonic()-start,
+                    "partial_stdout": str(exc.stdout or ""), "partial_stderr": str(exc.stderr or ""),
+                    "verdict": f"{stage} interrupted. No final proof report."}
+        timings.append({"stage":stage, "seconds":time.monotonic()-start,
+                        "budget_seconds":budget, "returncode":result.returncode})
+        runs.append(result)
+    b_res, c_res, direct = runs
     combined = "\n".join([b_res.stdout, b_res.stderr, c_res.stdout, c_res.stderr,
                           direct.stdout, direct.stderr])
     evidence = _lean_evidence((lean_dir / "Main.lean").read_text(encoding="utf-8"), direct.stdout)
@@ -824,6 +844,7 @@ def _run_lean_verify() -> dict[str, Any]:
         "all_exact": ok,
         "lean_dir": str(lean_dir),
         "lake_bin": lake_bin,
+        "finished": timings,
         "build_returncode": b_res.returncode,
         "check_returncode": c_res.returncode,
         "direct_returncode": direct.returncode,
