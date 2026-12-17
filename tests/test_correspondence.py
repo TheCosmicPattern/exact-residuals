@@ -121,6 +121,59 @@ class Correspondence(unittest.TestCase):
         pending, = t.audit_joint_correspondence([joint], ways[1:2], exhaustive=False)
         self.assertEqual(pending["status"], "unresolved")
 
+    def test_occupied_names(self):
+        for base,width,k in ((2,3,4),(3,2,3),(4,2,3)):
+            # Generate whole numbers. Obtain column totals only from the record.
+            cells = {}
+            for names in product(range(base**width),repeat=k):
+                total = sum(names)
+                carry = 0
+                totals = []
+                for j in range(width):
+                    place = base**j
+                    outgoing = sum(n%(base*place) for n in names)//(base*place)
+                    totals.append(total//place%base+base*outgoing-carry)
+                    carry = outgoing
+                support = tuple(i for i,n in enumerate(names) if n)
+                cells.setdefault(tuple(totals),Counter())[support] += 1
+            self.assertEqual(len(cells),(k*(base-1)+1)**width)
+            for totals,actual in cells.items():
+                lower = (max(totals)+base-2)//(base-1)
+                upper = min(k,sum(totals))
+                self.assertEqual(set(actual),{s for m in range(lower,upper+1)
+                                                for s in combinations(range(k),m)})
+                # Coefficients with every name outside a chosen subset vacant.
+                expected = Counter()
+                named = Counter()
+                for i in range(k+1):
+                    coeff = Counter(map(sum,product(range(base),repeat=i)))
+                    restricted = 1
+                    for n in totals:
+                        restricted *= coeff[n]
+                    for subset in combinations(range(k),i):
+                        outside = sorted(set(range(k))-set(subset))
+                        for j in range(k-i+1):
+                            for extra in combinations(outside,j):
+                                named[tuple(sorted(subset+extra))] += (-1)**j*restricted
+                    f = comb(k,i)*restricted
+                    for j in range(k-i+1):
+                        expected[i+j] += f*(-1)**j*comb(k-i,j)
+                self.assertEqual({s:v for s,v in named.items() if v},dict(actual))
+                for m in range(k+1):
+                    self.assertEqual(expected[m],sum(v for s,v in actual.items() if len(s)==m))
+
+        joint = [(a,3-a) for a in range(4)]
+        for same,verdict in ((True,"forced"),(False,"excluded"),(None,"mixed")):
+            witnesses = []
+            for row in joint:
+                shared = any(n%2 and n//2 for n in row)
+                if same is None or same == shared:
+                    witnesses.append(((3,0,0),row,0 in row))
+            cell, = t.audit_joint_correspondence([(3,0,0)],witnesses,exhaustive=True)
+            self.assertEqual(cell["status"],verdict)
+            for bit in (1,2):
+                self.assertEqual(sum(bool(row[0]&bit) for _,row,_ in witnesses)*2,len(witnesses))
+
     def test_subdivision(self):
         for p, q in product(range(1, 10), repeat=2):
             d = p * q // gcd(p, q)

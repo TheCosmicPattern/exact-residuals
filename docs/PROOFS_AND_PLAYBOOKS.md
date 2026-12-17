@@ -730,6 +730,26 @@ Even the parity of the sum over **every even-sized subset** agrees between A and
 
 Now retain the **entire load** at every address after adding two configurations. The result B + D = C + C is (2,4,4,0,4,4,2,0,0,0). In the former decomposition each contributor has a vacancy at one of 0 and 6. In the latter neither has either vacancy. At 3, 7, 8 and 9 every contributor has a vacancy in both decompositions, by nonnegativity. Among ordered choices from this table there are three witnesses, including D + B. Identifying them by their sum changes which vacancy statements one can decide. [The test](../tests/test_correspondence.py) asks the correspondence routine for those very witnesses.
 
+#### What is absent when every carry is known?
+
+At place 0, the contributions in B + D are 2 and 0. In C + C they are 1 and 1. Keeping the units carry distinguishes these, as does keeping the number of vacancies. [The digit balance](https://github.com/TheCosmicPattern/dossiers/blob/5c5da5bd2fa403a5edb39f31c88b32930f45a0ea/RESIDUAL_TRANSPORT_AND_FIELD_OF_FIELDS_BRIDGE.md#where-a-vacancy-and-a-carry-give-the-same-information) explains the equivalence here. Change the permitted contributions to all binary numbers below four. Now 0 + 3 and 1 + 2 have the same sum and the same carries in every column. The distinction is whether the two occupied digit positions belong to the same contributor.
+
+**All the possibilities.** Take $k$ named nonnegative integers in base $b\ge2$. Given the sum and each outgoing carry, recover each column total $t_j$ by adding $b$ times its outgoing carry to the result digit and subtracting the incoming carry. The units column has no incoming carry. Include the whole finite expansion. Assume the record is attainable and every placement of digits with these totals is allowed. The possible numbers $m$ of nonzero contributors are exactly
+
+$$\max_j\left\lceil\frac{t_j}{b-1}\right\rceil\ \le m\le\ \min\left(k,\sum_j t_j\right).$$
+
+Each contributor can hold at most $b-1$ units per column and needs at least one unit somewhere. Conversely choose any $m$ names. Assign one available unit to each, using any columns with enough units collectively. In each column the remaining capacity among the same names is at least the unassigned total, so all residual units fit. This proves attainment for **every** such subset, including the empty subset for the all-zero record. Consequently the number of integer values in the interval is exactly the minimum number of extra labels for the vacancy count at this record. Recovering which names are vacant requires the sum of $\binom{k}{m}$ over that range.
+
+**When placements are related.** For any finite family of admissible occurrences with these records, let $F(S)$ count occurrences in which every name outside $S$ is vacant. The polynomial
+
+$$\sum_{S} F(S) x^{|S|}(y-x)^{k-|S|}$$
+
+counts occurrences by occupied and vacant names. Indeed a single occurrence supported on $U$ contributes through every $S$ containing $U$. Each name outside $U$ contributes $x+(y-x)=y$, leaving exactly $x^{|U|}y^{k-|U|}$. This uses every simultaneous exclusion. It applies to any relation with such support, without digits or an order on its members. A missing count cannot be entered as zero.
+
+One can keep the names themselves. Give each name $i$ its own variables $x_i,y_i$ in the same proof. Each occurrence contributes the product of $x_i$ on its support and $y_i$ off it. The coefficient of that product counts the occurrences with exactly that support. Identifying all the $x_i$ and all the $y_i$ preserves the distribution of sizes but can merge different placements. Different histories on the same support contribute to the same coefficient even with the names retained.
+
+For the unrestricted digits, $F(S)$ is the product over columns of the coefficients of $u^{t_j}$ in $(1+u+\cdots+u^{b-1})^{|S|}$. In the binary example with totals 1 and 1 the polynomial is $2xy+2x^2$. Require the occupied bits to share a name and it becomes $2xy$. Require distinct names and it becomes $2x^2$. Both restricted families give each bit to either name equally often. They still have the same carries. What differs is the incidence of the exclusions. The [independent test](../tests/test_correspondence.py) compares full assignments, coefficients and the correspondence routine on the same occurrences.
+
 #### Which carry distinguishes the common flip?
 
 Keep all relative parities of a nonempty finite family of bits. They express which places differ. They leave the names zero and one interchangeable wherever both assignments are admissible. Write $x,y$ for the sizes of the two classes, allowing one to be empty. Neither class has been selected as the ones. What can the whole contribute without naming a place?
