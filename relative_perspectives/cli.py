@@ -875,7 +875,7 @@ def _lean_evidence(harness: str, output: str) -> dict[str, Any]:
                 approved &= set(match[2].split(", ")) <= {"propext", "Classical.choice", "Quot.sound"}
     scope = re.search(r"^Checked dependencies of (\d+) PRCTOne theorems$", output, re.M)
     extra = ("transport_negation_iff", "all_source_exclusions_iff",
-             "relative_parity_iff", "mixed_refinement")
+             "relative_parity_iff", "mixed_refinement", "replay_residual", "carry_return")
     declared = Counter(re.findall(r"^#check " + name + r"$", harness, re.M))
     headers = Counter(re.findall(r"^" + name + r" (?=[({])", output, re.M))
     required = Counter("PRCTOne." + n for n in extra)

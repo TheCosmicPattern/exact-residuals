@@ -344,8 +344,8 @@ theorem bitspace_crossing_or_eq_xor_xor_and {w : Nat} (a b : BitVec w) :
   simp only [BitVec.getElem_xor, BitVec.getElem_and, BitVec.getElem_or]
   cases a[i] <;> cases b[i] <;> rfl
 
-/-- Equality of the recorded frames. Intervening contacts and the safety of
-    omitting them require evidence about the entire compatible history. -/
+/-- A zero displacement makes the update below an identity whenever the
+    correction fixes zero. Equality is tested at the retained bit width. -/
 theorem bitspace_delta_stream_zero_iff_eq {w : Nat} (a b : BitVec w) :
     a ^^^ b = 0#w ↔ a = b := by
   constructor
@@ -357,6 +357,29 @@ theorem bitspace_delta_stream_zero_iff_eq {w : Nat} (a b : BitVec w) :
   · intro h
     subst h
     exact BitVec.xor_self
+
+/-- The residual on replay is precisely the retained correction. If that
+    correction is idempotent, another application leaves the state fixed.
+    The residual itself can still be nonzero. -/
+theorem replay_residual {w : Nat} (f s : BitVec w)
+    (c : BitVec w → BitVec w) (idem : ∀ d, c (c d) = c d) :
+    let update := fun a => f ^^^ c (f ^^^ a)
+    (f ^^^ update s) = c (f ^^^ s) ∧ update (update s) = update s := by
+  dsimp
+  have h : (f ^^^ (f ^^^ c (f ^^^ s))) = c (f ^^^ s) := by
+    rw [← BitVec.xor_assoc, BitVec.xor_self, BitVec.zero_xor]
+  exact ⟨h, by rw [h, idem]⟩
+
+/-- The common carry and the exceptional positions reproduce each input.
+    A common flip preserves every relative XOR and flips the carry. -/
+theorem carry_return (r d t : Bool) :
+    let carry := fun a b c : Bool => (a && b) || (a && c) || (b && c)
+    let m := carry r d t
+    (m ^^ ((r ^^ d) && (r ^^ t))) = r ∧
+    (m ^^ ((d ^^ r) && (d ^^ t))) = d ∧
+    (m ^^ ((t ^^ r) && (t ^^ d))) = t ∧
+    carry (!r) (!d) (!t) = !m := by
+  cases r <;> cases d <;> cases t <;> decide
 
 /-- No ordering, preferred index or finite bound on the index type. The full
     table of relative parities admits exactly a common change of polarity.

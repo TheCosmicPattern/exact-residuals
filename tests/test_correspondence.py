@@ -52,17 +52,19 @@ class Correspondence(unittest.TestCase):
         names = re.findall(r"^#print axioms (\S+)$", harness, re.M)
         self.assertEqual(len(set(names)), 74)
         lines = [f"'{n}' does not depend on any axioms" for n in names]
-        lines.extend(("Checked dependencies of 78 PRCTOne theorems",
+        lines.extend(("Checked dependencies of 80 PRCTOne theorems",
                       "PRCTOne.transport_negation_iff {W Y : Type}",
                       "PRCTOne.all_source_exclusions_iff {W X Y : Type}",
                       "PRCTOne.relative_parity_iff {I : Type}",
-                      "PRCTOne.mixed_refinement {W : Type}"))
+                      "PRCTOne.mixed_refinement {W : Type}",
+                      "PRCTOne.replay_residual {w : Nat}",
+                      "PRCTOne.carry_return (r d t : Bool)"))
 
         def accepted(records):
             return _lean_evidence(harness, "\n".join(records))["complete"]
 
         self.assertTrue(accepted(lines))
-        for i in range(1, 5):
+        for i in range(1, 7):
             forged = list(lines)
             forged[-i] = "skipped " + forged[-i]
             self.assertFalse(accepted(forged))
@@ -71,6 +73,26 @@ class Correspondence(unittest.TestCase):
         self.assertFalse(accepted(lines[:-1]))
         self.assertFalse(accepted([lines[1]] + lines[1:]))
         self.assertFalse(accepted([f"'{names[0]}' depends on axioms: [custom]"] + lines[1:]))
+
+    def test_carry_at_every_order(self):
+        # Compute carry digits independently from subsets of active places.
+        for n in range(1,13):
+            for t in range(n+1):
+                carry = [sum(1 for _ in combinations(range(t),1<<i))%2
+                         for i in range(n.bit_length())]
+                self.assertEqual(sum(v<<i for i,v in enumerate(carry)),t)
+                if 2*t!=n:
+                    step = abs(n-2*t)
+                    bit = step & -step
+                    self.assertEqual((t^(n-t)) & (2*bit-1), bit)
+        # No distinguished bit or position is needed for an odd number of places.
+        for n in range(1,12):
+            for word in product((0,1),repeat=n):
+                total=sum(word)
+                counts=[sum(x^y for y in word) for x in word]
+                self.assertEqual([min(x,n-x) for x in counts],[min(total,n-total)]*n)
+                if total*2!=n:
+                    self.assertEqual(tuple(int(x!=total) for x in counts),word)
 
     def test_conditional_vacancies(self):
         # Independent counts over complete populations, retaining the decomposition.
