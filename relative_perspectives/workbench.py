@@ -2079,22 +2079,16 @@ def compare(
     # 3. Sequence / column reciprocal correspondence
     if isinstance(left, (list, tuple)) and isinstance(right, (list, tuple)) and len(left) == len(right):
         rec = reciprocal_surface_match(left, right)
-        is_bij = bool(rec["exact_bijection"])
+        is_bij = rec["kernels_equal"]
         headline = (
-            f"Exact 1-to-1 relabeling verified across {len(left)} items."
+            f"One normalized class across {len(left)} items. No occurrences distinguished."
+            if rec["trivial_constant_display"] else
+            f"Exact relabeling of {rec['f_classes']} normalized classes across {len(left)} items."
             if is_bij
-            else f"Not a lossless relabeling: {rec['forward_defect_pairs']} forward collisions, {rec['reverse_defect_pairs']} reverse collisions."
+            else f"Ordered collisions on the left {rec['f_aliases_g_separates_count']}, "
+                 f"on the right {rec['g_aliases_f_separates_count']}."
         )
-        fwd_vals: dict[str, set[str]] = defaultdict(set)
-        rev_vals: dict[str, set[str]] = defaultdict(set)
-        for lv, rv in zip(left, right):
-            kl, kr = typed_reading_key(lv), typed_reading_key(rv)
-            fwd_vals[kl].add(kr)
-            rev_vals[kr].add(kl)
-        nonbij_items = sum(
-            1 for lv, rv in zip(left, right)
-            if len(fwd_vals[typed_reading_key(lv)]) > 1 or len(rev_vals[typed_reading_key(rv)]) > 1
-        )
+        nonbij_items = len(rec["ambiguous_occurrences"])
         pkt = ObservationPacket(
             whole=len(left),
             view_for=len(left) - nonbij_items,

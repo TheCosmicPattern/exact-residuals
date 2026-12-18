@@ -1238,17 +1238,17 @@ def reciprocal_surface_match(
     transitions_f: Optional[Sequence[tuple[Any, Any]]] = None,
     transitions_g: Optional[Sequence[tuple[Any, Any]]] = None,
 ) -> dict[str, Any]:
-    """Test whether two discrete sensors/readers translate bijectively without assuming metrics.
+    """Compare normalized, typed observations on the same occurrences.
 
-    First-Principles Theorem (Reciprocal-Surface Kernel Law):
-      Two readers `f` and `g` on the same sequence of occurrences admit strictly injective
-      normalizations matching sample-for-sample IF AND ONLY IF their equality equivalence kernels
-      match (`ker(f) == ker(g)`). Flags trivial constant readers (`|im| == 1`), extracts the
-      unique relabeling bijection when kernels match, and measures dynamic transition defects
-      when step arrows `(transitions_f, transitions_g)` are supplied.
+    Equal kernels admit a unique bijection on the attained classes. A constant
+    match distinguishes no occurrences. Given both relations, compare the
+    sets of reachable g labels at each occurrence. Missing relations leave
+    this question open. Repeated edges count once.
     """
     if len(f_vals) != len(g_vals) or not f_vals:
         raise PRCTInputError("f_vals and g_vals must have identical positive length")
+    f_vals = tuple(map(normalize_cell_status, f_vals))
+    g_vals = tuple(map(normalize_cell_status, g_vals))
     ker_f = equivalence_kernel_pairs(f_vals)
     ker_g = equivalence_kernel_pairs(g_vals)
     f_only = sorted(ker_f - ker_g)
@@ -1261,27 +1261,40 @@ def reciprocal_surface_match(
     bijection: Optional[list[tuple[Any, Any]]] = None
     commutation_defect: Optional[dict[str, Any]] = None
     if match:
-        h_map: dict[Any, Any] = {}
+        seen = set()
         bijection = []
         for fv, gv in zip(f_vals, g_vals):
             fk = typed_reading_key(fv)
-            if fk not in h_map:
-                h_map[fk] = (fv, gv)
+            if fk not in seen:
+                seen.add(fk)
                 bijection.append((fv, gv))
         if transitions_f is not None and transitions_g is not None:
-            # transitions_f operates on carrier indices 0..n-1; transitions_g operates on im(g)
-            left_route = frozenset((src, g_vals[dst]) for src, dst in transitions_f)
-            right_route = frozenset(
-                (src, dst_g)
-                for src, gv in enumerate(g_vals)
-                for lhs_g, dst_g in transitions_g
-                if typed_reading_key(gv) == typed_reading_key(lhs_g)
-            )
-            sym_diff = left_route ^ right_route
+            # Key both ends by the same equality as the static comparison.
+            # Keep the value for display only. Python sets merge False and 0.
+            left_route = {}
+            for src, dst in transitions_f:
+                if any(type(i) is not int or not 0 <= i < len(g_vals) for i in (src, dst)):
+                    raise PRCTInputError("transitions_f needs valid occurrence indices")
+                left_route[src, typed_reading_key(g_vals[dst])] = g_vals[dst]
+            sources: dict[Any, list[int]] = {}
+            for src, value in enumerate(g_vals):
+                sources.setdefault(typed_reading_key(value), []).append(src)
+            right_route = {}
+            for lhs, rhs in transitions_g:
+                label = normalize_cell_status(rhs)
+                for src in sources.get(typed_reading_key(normalize_cell_status(lhs)), ()):
+                    right_route[src, typed_reading_key(label)] = label
+            # Insertion order avoids ordering unlike labels. Keep route provenance.
+            differences = [(edge, value, side)
+                           for side, route, other in (("f", left_route, right_route),
+                                                      ("g", right_route, left_route))
+                           for edge, value in route.items() if edge not in other]
+            sample = differences[:16]
             commutation_defect = {
-                "commutes": len(sym_diff) == 0,
-                "defect_size": len(sym_diff),
-                "defect_witnesses": sorted(sym_diff)[:16],
+                "commutes": not differences,
+                "defect_size": len(differences),
+                "defect_witnesses": [(edge[0], value) for edge, value, _ in sample],
+                "typed_witnesses": [(side, *edge) for edge, _, side in sample],
             }
 
     return {
@@ -1294,6 +1307,7 @@ def reciprocal_surface_match(
         "g_classes": n_g_classes,
         "f_aliases_g_separates_count": len(f_only),
         "g_aliases_f_separates_count": len(g_only),
+        "ambiguous_occurrences": sorted({i for i, _ in f_only + g_only}),
         "f_only_witnesses": f_only[:10],
         "g_only_witnesses": g_only[:10],
         "induced_bijection": bijection,

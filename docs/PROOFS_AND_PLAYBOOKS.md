@@ -85,7 +85,11 @@ Then $\Sigma_x(K)$ is not generally closed under symmetric difference $\oplus$, 
 
 **Proof.** If $g = b \circ f$ for a bijection $b$, then $g(\omega) = g(\omega') \iff b(f(\omega)) = b(f(\omega')) \iff f(\omega) = f(\omega')$, so $\ker(f) = \ker(g)$. Conversely, if $\ker(f) = \ker(g)$, define $b(f(\omega)) := g(\omega)$; well-definedness follows from $\ker(f) \subseteq \ker(g)$, injectivity from $\ker(g) \subseteq \ker(f)$, and surjectivity from construction onto $g(K)$. Continuation defect $\delta(\omega) := \mathbf{1}[b(T_A(f(\omega))) \neq T_B(g(\omega))]$ vanishes identically iff the diagram commutes. $\blacksquare$
 
-*Failing twin:* Allowing constant views ($\lvert\mathrm{im}\rvert = 1$) gives $\ker(f) = K^2 = \ker(g)$, falsely certifying an uninformative 1-point match. (*Verified:* `reciprocal_surface_match`, `audit_scope_continuation` — Suites `14, 28`.)
+The proof also covers constant observations. Their one-class bijection distinguishes no occurrences. In `reciprocal_surface_match`, both `" x "` and `"x"` belong to the class `"x"`. The comparison uses the same normalization and type distinctions throughout.
+
+**Which continuations agree?** Suite 14 allows several or no successors. At each occurrence $i$ compare the set of labels $g(j)$ for all reported steps $i\to j$ with the set of destinations permitted from $g(i)$. The defect counts the size of their symmetric difference summed over occurrences. For maps with one destination each, a mismatch counts twice. With either relation missing the comparison is unavailable.
+
+Take labels `False` and integer `0`. A swap and two loops have the same labels and the same number of arrows. At each occurrence one destination is missing and another is extra, for a defect of four. Two swaps agree. Now assign the same label to both occurrences. A swap and one label loop agree too, until we remove the step from occurrence 1. The remaining step still exhibits the loop, but occurrence 1 has no successor. Suite 28 separately checks whether steps stay in scope.
 
 ---
 

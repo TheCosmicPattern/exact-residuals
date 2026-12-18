@@ -546,18 +546,20 @@ def run_self_test() -> dict[str, Any]:
 
     # 14. Reciprocal Surface Kernel Theorem & Continuation Defect
     def s14() -> None:
-        # Exhaustive check across all ordered pairs of functions {0,1,2}^n -> {0,1,2} up to n=4
+        # All ternary columns on n labelled occurrences, including repeats.
         n_ok = 0
         for n in range(1, 5):
             funcs = list(product(range(3), repeat=n))
-            for f in funcs[:27]:  # full space for n<=3; 27-slice for n=4
-                for g in funcs[:27]:
+            for f in funcs:
+                for g in funcs:
                     res = reciprocal_surface_match(f, g)
+                    expected = len(set(zip(f, g))) == len(set(f)) == len(set(g))
+                    require(res["kernels_equal"] == expected, "Incorrect class correspondence")
                     if res["kernels_equal"]:
-                        bij = dict(res["induced_bijection"])
-                        require(len(set(bij.values())) == len(bij), "Induced map must be injective")
+                        require(res["induced_bijection"] == list(dict.fromkeys(zip(f, g))),
+                                "Bijection must agree at every occurrence")
                     n_ok += 1
-        require(n_ok == 9 + 81 + 729 + 729, "Reciprocal checks count")
+        require(n_ok == 9 + 81 + 729 + 6561, "Reciprocal checks count")
         # Continuation defect witness: matching snapshots with noncommuting transitions
         res_tr = reciprocal_surface_match(
             ("0", "1"), ("a", "b"),
@@ -571,6 +573,34 @@ def run_self_test() -> dict[str, Any]:
             transitions_g=(("a", "b"), ("b", "a")),
         )
         require(res_tr_ret["continuation_defect"]["commutes"] is True, "Returned continuation should commute")
+
+        swap = ((0, 1), (1, 0))
+        for u, v in ((False, 0), (True, 1), (0, 0.0), ([0], (0,)), (None, 0)):
+            good = reciprocal_surface_match(("a", "b"), (u, v), transitions_f=swap,
+                                            transitions_g=((u, v), (v, u)))
+            bad = reciprocal_surface_match(("a", "b"), (u, v), transitions_f=swap,
+                                           transitions_g=((u, u), (v, v)))
+            require(good["continuation_defect"]["commutes"], "Valid typed swap rejected")
+            defect = bad["continuation_defect"]
+            require(not defect["commutes"] and defect["defect_size"] == 4,
+                    "Typed swap and loops must differ at four edges")
+            a, b = (typed_reading_key(normalize_cell_status(t)) for t in (u, v))
+            require(set(defect["typed_witnesses"]) ==
+                    {("f", 0, b), ("f", 1, a), ("g", 0, a), ("g", 1, b)},
+                    "Wrong typed destination or route")
+        const = reciprocal_surface_match((" x ", "x"), ("v", " v "), transitions_f=swap,
+                                         transitions_g=((" v", "v "),))
+        require(const["trivial_constant_display"] and const["induced_bijection"] == [("x", "v")]
+                and const["continuation_defect"]["commutes"], "Inconsistent normalization")
+        partial = reciprocal_surface_match(("x", "x"), ("v", "v"), transitions_f=((0, 1),),
+                                           transitions_g=(("v", "v"),))
+        require(partial["continuation_defect"]["defect_witnesses"] == [(1, "v")],
+                "Repeated source lost an occurrence")
+        report = compare((" x ", "x", "y"), (False, 0, 1))
+        require(report["answer"]["ambiguous_occurrences"] == [0, 1]
+                and report["packet"]["AFT_lift"] == 2, "Sequence report lost a collision")
+        require(compare((" x ", "x"), ("v", "v"))["answer"]["trivial_constant_display"],
+                "Constant relabeling missing in sequence report")
 
     run_suite("14_reciprocal_kernel_and_continuation", s14)
 
