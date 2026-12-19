@@ -90,7 +90,7 @@ K is the positive semidefinite residual covariance, with PK=0. For a candidate a
 
     K_new = K − (Ka)(Ka)^T/d.
 
-Proof: substitute the stacked observation matrix with rows P,a^T into the original formula, and eliminate the existing observation block by its Schur complement d. Equivalently factor C=CC^(−1)C, view P as the whitened row space using its positive square root, and subtract the orthogonal projector onto the residualized row. The formula is valid even if K is singular, and K_new≥0. In rational data the computation uses only the displayed rational matrices and division by a certified positive d.
+Proof: substitute the stacked observation matrix with rows P,a^T into the original formula, and eliminate the existing observation block by its Schur complement d. Equivalently write C=C^(1/2)C^(1/2), use the row space of PC^(1/2), and subtract the orthogonal projector onto the residualized row C^(1/2)a in its orthogonal complement. Multiply the resulting projector on both sides by C^(1/2). The formula is valid even if K is singular, and K_new≥0. In rational data the computation uses only the displayed rational matrices and division by a certified positive d.
 
 For a target row t^T the exact decrease of its residual variance is
 
