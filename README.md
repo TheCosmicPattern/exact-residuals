@@ -35,6 +35,8 @@ Exact Residuals — Four Everyday Shortcuts Caught Live
    Interval guard   : TRUNCATION TRAP (AMBIGUOUS): naive estimate says > 1, but true value can fall anywhere in [991/1000, 1011/1000].
 ```
 
+**Workshop connection.** The same accounting distinction appears in [signed trajectory return](https://github.com/TheCosmicPattern/navier-stokes/blob/main/docs/analysis/trajectory_return.md): a finite reference retains the full equation residual, including the omitted Fourier modes, and the returned residual supplies a numerical budget for all larger cutoffs. Stability is established separately in the analytic proof, rather than inferred from a small measured remainder. [Shared atlas](https://github.com/TheCosmicPattern/TheCosmicPattern/blob/main/ATLAS.md#when-the-missing-relation-becomes-the-next-calculation).
+
 ## How to read those four catches
 
 1. **Rational elimination vs. integer counts (`solve`).** Over fractions, `2x + 4y = 1; 6y = 6` solves cleanly to `x = -3/2, y = 1`. When your variables are whole items (`Z`), a rational answer alone does not report the obstruction that `2x + 4y` is always even while the right side is `1`. Computing exact Smith Normal Form over integers surfaces `mod-2 torsion` directly instead of silently emitting halves.
