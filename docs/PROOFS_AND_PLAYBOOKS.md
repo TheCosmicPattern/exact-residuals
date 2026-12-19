@@ -42,9 +42,9 @@ A single decimated view hides information inside a blind ideal; a transverse vie
 
 ### Theorem I.1 — Situated Availability, Fiber Preservation, Antitone Duality & Guarded Target Certainty
 **Statement.** Let $K$ be a nonempty finite collection of complete occurrences (retaining multiplicity), $J$ an indexed family of views $q_j : K \twoheadrightarrow I_j$, $\operatorname{Eq}(f) := \{(\omega, \omega') \in K^2 : f(\omega) = f(\omega')\}$, and $E_L := \bigcap_{j \in L} \operatorname{Eq}(q_j)$ for $L \subseteq J$.
-1. Target $t : K \to I_t$ factors uniquely through $\pi_L(\omega) = (q_j(\omega))_{j\in L}$ ($t = \bar{t} \circ \pi_L$) iff $E_L \subseteq \operatorname{Eq}(t)$.
+1. Target $t : K \to I_t$ factors uniquely through the attained image of $\pi_L(\omega) = (q_j(\omega))_{j\in L}$ ($t = \bar{t} \circ \pi_L$) iff $E_L \subseteq \operatorname{Eq}(t)$.
 2. If $E_p = E_q$ via $q = b \circ p$, then complete occurrence fibers match identically: $\{\omega \in K : p(\omega) = y\} = \{\omega \in K : q(\omega) = b(y)\}$.
-3. On a surviving slice $F = \{\omega \in \operatorname{dom}_{\mathrm{eq}}(L \cup \{t\}) : \pi_L(\omega) = y_L\}$ with a **closed, finite equating target image $I_{t,\mathrm{eq}}$**, target certainty ($t(\omega) = w^*$ for all $\omega \in F$) holds iff $\lvert \{t(\omega) : \omega \in F\} \rvert = 1$ (equivalently excluded count $E_t = \lvert I_{t,\mathrm{eq}} \rvert - 1$), even when $\lvert F \rvert > 1$ (exact target certainty despite unresolved source ties).
+3. On a nonempty surviving slice $F = \{\omega \in \operatorname{dom}_{\mathrm{eq}}(L \cup \{t\}) : \pi_L(\omega) = y_L\}$ with a **closed, finite equating target image $I_{t,\mathrm{eq}}$**, target certainty ($t(\omega) = w^*$ for all $\omega \in F$) holds iff $\lvert \{t(\omega) : \omega \in F\} \rvert = 1$ (equivalently excluded count $E_t = \lvert I_{t,\mathrm{eq}} \rvert - 1$), even when $\lvert F \rvert > 1$ (exact target certainty despite unresolved source ties).
 
 **Proof.**
 1. *($\Rightarrow$)* If $t = \bar{t} \circ \pi_L$ and $(\omega, \omega') \in E_L$, then $\pi_L(\omega) = \pi_L(\omega')$, hence $t(\omega) = \bar{t}(\pi_L(\omega)) = t(\omega')$. *($\Leftarrow$)* Set $\bar{t}(y) := t(\omega)$ for any witness $\omega$ with $\pi_L(\omega) = y$; any second witness $\omega'$ satisfies $(\omega, \omega') \in E_L \subseteq \operatorname{Eq}(t)$, so $t(\omega) = t(\omega')$, making $\bar{t}$ unique and well-defined on $\pi_L(K)$.
@@ -80,6 +80,26 @@ Then $\Sigma_x(K)$ is not generally closed under symmetric difference $\oplus$, 
 
 ---
 
+#### Select the next linear measurement by its actual returned residual
+
+Keep the SPD covariance C and full-rank observation matrix P of I.3, and write
+
+    K = C − CP^T(PCP^T)^(-1)PC.
+
+K is the positive semidefinite residual covariance, with PK=0. For a candidate additional row a^T, put d=a^T K a. If d=0 the row is redundant in this exact covariance scene (because K≥0 implies Ka=0). Otherwise the new retained covariance is
+
+    K_new = K − (Ka)(Ka)^T/d.
+
+Proof: substitute the stacked observation matrix with rows P,a^T into the original formula, and eliminate the existing observation block by its Schur complement d. Equivalently factor C=CC^(−1)C, view P as the whitened row space using its positive square root, and subtract the orthogonal projector onto the residualized row. The formula is valid even if K is singular, and K_new≥0. In rational data the computation uses only the displayed rational matrices and division by a certified positive d.
+
+For a target row t^T the exact decrease of its residual variance is
+
+    t^T K t − t^T K_new t = (t^T K a)²/d.
+
+The target, not just the total trace, thus selects the next sensor. For K=diag(0,1,9), t=e₂, the row a=e₃ removes nine units of trace but no target uncertainty; row a=e₂ removes only one unit of trace and closes the target exactly. For any scalar candidate, Cauchy–Schwarz gives the upper bound t^T K t, and equality means the residualized target and sensor are proportional (or the target was already fixed). With noisy new observations the denominator must include their actual noise covariance; this is the exact row-reading scene, not a noise-independent guarantee.
+
+This is an exact linear-covariance companion of the [finite fault-graph side-reading theorem](https://github.com/TheCosmicPattern/axioms/blob/main/axioms/residual_closure.md#recompute-rival-explanations-before-closing-their-ambiguity). A continuous quadratic residual decreases by a Schur amount, whereas the finite conflict scene gains by removing connecting edges. One intervention can be valuable in either, but they do not share a numerical loss measure without an explicit map.
+
 ### Theorem I.4 — Metric-Free Reciprocal Kernel Theorem & Continuation Commutation
 **Statement.** Let $f : K \to A$ and $g : K \to B$ be non-constant views on $K$. A unique bijection $b : f(K) \to g(K)$ satisfies $g = b \circ f$ iff $\ker(f) = \ker(g)$. Under transition maps $(T_A, T_B)$ acting on aligned occurrences, dynamics commute across the relabeling iff $b(T_A(f(\omega))) = T_B(b(f(\omega)))$ for all $\omega \in K$.
 
@@ -97,7 +117,7 @@ Take labels `False` and integer `0`. A swap and two loops have the same labels a
 **Statement.**
 1. On a finite table $R \subseteq \prod_{j\in J} I_j$, the inclusion-minimal partial assignments $p \notin \pi_{\mathrm{dom}(p)}(R)$ (whose every proper sub-assignment is observed) form an antichain clutter certifying every structural zero.
 2. Given views $\{V_k\}$ covering $J$, the natural join $J(R) := \bowtie_k \pi_{V_k}(R)$ satisfies $R \subseteq J(R)$; each phantom row $z \in J(R) \setminus R$ is blocked by adding view scope $W$ iff $W$ hits every disagreement set $\Delta(z, r) = \{j : z_j \neq r_j\}$ ($r \in R$). Selecting a minimal cover of $J(R) \setminus R$ from minimal transversals and pruning redundant scopes yields an irredundant repair where every added view carries at least one exclusive phantom witness, while lossless joins return `spurious_count == 0`, `remaining_spurious_count == 0`.
-3. Two columns $X, Y$ are conditionally independent given stratum $Z = z$ iff every $2 \times 2$ minor of the stratum count matrix $M_z$ vanishes ($\det M_z|_{2\times 2} = 0$).
+3. Two columns $X, Y$ are conditionally independent given a positive-count stratum $Z = z$ iff every $2 \times 2$ minor of the stratum count matrix $M_z$ vanishes ($\det M_z|_{2\times 2} = 0$).
 
 **Proof.**
 1. By minimality, no minimal forbidden partial assignment strictly contains another, forming a Sperner antichain.
