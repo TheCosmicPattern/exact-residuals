@@ -1,6 +1,8 @@
-# Exact Residuals
+# Exact Residuals — recover the evidence lost in a calculation
 
-**A treatment comparison changes from `−4.57` to `+5.37` percentage points when stone-size groups are retained. A broken graph link can be isolated without moving the healthy node values. A rational solution can be accompanied by an exact certificate that no integer solution exists.** `exact-residuals` makes those distinctions executable in one Python workbench: keep the information omitted by a reading, return the witness, and carry it into the next calculation. The same approach separates lossless BF16 weight packing from parity-based fault protection.
+A Python workbench for exact linear systems, inconsistent graph measurements, grouped tables, intervals and weight arithmetic. Return not just an answer but the information needed to test, reconstruct or revise it in the next calculation.
+
+**A treatment comparison changes from `−4.57` to `+5.37` percentage points when stone-size groups are retained. A broken graph link can be isolated without moving the healthy node values. A rational solution can be accompanied by an exact certificate that no integer solution exists.** The same approach separates lossless BF16 weight packing from parity-based fault protection.
 
 Run the four examples below, then [`benchmarks/real_world_audit.py`](benchmarks/real_world_audit.py) for the `700`-case Charig table and `4,526`-case Berkeley table. The treatment contrast is pooled versus stone-size-standardized arithmetic; causal interpretation requires a valid adjustment set. Graph recovery depends on the stated fault model and redundancy. These are different residuals with explicit maps, not one numerical correction applied to every domain.
 
@@ -34,8 +36,6 @@ Exact Residuals — Four Everyday Shortcuts Caught Live
    Wind13 + SECDED  : Packed 16 weights: 32B -> 27B Wind13 (bit-exact=True), plus 16.0 bpw SECDED fault protection.
    Interval guard   : TRUNCATION TRAP (AMBIGUOUS): naive estimate says > 1, but true value can fall anywhere in [991/1000, 1011/1000].
 ```
-
-**Workshop connection.** The same accounting distinction appears in [signed trajectory return](https://github.com/TheCosmicPattern/navier-stokes/blob/main/docs/analysis/trajectory_return.md): a finite reference retains the full equation residual, including the omitted Fourier modes, and the returned residual supplies a numerical budget for all larger cutoffs. Stability is established separately in the analytic proof, rather than inferred from a small measured remainder. [Shared atlas](https://github.com/TheCosmicPattern/TheCosmicPattern/blob/main/ATLAS.md#when-the-missing-relation-becomes-the-next-calculation).
 
 ## How to read those four catches
 
@@ -166,3 +166,5 @@ python3 -B -O -m exact_residuals verify --lean
 - **Modular-complement operator placement verifier:** [`docs/COLLATZ_OPERATORS_DISSOLVED.md`](docs/COLLATZ_OPERATORS_DISSOLVED.md)
 - **Backward compatibility:** [`PRCT_TOOL_a1.py`](PRCT_TOOL_a1.py) and `import relative_perspectives` retain 100% compatibility with all historical symbols.
 - **License & governance:** [Apache-2.0](LICENSE) · [`NOTICE`](NOTICE) (defensive prior-art disclosure) · [`CITATION.cff`](CITATION.cff) · [`AI_USE.md`](AI_USE.md) · [`CONTRIBUTING.md`](CONTRIBUTING.md) · [`SECURITY.md`](SECURITY.md) · [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md)
+
+[Explore connected scenes](https://github.com/TheCosmicPattern/TheCosmicPattern/blob/main/ATLAS.md#what-can-be-certified-when-the-source-remains-unknown) · [Workshop map](https://github.com/TheCosmicPattern/TheCosmicPattern).
