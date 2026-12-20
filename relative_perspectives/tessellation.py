@@ -147,6 +147,39 @@ def tree_leaves(tree: RawTree) -> list[Any]:
     return tree_leaves(tree.left) + tree_leaves(tree.right)
 
 
+def _observed_tree(tree, ops, obs_h, sub, address):
+    """Evaluate every occurrence once, then observe the completed tree."""
+    occurrences = []
+
+    def evaluate(node, place):
+        if isinstance(node, RawLeaf):
+            value = node.value
+        else:
+            if node.op not in ops:
+                raise PRCTInputError(f"unknown operation label {node.op!r}")
+            left = evaluate(node.left, place + "L")
+            right = evaluate(node.right, place + "R")
+            value = ops[node.op](left, right)
+        occurrences.append((place, node, value))
+        return value
+
+    root = evaluate(tree, address)
+    readings = {}
+    leaves = []
+    chords = []
+    for place, node, value in occurrences:
+        observed = obs_h(value)
+        readings[place] = value, observed
+        if isinstance(node, RawLeaf):
+            leaves.append(observed)
+        else:
+            left, left_obs = readings[place + "L"]
+            right, right_obs = readings[place + "R"]
+            defect = sub(sub(observed, left_obs), right_obs)
+            chords.append(ChordRecord(place, node.op, left, right, value, defect))
+    return root, readings[address][1], leaves, chords
+
+
 def terminal_chord(
     tree: RawTree,
     ops: Mapping[str, Callable[[Any, Any], Any]],
@@ -159,15 +192,7 @@ def terminal_chord(
     if isinstance(tree, RawLeaf):
         return []
     sub = sub_fn if sub_fn is not None else (lambda a, b: a - b)
-    left_v = raw_eval(tree.left, ops)
-    right_v = raw_eval(tree.right, ops)
-    parent_v = ops[tree.op](left_v, right_v)
-    defect_v = sub(sub(obs_h(parent_v), obs_h(left_v)), obs_h(right_v))
-    return (
-        terminal_chord(tree.left, ops, obs_h, sub_fn=sub, address=address + "L")
-        + terminal_chord(tree.right, ops, obs_h, sub_fn=sub, address=address + "R")
-        + [ChordRecord(address, tree.op, left_v, right_v, parent_v, defect_v)]
-    )
+    return _observed_tree(tree, ops, obs_h, sub, address)[3]
 
 
 def verify_root_telescoping(
@@ -182,13 +207,10 @@ def verify_root_telescoping(
     """Verify UT1 root telescoping `h(eval(T)) == sum_leaves h(l) + sum_internal delta` for arbitrary `h`."""
     add = add_fn if add_fn is not None else (lambda a, b: a + b)
     sub = sub_fn if sub_fn is not None else (lambda a, b: a - b)
-    root_raw = raw_eval(tree, ops)
-    root_obs = obs_h(root_raw)
-    leaf_vals = tree_leaves(tree)
+    root_raw, root_obs, leaves, chords = _observed_tree(tree, ops, obs_h, sub, "")
     leaf_sum = zero
-    for lv in leaf_vals:
-        leaf_sum = add(leaf_sum, obs_h(lv))
-    chords = terminal_chord(tree, ops, obs_h, sub_fn=sub)
+    for reading in leaves:
+        leaf_sum = add(leaf_sum, reading)
     defect_sum = zero
     for ch in chords:
         defect_sum = add(defect_sum, ch.defect)
@@ -196,7 +218,7 @@ def verify_root_telescoping(
     return {
         "root_raw": root_raw,
         "root_observed": root_obs,
-        "leaf_count": len(leaf_vals),
+        "leaf_count": len(leaves),
         "internal_vertex_count": len(chords),
         "leaf_boundary_sum": leaf_sum,
         "total_defect_residual": defect_sum,

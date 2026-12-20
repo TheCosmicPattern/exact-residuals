@@ -26,6 +26,29 @@ def counts(rows):
 
 
 class Correspondence(unittest.TestCase):
+    def test_chords_use_the_same_occurrences_as_the_root(self):
+        leaf = t.RawLeaf(1)
+        branch = t.RawNode("stamp", leaf, leaf)
+        root = t.RawNode("stamp", branch, branch)
+        calls = []
+        observations = []
+
+        def stamp(left, right):
+            calls.append((left, right))
+            return left + right + len(calls)
+
+        def observe(value):
+            self.assertEqual(len(calls), 3)
+            observations.append(value)
+            return value + len(observations)
+
+        report = t.verify_root_telescoping(root, {"stamp": stamp}, observe)
+        self.assertEqual(calls, [(1, 1), (1, 1), (3, 4)])
+        self.assertEqual(observations, [1, 1, 3, 1, 1, 4, 10])
+        self.assertEqual(report["root_observed"], 17)
+        self.assertEqual(report["terminal_chord"][-1].parent, report["root_raw"])
+        self.assertTrue(report["ut1_exact"])
+
     def test_signed_crossings(self):
         H = t.h_inf_rankfree
         for u,v in product(range(-34,35), repeat=2):
