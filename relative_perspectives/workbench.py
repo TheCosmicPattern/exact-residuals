@@ -2577,9 +2577,9 @@ def stream_table_audit(
     col_distinct: list[set[Any]] = [set() for _ in range(n_cols)]
     absent_counts = [0] * n_cols
     col_capped = [False] * n_cols
-    col_tgt_map: dict[int, dict[Any, set[Any]]] = {j: {} for j in range(n_cols) if j != tgt_idx}
+    col_tgt_map: dict[int, dict[Any, Any]] = {j: {} for j in range(n_cols) if j != tgt_idx}
     col_colliding_keys: dict[int, set[Any]] = {j: set() for j in col_tgt_map}
-    col_colliding_rows: dict[int, int] = {j: 0 for j in col_tgt_map}
+    key_counts = {j: Counter() for j in col_tgt_map}
 
     n_rows = 0
     while suf == ".jsonl" or row_limit is None or n_rows < row_limit:
@@ -2599,40 +2599,42 @@ def stream_table_audit(
                     col_capped[j] = True
             if j in col_tgt_map:
                 m = col_tgt_map[j]
-                tset = m.get(k)
-                if tset is None:
-                    if len(m) < cap:
-                        m[k] = {t_key}
-                else:
-                    if len(tset) == 1 and t_key not in tset:
-                        col_colliding_keys[j].add(k)
-                    if len(tset) < 4:
-                        tset.add(t_key)
-                    if k in col_colliding_keys[j]:
-                        col_colliding_rows[j] += 1
+                if k not in m:
+                    if len(m) == cap:
+                        continue
+                    m[k] = t_key
+                elif m[k] != t_key:
+                    col_colliding_keys[j].add(k)
+                key_counts[j][k] += 1
 
     zero_coll_cols = [cols[j] for j in sorted(col_tgt_map) if not col_colliding_keys[j] and not col_capped[j]]
-    best_j = min(col_tgt_map, key=lambda j: (len(col_colliding_keys[j]), col_colliding_rows[j])) if col_tgt_map else None
-    best_coll_rows = min(n_rows, col_colliding_rows[best_j]) if best_j is not None else 0
-    clean_rows = n_rows - best_coll_rows
+    row_counts = {}
+    for j, counts in key_counts.items():
+        tracked = sum(counts.values())
+        ambiguous = sum(counts[k] for k in col_colliding_keys[j])
+        row_counts[cols[j]] = {"consistent": tracked - ambiguous, "ambiguous": ambiguous, "untracked": n_rows - tracked}
+    # Compare complete columns first. A lower bound from a truncated column
+    # cannot establish that it has fewer conflicts than a fully checked column.
+    best_j = min(col_tgt_map, key=lambda j: (col_capped[j], len(col_colliding_keys[j]),
+                 row_counts[cols[j]]["ambiguous"]), default=None)
+    selected = cols[best_j] if best_j is not None else None
+    split = row_counts.get(selected, {"consistent": 0, "ambiguous": 0, "untracked": n_rows})
     if zero_coll_cols:
         headline = f"In {n_rows} streamed rows and {n_cols} columns, each of {zero_coll_cols} has one observed `{tgt}` per key value."
         pers = Persistence.CLOSED
     elif best_j is not None:
-        headline = (
-            f"Streamed {n_rows}x{n_cols} rows ({file_bytes}B): fewest single-key collisions via `{cols[best_j]}` "
-            f"({len(col_colliding_keys[best_j])} ambiguous key value(s))."
-        )
-        pers = Persistence.DISPLACEABLE
+        headline = (f"For `{selected}`, {split['ambiguous']} of {n_rows} rows belong to keys with conflicting "
+                    f"targets; {split['untracked']} rows have untracked keys.")
+        pers = Persistence.DISPLACEABLE if all(col_colliding_keys.values()) else Persistence.UNVERIFIED
     else:
-        headline = f"Streamed {n_rows}x{n_cols} rows ({file_bytes}B)."
-        pers = Persistence.CLOSED
+        headline = f"The {n_rows} rows contain only the target column."
+        pers = Persistence.UNVERIFIED
 
     pkt = ObservationPacket(
         whole=n_rows,
-        view_for=clean_rows,
-        lift_aft=best_coll_rows,
-        residual_un=n_rows - clean_rows - best_coll_rows,
+        view_for=split["consistent"],
+        lift_aft=split["ambiguous"],
+        residual_un=split["untracked"],
         carrier_kind=CarrierKind.MIXED,
         persistence=pers,
         recomposed_exact=True,
@@ -2642,7 +2644,7 @@ def stream_table_audit(
         unit="rows",
     )
     col_summary = {
-        cols[j]: ("AtLeast(" + str(len(col_distinct[j])) + ")" if col_capped[j] else f"{len(col_distinct[j])} distinct")
+        cols[j]: (f"AtLeast({len(col_distinct[j]) + 1})" if col_capped[j] else f"{len(col_distinct[j])} distinct")
         for j in range(n_cols)
     }
     return _make_report(
@@ -2656,6 +2658,8 @@ def stream_table_audit(
             "columns": col_summary,
             "target_analyzed": tgt,
             "zero_collision_single_keys": zero_coll_cols,
+            "row_counts_by_key_column": row_counts,
+            "packet_key_column": selected,
             "single_key_collisions": {cols[j]: len(col_colliding_keys[j]) for j in sorted(col_tgt_map)},
         },
         packet=pkt,

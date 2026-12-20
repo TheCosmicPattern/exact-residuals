@@ -874,6 +874,30 @@ class TestRelativePerspectivesUnified(unittest.TestCase):
                 with self.assertRaisesRegex(rp.PRCTInputError, "duplicate column"):
                     stream_table_audit(csv_path)
 
+    def test_streamed_collision_counts_cover_earlier_rows(self) -> None:
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder) / "rows.csv"
+            for values in ("001", "010", "100"):
+                source.write_text("k,y\n" + "".join(f"A,{v}\n" for v in values) + "B,1\n")
+                report = stream_table_audit(source)
+                self.assertEqual(report["answer"]["row_counts_by_key_column"]["k"],
+                                 {"consistent": 1, "ambiguous": 3, "untracked": 0})
+                self.assertEqual(report["packet"]["AFT_lift"], 3)
+            prefix = "".join(f"{i},0\n" for i in range(16))
+            source.write_text("k,y\n" + prefix + "16,0\n16,1\n")
+            limited = stream_table_audit(source, max_distinct_track=16)
+            self.assertEqual(limited["packet"]["persistence"], "UNVERIFIED")
+            self.assertEqual(limited["packet"]["UN_residual"], 2)
+            self.assertEqual(limited["answer"]["columns"]["k"], "AtLeast(17)")
+            complete = stream_table_audit(source, max_distinct_track=17)
+            self.assertEqual(complete["packet"]["persistence"], "DISPLACEABLE")
+            self.assertEqual(complete["packet"]["AFT_lift"], 2)
+            source.write_text("y\n1\n2\n")
+            only = stream_table_audit(source)
+            self.assertIsNone(only["answer"]["packet_key_column"])
+            self.assertEqual(only["packet"]["UN_residual"], 2)
+
     def test_json_table_members_on_the_observed_rows(self) -> None:
         import tempfile
         from relative_perspectives.tables import load_any_dataset
