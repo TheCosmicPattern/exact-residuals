@@ -63,6 +63,19 @@ _CHARIG_STRATA: tuple[tuple[str, int, int, int, int], ...] = (
 )
 
 
+def _count_table_gaps(table):
+    """Pooled and standardized gaps computed directly from the printed counts."""
+    total_a = sum(a + b for _, a, b, _, _ in table)
+    total_b = sum(c + d for _, _, _, c, d in table)
+    pooled = (Fraction(sum(row[1] for row in table), total_a)
+              - Fraction(sum(row[3] for row in table), total_b))
+    standardized = sum(
+        Fraction(a + b + c + d, total_a + total_b) * (Fraction(a, a + b) - Fraction(c, c + d))
+        for _, a, b, c, d in table
+    )
+    return pooled, standardized
+
+
 def build_ucb_admissions_rows() -> list[dict[str, Any]]:
     """Construct the exact 4,526-row Bickel et al. (1975) UC Berkeley table."""
     rows: list[dict[str, Any]] = []
@@ -124,6 +137,7 @@ def run_all_benchmarks(*, verbose: bool = True) -> dict[str, Any]:
     dt_ucb = time.perf_counter() - t0
     obs_ucb = ce_ucb["details"]["best"]["obs_diff"]
     do_ucb = ce_ucb["details"]["best"]["do_diff"]
+    _check((obs_ucb, do_ucb) == _count_table_gaps(_UCB_DEPARTMENTS), "UCB gaps differ from count table")
     _check(obs_ucb > 0 and do_ucb < 0 and ce_ucb["answer"]["simpson_reversal"] is True, "UCB Simpson reversal failed")
     _check(ins_ucb["kind"] == "relational_table", "UCB close=True should stay in relational_table modality")
     _check(ins_ucb["packet"]["unit"] == "rows", "Expected unit='rows' on relational_table packet")
@@ -154,6 +168,7 @@ def run_all_benchmarks(*, verbose: bool = True) -> dict[str, Any]:
     dt_ch = time.perf_counter() - t1
     obs_ch = ce_ch["details"]["best"]["obs_diff"]
     do_ch = ce_ch["details"]["best"]["do_diff"]
+    _check((obs_ch, do_ch) == _count_table_gaps(_CHARIG_STRATA), "Charig gaps differ from count table")
     _check(obs_ch < 0 and do_ch > 0 and ce_ch["answer"]["simpson_reversal"] is True, "Charig Simpson reversal failed")
     results["charig_kidney_1986"] = {
         "rows": len(charig_rows),
@@ -340,14 +355,14 @@ def run_all_benchmarks(*, verbose: bool = True) -> dict[str, Any]:
         print("[Exact Residuals :: Real-World & Peer-Reviewed Benchmark Audit]")
         print(
             f"  1. UC Berkeley Admissions (1973, N={results['ucb_admissions_1973']['rows']}): "
-            f"obs={float(ucb_obs) * 100:+.2f}% ({ucb_obs}) -> "
-            f"do={float(ucb_do) * 100:+.2f}% [exact Q, "
+            f"pooled={float(ucb_obs) * 100:+.2f} pp ({ucb_obs}), "
+            f"standardized={float(ucb_do) * 100:+.2f} pp [exact Q, "
             f"Simpson={results['ucb_admissions_1973']['simpson_reversal']}, {dt_ucb:.3f}s]"
         )
         print(
             f"  2. Charig Kidney Stones (1986, N={results['charig_kidney_1986']['rows']}): "
-            f"obs={float(ch_obs) * 100:+.2f}% ({ch_obs}) -> "
-            f"do={float(ch_do) * 100:+.2f}% ({ch_do}) "
+            f"pooled={float(ch_obs) * 100:+.2f} pp ({ch_obs}), "
+            f"standardized={float(ch_do) * 100:+.2f} pp ({ch_do}) "
             f"[Simpson={results['charig_kidney_1986']['simpson_reversal']}, {dt_ch:.3f}s]"
         )
         sh_res = results["sharded_bf16_wind13_secded"]
