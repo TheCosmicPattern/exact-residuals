@@ -105,6 +105,28 @@ class Correspondence(unittest.TestCase):
             self.assertEqual(result["fiber_count"], 3)
             self.assertEqual(result["induced_operation_size"], 9)
 
+    def test_equal_readings_can_have_different_next_products(self):
+        from relative_perspectives import analyze
+
+        def observe(state):
+            return int(state == 1)
+
+        def advance(left, right):
+            return 0 if left is False else 1
+
+        # False and its first product 0 both read zero. Counting that first
+        # product as a return to False would certify the next step incorrectly.
+        for samples, status in (([False], "UNVERIFIED"), ([False, 0], "INCOMPATIBLE")):
+            spec = dict(obs_q=observe, op_star=advance, samples=samples)
+            self.assertEqual(analyze({"delayed_observation": spec})["persistence"], status)
+
+        evidence = t.check_delayed_observation_congruence(observe, advance, [False, 0])
+        witness = evidence["minimal_counterexample"]
+        self.assertIs(witness["x"], False)
+        self.assertIs(type(witness["x_prime"]), int)
+        self.assertEqual((witness["x_prime"], witness["q_x_star_y"],
+                          witness["q_x_prime_star_y_prime"]), (0, 0, 1))
+
     def test_atlas_injectivity_and_factorization_across_routes(self):
         edges = [{"id": "identity", "u": "A", "v": "B", "map": lambda x: x},
                  {"id": "constant", "u": "A", "v": "B", "map": lambda x: False}]
