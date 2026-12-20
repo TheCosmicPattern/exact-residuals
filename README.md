@@ -6,7 +6,7 @@ A Python workbench for exact linear systems, inconsistent graph measurements, gr
 
 Run the four examples below, then [`benchmarks/real_world_audit.py`](benchmarks/real_world_audit.py) for the `700`-case Charig table and `4,526`-case Berkeley table. The treatment contrast is pooled versus stone-size-standardized arithmetic; causal interpretation requires a valid adjustment set. The [exact cut condition](docs/PROOFS_AND_PLAYBOOKS.md) characterizes when graph recovery is possible for every allowed fault, including group-valued links; a new sensor's [target-variance return](docs/PROOFS_AND_PLAYBOOKS.md#select-the-next-linear-measurement-by-its-actual-returned-residual) can be nonzero even when a larger total-variance improvement would leave the intended reading untouched. These are different residuals with explicit maps, not one numerical correction applied to every domain.
 
-The package (`import exact_residuals`, also available as `relative_perspectives`) uses Python 3.9+ with no external dependencies. The identity `estimate + offset + remainder == whole` connects the solver, graph, table, interval and weight tools. The [proof guide](docs/PROOFS_AND_PLAYBOOKS.md) covers the Python suites and named Lean checks, including [when a silent return conceals motion](docs/PROOFS_AND_PLAYBOOKS.md#can-the-return-distinguish-motion).
+The package (`import exact_residuals`, also available as `relative_perspectives`) uses Python 3.9+ with no external dependencies. The report convention `estimate + offset + remainder == whole` offers reproducible balances where those quantities share a declared operation and units. The solver, graph, table, interval and weight tools retain their own mathematical predicates. The [proof guide](docs/PROOFS_AND_PLAYBOOKS.md) covers the Python suites and named Lean checks, including [when a silent return conceals motion](docs/PROOFS_AND_PLAYBOOKS.md#can-the-return-distinguish-motion).
 
 ```bash
 git clone https://github.com/TheCosmicPattern/exact-residuals.git
@@ -14,28 +14,7 @@ cd exact-residuals
 python3 -B -O examples/catch_four_lies.py
 ```
 
-```text
-Exact Residuals — Four Everyday Shortcuts Caught Live
-============================================================
-
-1) Integer vs. Rational Trap: `2x + 4y = 1; 6y = 6`
-   Naive R/Q solver : {'x': '-3/2', 'y': '1'}
-   Exact integer Z  : Rational solution exists ({x=-3/2, y=1}), cleanly blocked over Z by mod-2 torsion.
-
-2) Pooled Study Reversal (`drug` -> `ok`)
-   Pooled average   : 27/40 vs 21/40 (diff=3/20)
-   Causal P(Y|do(X)): 11/20 vs 13/20 (diff=-1/10)
-   Finding          : SIMPSON'S REVERSAL via [dept]: observational gap 3/20 flips to causal gap -1/10.
-
-3) Single Broken Sensor Link (`0->1->3->2->0`)
-   L2 smeared nodes : ['0', '29/8', '51/8', '25/2']
-   Zero-smear nodes : ['0', '3', '7', '15'] (isolated edge [1])
-
-4) BF16 Power-of-Two Cliff (exp `0x7F -> 0x80` at `2.0`) & Interval Truncation
-   Naive Hamming    : flips 8 exponent bits (15 word bits across 0x3FFF -> 0x4000; up to 3x relative snap error)
-   Wind13 + SECDED  : Packed 16 weights: 32B -> 27B Wind13 (bit-exact=True), plus 16.0 bpw SECDED fault protection.
-   Interval guard   : TRUNCATION TRAP (AMBIGUOUS): naive estimate says > 1, but true value can fall anywhere in [991/1000, 1011/1000].
-```
+The command runs the four examples below, including the exact input, result and obstruction or failing control.
 
 ## How to read those four catches
 
@@ -60,15 +39,17 @@ Exact Residuals — Four Everyday Shortcuts Caught Live
 
 ---
 
-## One Simple Rule Underneath All of Them
+<a id="one-simple-rule-underneath-all-of-them"></a>
 
-Every check splits what you measured into three commuting parts (`int` / `Fraction` / `int` XOR, with explicit units):
+## Read the reported exact balance
+
+Where a diagnostic supplies an additive or XOR decomposition, the report retains its terms with explicit units and operation:
 
 ```text
 estimate + offset + remainder == whole
 ```
 
-In plain terms, `estimate` ($`s(q(x))`$) is the single summary a tool reports, `remainder` ($r$) is what differentiates that reading from the whole, and `offset` is the bridge jump exposed whenever two readings meet — like the half-unit blocked by integer parity in `2x + 4y = 1`, the hidden department reversing a hospital average, or the 8 exponent bits flipping at `2.0`. Auditing all three together preserves exact conservation across views and stops what is impossible, what is merely tied, and what is reflected from collapsing into one silent error.
+The report's terms must be interpreted through the particular computation. For an additive section $s$ of a group map $q$, $x-s(q(x))$ belongs to the kernel. For the integer equation above, the stronger reading is an insolubility certificate, not a real-valued correction to the integer answer. The table, graph and interval examples use different predicates and need their own derivations. Domain-specific labels are translations of the reported values, not identification of the underlying mechanisms.
 
 - **Why terminology adapts to your field (`--domain`):** A remainder means an **ECC bit residual / quantization gap** in ML, a **confounder / collision discrepancy** in CSV pipelines, a **sub-cycle phase slip** in control & timing, or an **isolated edge defect** in networks.
 - Add `--domain {plain,ml,data,signal,systems,physics,prct}` on any CLI command (or call `.in_domain(...)` on any report) to translate status labels and balance rows into your field's terms **without changing a single computed number**, or inspect the full alignment table via `python3 -m exact_residuals report --map`.
