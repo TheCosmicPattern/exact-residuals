@@ -307,6 +307,13 @@ class Correspondence(unittest.TestCase):
         harness = (Path(__file__).resolve().parents[1] / "lean/Main.lean").read_text(encoding="utf8")
         names = re.findall(r"^#print axioms (\S+)$", harness, re.M)
         self.assertEqual(len(set(names)), 77)
+        guide = (Path(__file__).resolve().parents[1] / "docs/PROOFS_AND_PLAYBOOKS.md").read_text(encoding="utf8")
+        listed = []
+        for row in guide.splitlines():
+            if row.startswith("- [`") and "](../lean/PRCTOne/" in row:
+                listed.extend("PRCTOne." + n for n in re.findall(r"`(\w+)`", row.partition("): ")[2]))
+        self.assertCountEqual(names, listed + ["PRCTOne.release_observability",
+                                               "PRCTOne.silent_return", "PRCTOne.junction_power"])
         lines = [f"'{n}' does not depend on any axioms" for n in names]
         lines.extend(("Checked dependencies of 89 PRCTOne theorems",
                       "PRCTOne.transport_negation_iff {W Y : Type}",
@@ -321,11 +328,29 @@ class Correspondence(unittest.TestCase):
                       "PRCTOne.transfer_obstruction (x : Int)",
                       "PRCTOne.shared_reference {I T : Type}",
                       "PRCTOne.junction_contrast (a b v d offset : Rat)"))
+        typed = re.findall(r"^#check (\S+)$", harness, re.M)
+        inventory = "Audited top-level theorems: "
+        lines.append(inventory + " ".join(names + typed))
 
         def accepted(records):
             return _lean_evidence(harness, "\n".join(records))["complete"]
 
         self.assertTrue(accepted(lines))
+        self.assertTrue(accepted(list(reversed(lines))))
+        # A #check header and the namespace total survive a switch from a
+        # theorem to a definition under the same name. Its audit entry does not.
+        demoted = "PRCTOne.shared_reference"
+        changed = [*lines[:-1], lines[-1].replace(demoted, "PRCTOne.other_theorem")]
+        self.assertFalse(accepted(changed))
+        self.assertIn(demoted, _lean_evidence(harness, "\n".join(changed))["missing"])
+        # All three substitutes exist in the built namespace. The first also
+        # has a type check, the second is a helper theorem, the third a definition.
+        original = "PRCTOne.packet_additive_recompose"
+        for substitute in ("PRCTOne.transport_negation_iff", "PRCTOne.sumNat_nonneg", "PRCTOne.possibleAt"):
+            alternate = _lean_evidence(harness.replace(original, substitute),
+                                       "\n".join(lines).replace(original, substitute))
+            self.assertFalse(alternate["complete"])
+            self.assertEqual(alternate["missing"], [original])
         for i in range(1, len(lines) - len(names) + 1):
             forged = list(lines)
             forged[-i] = "skipped " + forged[-i]

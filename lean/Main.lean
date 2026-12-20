@@ -7,14 +7,18 @@ open Lean in
 run_cmd do
   let env ← getEnv
   let mut count : Nat := 0
+  let mut named : Array String := #[]
   for (name, info) in env.constants do
     if (`PRCTOne).isPrefixOf name && info.isTheorem then
       count := count + 1
       for ax in ← collectAxioms name do
         unless [`propext, `Quot.sound, `Classical.choice].contains ax do
           throwError "unapproved dependency {ax} in {name}"
+      if name.getPrefix == `PRCTOne then
+        named := named.push name.toString
   if count < 89 then throwError "only {count} theorem declarations"
   logInfo m!"Checked dependencies of {count} PRCTOne theorems"
+  logInfo m!"Audited top-level theorems: {String.intercalate " " named.toList}"
 
 #check PRCTOne.transport_negation_iff
 #check PRCTOne.all_source_exclusions_iff

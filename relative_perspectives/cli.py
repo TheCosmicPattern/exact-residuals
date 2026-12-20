@@ -874,6 +874,15 @@ def _run_lean_verify() -> dict[str, Any]:
     verdict = verdict_lines[-1] if verdict_lines else (c_lines[-1] if c_lines else "")
     no_sorry = ("sorryAx" not in combined) and ("uses 'sorry'" not in combined)
     ok = b_res.returncode == c_res.returncode == direct.returncode == 0 and no_sorry and evidence["complete"]
+    if not ok:
+        if failed_stages := [entry["stage"][0] for entry in timings if entry["returncode"]]:
+            verdict = "Lean stage failed: " + ", ".join(failed_stages)
+        elif evidence["missing"]:
+            verdict = "Missing theorem evidence: " + ", ".join(evidence["missing"])
+        elif not no_sorry:
+            verdict = "Lean reported a sorry dependency."
+        else:
+            verdict = "Named declarations, dependencies or audit counts disagree."
     return {
         "status": "ALL_PASS" if ok else "FAILED",
         "all_exact": ok,
@@ -892,6 +901,39 @@ def _run_lean_verify() -> dict[str, Any]:
 
 
 _EMIT_MODE_CTX: ContextVar[tuple[bool, Optional[str]]] = ContextVar("_EMIT_MODE_CTX", default=(False, None))
+
+
+# The public proof guide promises these individual reports. Read the actual
+# requests separately: substituting a different valid theorem can keep every
+# count and every exit status unchanged.
+_NAMED_AXIOM_REPORTS = frozenset("PRCTOne." + n for n in """
+    packet_additive_recompose packet_xor_recompose lens844_section_shift_recompose
+    packet_chain_two_step closure_k_step_conservation defect_product_two_step
+    polarized_pair_consistent_iff_eq hamming7_pos_and_hallucinates_witness
+    modNot_involutive modNot_16_eq_xor modNot_24_neq_xor31
+    collatz_commutator_identity collatz_q1_unique_commuting collatz_q3_obstruction_witness
+    wind13_roundtrip_exact wind13_span32_overflow_aliases wind13_tiered_split_exact
+    partnerLsb_top14_disjoint secded_single_flip_recover secded16_single_bit_heal_exact
+    secded16_double_bit_rejected gf16_cube_table_exact gf16_triple_cube_non_aliasing
+    rm844_all_ones_dark_kernel hamming7_dark_flip_xor1 hamming7_all_ones_blind
+    mersenne_fold_step_mod rotateLeft_xor_distrib epoch844_two_byte_random_access puncture844_syn7_law
+    interval_add_sound interval_strict_separation_sound interval_ambiguous_witness_exists
+    adjDiffs_telescopes barycentric_eviction_exact_conservation triangle_potential_gauge_invariance
+    cographic_fault_zero_smear_cycle cographic_clean_edge_zero_smear base_shear_pointwise_cancel
+    linear_mod_obstruction torsion_2x4y_1_split unimodular_det_recover_identity
+    simpson_impossible_under_equal_mix charig_kidney_stones_simpson_reversal
+    theorem_T_positivity_transfer theorem_T_witness_transfer v4_completeness v4_quadratic_syzygy
+    gram_3cycle_factorization miss_single_word_xor_recover inv_down_odd_exact
+    ut1_tree_root_telescoping ut2_congruence_necessary ut2_congruence_sufficient
+    ut2_homomorphism_always_congruence ut3_reassociation_displacement ut4_dynamic_self_feedback_telescoping
+    ut6_window7_complement_blind ut6_window7_xor_linear ut7_or_and_duality_window7 ut7_add_counterexample_ut2_fails
+    ut8b_dyadic_spectral_gap_multiplicative c09_relative_striping_polarity_flip_invariant
+    cartographic_window_flux_symmetric cartographic_window_flux_oriented downstream_consensus_cannot_split_kernel
+    transverse_view_breaks_mirror mirror_roundtrip_zero_drift_if_congruent vacuous_check_cannot_separate
+    ordinal_address_trivially_refines_all bitspace_crossing_or_eq_xor_xor_and
+    bitspace_delta_stream_zero_iff_eq bitspace_eac_complement_involution bitspace_alignment_absorbs_carry
+    release_observability silent_return junction_power
+""".split())
 
 
 def _lean_evidence(harness: str, output: str) -> dict[str, Any]:
@@ -917,12 +959,16 @@ def _lean_evidence(harness: str, output: str) -> dict[str, Any]:
     declared = Counter(re.findall(r"^#check " + name + r"$", harness, re.M))
     headers = Counter(re.findall(r"^" + name + r" (?=[({])", output, re.M))
     required = Counter("PRCTOne." + n for n in extra)
-    waves = {"PRCTOne.release_observability", "PRCTOne.silent_return", "PRCTOne.junction_power"}
-    complete = (approved and waves.issubset(expected) and len(expected) == 74 + len(waves)
-                and len(lines) == len(expected) and expected == observed
-                and len(scopes) == 1 and int(scopes[0]) >= len(expected) + len(extra)
+    inventories = re.findall(r"^Audited top-level theorems: (.+)$", output, re.M)
+    audited = inventories[0].split() if len(inventories) == 1 else []
+    promised = _NAMED_AXIOM_REPORTS | required.keys()
+    missing = ((_NAMED_AXIOM_REPORTS - (expected.keys() & observed.keys()))
+               | (required.keys() - (declared.keys() & headers.keys()))
+               | (promised - set(audited)))
+    complete = (approved and expected == observed == Counter(_NAMED_AXIOM_REPORTS)
+                and not missing and len(audited) == len(set(audited))
+                and len(scopes) == 1 and int(scopes[0]) >= len(audited)
                 and declared == required == headers)
-    missing = ((set(expected) | waves) - set(observed)) | (set(required) - set(headers))
     return {"complete": complete, "missing": sorted(missing), "lines": lines}
 
 
