@@ -450,6 +450,14 @@ print(checked["forced_faults"])  # (3,)
 
 Use integers, fractions or exact ratio strings. The Python default is one fault. On the existing CLI specify the budget explicitly (`holonomy-mesh` defaults to two).
 
+**Can a measured rise identify the bad link?** Suppose link 02 is unread. Supply the four observed links in order 01, 13, 23, 12:
+
+```sh
+python3 -B -m exact_residuals holonomy-mesh --edges '[[0,1,3],[1,3,7],[2,3,3],[1,2,5]]' --noise 0 --max-faults 1
+```
+
+The triangle 123 fails to close. Removing any one of its edges leaves a tree, so each choice fixes the heights relative to vertex 0. The three repairs in `bounded_faults.cases` have heights `[0,3,8,11]`, `[0,3,8,10]` and `[0,3,7,10]`. Add `--trusted '[[1,2,5,0]]'` and both of the first two repairs survive. An independent exact reading of 4 leaves only the last repair, with link 12 faulty. Reporting a zero on the unread link adds a different constraint: append `[0,2,0]` to the original list, and no single repair fits.
+
 **What does the independent instrument establish by itself?** Omit `--noise` and retain the check of `7 ± 2` above. The difference from vertex 1 to 3 is in `[5,9]`. With a budget of one, all six exclusion sets survive, including the empty set. For any potentials satisfying the trusted intervals, the largest absolute residual among finitely many ordinary readings is finite. An unspecified common bound can therefore accommodate all of them. Supplying `--noise 0` instead makes every retained ordinary reading exact and forces exclusion of edge 3.
 
 The trusted readings can also constrain one another: rises of `7 ± 2` and `4 ± 1` along a path with a measured total of exactly 8 must be 5 and 3. This still holds when the path has no bounded connection to vertex zero. The command accepts the trusted readings alone and reports their sharp difference intervals in input order.
