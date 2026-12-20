@@ -61,7 +61,12 @@ def main() -> int:
     print("   Least-squares fit:", _fmt(gr["answer"]["l2_smeared_potential"]))
     for repair in gr["answer"]["minimum_repairs"]:
         print("   Possible repair  :", list(repair["fault_edges"]), "with nodes", _fmt(repair["zero_smear_potential"]))
-    checked = bounded_graph_faults(4, edges, noise="1/5", trusted=[(1, 3, 7, 2)])
+    instrument = [(1, 3, 7, 2)]
+    unbounded = bounded_graph_faults(4, edges, trusted=instrument)
+    print("   Independent rise with ordinary errors unspecified:",
+          _fmt(unbounded["trusted_differences"][0]["interval"]),
+          "from 1 to 3;", len(unbounded["cases"]), "possible exclusion sets.")
+    checked = bounded_graph_faults(4, edges, noise="1/5", trusted=instrument)
     print("   Independent rise 7 ± 2 from 1 to 3, healthy-edge error ≤ 1/5:")
     print("   Edge requiring correction (zero-based):", list(checked["forced_faults"]))
 
