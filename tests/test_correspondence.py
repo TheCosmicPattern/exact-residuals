@@ -229,6 +229,18 @@ class Correspondence(unittest.TestCase):
         self.assertEqual(len(report["finished"]),2)
         self.assertEqual(report["partial_stdout"], "74 core theorems\nπ")
         self.assertEqual(report["partial_stderr"], "pending\n\\xe2")
+        def failed_then_interrupted(cmd, **options):
+            if cmd[1] == "build":
+                return subprocess.CompletedProcess(cmd, 1, "", "rejected declaration")
+            return interrupted(cmd, **options)
+
+        with patch("shutil.which", return_value="lake"), patch("subprocess.run", failed_then_interrupted):
+            failed = _run_lean_verify()
+        self.assertEqual(failed["status"], "FAILED")
+        self.assertFalse(failed["all_exact"])
+        self.assertEqual(failed["finished"][0]["stderr"], "rejected declaration")
+        self.assertEqual(failed["interrupted"], ("env", "lean", "Main.lean"))
+        self.assertEqual(failed["partial_stdout"], report["partial_stdout"])
         from relative_perspectives.cli import _lean_evidence
         import re
 

@@ -852,13 +852,18 @@ def _run_lean_verify() -> dict[str, Any]:
                 # can also interrupt a UTF-8 character between its bytes.
                 return stream.decode("utf-8", errors="backslashreplace") if isinstance(stream, bytes) else stream or ""
 
-            return {"status": "INCOMPLETE", "all_exact": False, "lean_dir": str(lean_dir),
+            failed = [entry for entry in timings if entry["returncode"] != 0]
+            verdict = (f"{stage} interrupted after {failed[0]['stage']} failed."
+                       if failed else f"{stage} interrupted. No final proof report.")
+            return {"status": "FAILED" if failed else "INCOMPLETE", "all_exact": False, "lean_dir": str(lean_dir),
                     "finished": timings, "interrupted": stage, "budget_seconds": budget,
                     "elapsed_seconds": time.monotonic()-start,
                     "partial_stdout": partial_text(exc.stdout), "partial_stderr": partial_text(exc.stderr),
-                    "verdict": f"{stage} interrupted. No final proof report."}
+                    "verdict": verdict}
         timings.append({"stage":stage, "seconds":time.monotonic()-start,
                         "budget_seconds":budget, "returncode":result.returncode})
+        if result.returncode:
+            timings[-1].update(stdout=result.stdout, stderr=result.stderr)
         runs.append(result)
     b_res, c_res, direct = runs
     combined = "\n".join([b_res.stdout, b_res.stderr, c_res.stdout, c_res.stderr,
