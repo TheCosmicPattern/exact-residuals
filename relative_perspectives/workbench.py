@@ -931,6 +931,7 @@ def _compute_do_for_confounders(
     joint: dict[tuple[Any, Any, Any], Fraction] = defaultdict(Fraction)
     strata_counts: dict[Any, dict[str, int]] = defaultdict(lambda: {"n_treat": 0, "y_treat": 0, "n_ctrl": 0, "y_ctrl": 0})
     strata_values = {}
+    missing_stratum_rows = 0
     obs_n_t = obs_y_t = obs_n_c = obs_y_c = 0
     treat_key, ctrl_key, outcome_key = map(typed_reading_key, (treat_val, ctrl_val, out_val))
     for row in rows:
@@ -938,7 +939,10 @@ def _compute_do_for_confounders(
         yv = typed_reading_key(row[outcome])
         if xv != treat_key and xv != ctrl_key:
             continue
-        value = tuple(row[c] for c in confounders) if len(confounders) > 1 else row[confounders[0]]
+        fields = tuple(row[c] for c in confounders)
+        if any(isinstance(v, tuple) and v[:1] == ("null",) for v in fields):
+            missing_stratum_rows += 1
+        value = fields if len(fields) > 1 else fields[0]
         zv = typed_reading_key(value)
         strata_values[zv] = value
         x_key = "TREAT" if xv == treat_key else "CTRL"
@@ -1001,6 +1005,7 @@ def _compute_do_for_confounders(
         "simpson_reversal": simpson_reversal,
         "per_stratum": per_stratum,
         "rows_used": obs_n_t + obs_n_c,
+        "missing_stratum_rows": missing_stratum_rows,
     }
 
 
@@ -1158,6 +1163,13 @@ def causal_effect(
         headline = f"Pooled and adjusted gaps agree on [{confs_lbl}] at {_fmt_val(best_res['do_diff'])}."
         naive_trap = "Observational and backdoor-adjusted effects coincide on tested discrete strata."
         pers = Persistence.CLOSED
+
+    if best_res.get("missing_stratum_rows"):
+        headline += (f" Grouping uses recorded missing-value markers on "
+                     f"{best_res['missing_stratum_rows']} rows.")
+        naive_trap = ("The standardized rates describe the recorded groups. Assigning the unknown "
+                      "memberships to underlying groups can change the contrast.")
+        pers = Persistence.DISPLACEABLE
 
     reported_rate = best_res["obs_treat"] if rev is None else best_res["do_treat"]
     pkt = ObservationPacket(

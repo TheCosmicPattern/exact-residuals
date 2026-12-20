@@ -261,6 +261,23 @@ class TestRelativePerspectivesUnified(unittest.TestCase):
         report = causal_effect(other, "x", "y", "z", treat_val=1, control_val=0, outcome_val=1)
         self.assertEqual(report["details"]["best"]["rows_used"], 4)
 
+    def test_missing_stratum_can_hide_different_supported_comparisons(self) -> None:
+        observed = [{"x": x, "y": y, "z": z} for x in (1, 0) for y, z in ((0, "a"), (1, "b"))]
+        def compare_placements(a, b):
+            rows = observed + [{"x": 1, "y": 1, "z": a}, {"x": 0, "y": 0, "z": b}]
+            return causal_effect(rows, "x", "y", "z", treat_val=1, control_val=0, outcome_val=1)
+        recorded = compare_placements(None, None)
+        self.assertIn("missing-value markers on 2 rows", recorded["headline"])
+        self.assertEqual(recorded["details"]["best"]["do_diff"], Fraction(1, 3))
+        gaps = set()
+        for a in ("a", "b"):
+            for b in ("a", "b"):
+                completed = compare_placements(a, b)["details"]["best"]
+                self.assertEqual(completed["obs_diff"], Fraction(1, 3))
+                self.assertEqual(completed["missing_stratum_rows"], 0)
+                gaps.add(completed["do_diff"])
+        self.assertEqual(gaps, {0, Fraction(1, 3), Fraction(1, 2)})
+
     def test_larger_shift_in_same_direction_does_not_hide_a_reversal(self) -> None:
         rows = []
         for dept, x, successes, failures in [(0, 1, 24, 6), (0, 0, 9, 1),
