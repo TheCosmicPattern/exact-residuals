@@ -1800,7 +1800,11 @@ def _dispatch_cli(parser: argparse.ArgumentParser, args: argparse.Namespace, *, 
             src_cz = Path(src_cz)
         elif isinstance(src_cz, str) and src_cz.strip().startswith("["):
             src_cz = json.loads(src_cz)
-        rep = causal_effect(src_cz, args.treatment, args.outcome, confounders=confs, domain=args.domain)
+        try:
+            rep = causal_effect(src_cz, args.treatment, args.outcome, confounders=confs, domain=args.domain)
+        except PRCTInputError as exc:
+            print(f"causal: {exc}", file=sys.stderr)
+            return 2
         if args.json:
             _emit(rep, True, summary=False)
         else:

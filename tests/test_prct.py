@@ -201,6 +201,24 @@ class TestRelativePerspectivesUnified(unittest.TestCase):
         self.assertEqual(report["missing_declarations"], [])
         self.assertEqual([r["returncode"] for r in report["finished"]], [0,0,0])
 
+    def test_comparison_requires_both_groups_in_each_requested_stratum(self) -> None:
+        rows = [{"x": x, "y": x, "z": x} for x in (0, 0, 1, 1)]
+        with self.assertRaisesRegex(rp.PRCTInputError, "positivity"):
+            causal_effect(rows, "x", "y", "z")
+        for selection in (None, ()):
+            report = causal_effect(rows, "x", "y", selection)
+            self.assertEqual(report["details"]["best"]["obs_diff"], 1)
+            self.assertIsNone(report["details"]["best"]["do_diff"])
+            self.assertIsNone(report["answer"]["simpson_reversal"])
+            self.assertIsNone(report["answer"]["causal_do_treat_vs_ctrl"])
+            self.assertEqual(bool(report["details"]["unavailable_adjustments"]), selection is None)
+            self.assertIn("Pooled", report["method"]["mechanism"])
+        for i, row in enumerate(rows):
+            row["z"] = i % 2
+        supported = causal_effect(rows, "x", "y", "z")
+        self.assertEqual(supported["details"]["best"]["do_diff"], 1)
+        self.assertIs(supported["answer"]["simpson_reversal"], False)
+
     def test_workbench_real_inputs_and_cli(self) -> None:
         import tempfile
 

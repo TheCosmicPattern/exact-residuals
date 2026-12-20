@@ -55,8 +55,16 @@ def main() -> int:
         + [{"z": 1, "x": 0, "y": 1}] * 12 + [{"z": 1, "x": 0, "y": 0}] * 18
     )
     cz = causal_effect(simpson_rows, "x", "y")
-    _check(cz["answer"]["simpson_reversal"], "causal_effect reversal check failed")
+    gaps = cz["details"]["best"]
+    _check(gaps["obs_diff"] == Fraction(3, 20) and gaps["do_diff"] == Fraction(-1, 10),
+           "expected the pooled gap to reverse under the common stratum weights")
     print(f"causal_effect(rows)     -> {cz['headline']}")
+    # Keep every treatment and outcome. With z=x, neither stratum contains both groups.
+    separated = causal_effect([dict(row, z=row["x"]) for row in simpson_rows], "x", "y")
+    _check(separated["details"]["best"]["obs_diff"] == gaps["obs_diff"] and
+           separated["answer"]["causal_do_treat_vs_ctrl"] is None,
+           "the pooled comparison survives but the adjusted one is unavailable")
+    print(f"same outcomes, z=x      -> {separated['headline']}")
     iv_rep = check_interval("1001/1000", "1/100", 1)
     _check(iv_rep["answer"]["truncation_misleads"], "interval trap check failed")
     print(f"check_interval(1.001)   -> {iv_rep['headline']}")

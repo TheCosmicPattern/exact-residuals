@@ -339,14 +339,18 @@ def _derive_method_from_evidence(
         scanned = det.get("scanned_confounders", ())
         n_rows_used = best.get("rows_used", 0)
         confs_used = best.get("confounders", ())
-        mech = f"Exact rational backdoor adjustment P(Y|do(X)) across {len(scanned)} candidate stratum set(s) ({n_rows_used} rows)"
+        if best and best.get("do_diff") is None:
+            return (f"Pooled outcome frequencies on {n_rows_used} rows",
+                    f"Observed difference={_fmt_val(best['obs_diff'])}",
+                    "No adjusted comparison is available from the selected strata.")
+        mech = f"Exact standardization over the observed strata ({len(scanned)} supported candidate sets, {n_rows_used} rows)"
         meas = (
             f"confounder={answer.get('confounder_used')}, simpson_reversal={answer.get('simpson_reversal')}, "
             f"obs_vs_do_shift={_fmt_val(best.get('confounding_shift', 0))}"
         )
         blind = (
-            f"Conditioned only on observed strata {list(confs_used)}; unobserved latent confounders or "
-            f"untested post-treatment colliders outside the table remain unidentifiable"
+            f"A causal interpretation requires independent grounds for using {list(confs_used)} "
+            "as an adjustment set."
         )
         return mech, meas, blind
 
@@ -986,9 +990,11 @@ def causal_effect(
     control_val: Any = None,
     outcome_val: Any = None, domain: str = "auto",
 ) -> InspectionReport:
-    """Estimate exact backdoor `do`-intervention effect directly from CSV/JSON/row-dicts.
+    """Compare pooled rates with stratum-standardized rates in CSV, JSON or row dictionaries.
 
-    When `confounders=None`, automatically scans all other columns for Simpson reversals.
+    An explicit adjustment requires both groups in every admitted stratum.
+    Automatic selection reports a pooled comparison when no adjustment is available.
+    Interpreting a standardized contrast as an intervention requires a justified adjustment set.
     """
     df_rows = _coerce_external_dataframe(source)
     if df_rows is not None:
@@ -1014,7 +1020,8 @@ def causal_effect(
         for c in confs:
             if c not in scene.col_index:
                 raise PRCTInputError(f"unknown confounder column {c!r}")
-        candidates.append(confs)
+        if confs:
+            candidates.append(confs)
     else:
         col_roles = scene.classify_columns()
         for c in scene.cols:
@@ -1026,14 +1033,17 @@ def causal_effect(
 
     best_res: Optional[dict[str, Any]] = None
     scanned: list[dict[str, Any]] = []
+    unavailable = []
     for conf_tuple in candidates:
         try:
             r_c = _compute_do_for_confounders(row_dicts, treatment, outcome, conf_tuple, tv, cv, ov)
             scanned.append(r_c)
             if best_res is None or (r_c["simpson_reversal"] and not best_res["simpson_reversal"]) or abs(r_c["confounding_shift"]) > abs(best_res["confounding_shift"]):
                 best_res = r_c
-        except PRCTInputError:
-            continue
+        except PRCTInputError as exc:
+            if confounders is not None:
+                raise
+            unavailable.append({"confounders": conf_tuple, "reason": str(exc)})
     if confounders is None and (best_res is None or not best_res["simpson_reversal"]) and 2 <= len(candidates) <= 6:
         for (c1,), (c2,) in combinations(candidates, 2):
             try:
@@ -1041,13 +1051,15 @@ def causal_effect(
                 scanned.append(r_pair)
                 if best_res is None or (r_pair["simpson_reversal"] and not best_res["simpson_reversal"]) or abs(r_pair["confounding_shift"]) > abs(best_res["confounding_shift"]):
                     best_res = r_pair
-            except PRCTInputError:
-                continue
+            except PRCTInputError as exc:
+                unavailable.append({"confounders": (c1, c2), "reason": str(exc)})
 
     if best_res is None:
         # Pure observational slice (no valid discrete confounder with positivity)
         obs_t = [r for r in row_dicts if r[treatment] == tv]
         obs_c = [r for r in row_dicts if r[treatment] == cv]
+        if not obs_t or not obs_c:
+            raise PRCTInputError(f"both treatment={tv!r} and control={cv!r} must occur")
         p_t = Fraction(sum(1 for r in obs_t if r[outcome] == ov), len(obs_t))
         p_c = Fraction(sum(1 for r in obs_c if r[outcome] == ov), len(obs_c))
         best_res = {
@@ -1055,21 +1067,25 @@ def causal_effect(
             "obs_treat": p_t,
             "obs_ctrl": p_c,
             "obs_diff": p_t - p_c,
-            "do_treat": p_t,
-            "do_ctrl": p_c,
-            "do_diff": p_t - p_c,
-            "confounding_shift": Fraction(0),
-            "simpson_reversal": False,
+            "do_treat": None,
+            "do_ctrl": None,
+            "do_diff": None,
+            "confounding_shift": None,
+            "simpson_reversal": None,
             "per_stratum": {},
             "rows_used": len(obs_t) + len(obs_c),
         }
 
     rev = best_res["simpson_reversal"]
     confs_lbl = ", ".join(best_res["confounders"]) or "none"
-    if rev:
+    if rev is None:
+        headline = f"Pooled gap {_fmt_val(best_res['obs_diff'])}. No adjusted comparison available."
+        naive_trap = "Both groups occur in the pooled data. This alone supplies no within-stratum comparison."
+        pers = Persistence.DISPLACEABLE
+    elif rev:
         headline = (
             f"SIMPSON'S REVERSAL via [{confs_lbl}]: observational gap {_fmt_val(best_res['obs_diff'])} "
-            f"flips to causal gap {_fmt_val(best_res['do_diff'])}."
+            f"flips to adjusted gap {_fmt_val(best_res['do_diff'])}."
         )
         naive_trap = (
             f"Pooling raw outcomes sees P({outcome}={ov}|{treatment}={tv})={_fmt_val(best_res['obs_treat'])} vs "
@@ -1078,20 +1094,21 @@ def causal_effect(
         pers = Persistence.DISPLACEABLE
     elif best_res["confounding_shift"] != 0:
         headline = (
-            f"Adjusted causal gap on [{confs_lbl}]: {_fmt_val(best_res['do_diff'])} "
+            f"Adjusted gap on [{confs_lbl}]: {_fmt_val(best_res['do_diff'])} "
             f"(observational was {_fmt_val(best_res['obs_diff'])})."
         )
-        naive_trap = f"Raw pooling shifts estimate by {_fmt_val(best_res['confounding_shift'])} due to confounder [{confs_lbl}]."
+        naive_trap = f"Standardizing on [{confs_lbl}] changes the pooled gap by {_fmt_val(best_res['confounding_shift'])}."
         pers = Persistence.DISPLACEABLE
     else:
-        headline = f"No discrete confounding shift detected; causal gap = {_fmt_val(best_res['do_diff'])}."
+        headline = f"Pooled and adjusted gaps agree on [{confs_lbl}] at {_fmt_val(best_res['do_diff'])}."
         naive_trap = "Observational and backdoor-adjusted effects coincide on tested discrete strata."
         pers = Persistence.CLOSED
 
+    reported_rate = best_res["obs_treat"] if rev is None else best_res["do_treat"]
     pkt = ObservationPacket(
-        whole=best_res["do_treat"],
+        whole=reported_rate,
         view_for=best_res["obs_treat"],
-        lift_aft=best_res["do_treat"] - best_res["obs_treat"],
+        lift_aft=reported_rate - best_res["obs_treat"],
         residual_un=Fraction(0),
         carrier_kind=CarrierKind.MIXED,
         persistence=pers,
@@ -1111,12 +1128,12 @@ def causal_effect(
             "outcome": f"{outcome} == {ov}",
             "confounder_used": confs_lbl,
             "obs_P_treat_vs_ctrl": f"{_fmt_val(best_res['obs_treat'])} vs {_fmt_val(best_res['obs_ctrl'])} (diff={_fmt_val(best_res['obs_diff'])})",
-            "causal_do_treat_vs_ctrl": f"{_fmt_val(best_res['do_treat'])} vs {_fmt_val(best_res['do_ctrl'])} (diff={_fmt_val(best_res['do_diff'])})",
+            "causal_do_treat_vs_ctrl": None if rev is None else f"{_fmt_val(best_res['do_treat'])} vs {_fmt_val(best_res['do_ctrl'])} (diff={_fmt_val(best_res['do_diff'])})",
             "simpson_reversal": rev,
             "per_stratum_rates": best_res["per_stratum"],
         },
         packet=pkt,
-        details={"best": best_res, "scanned_confounders": scanned}, domain=domain,
+        details={"best": best_res, "scanned_confounders": scanned, "unavailable_adjustments": unavailable}, domain=domain,
     )
 
 
