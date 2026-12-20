@@ -219,6 +219,22 @@ class TestRelativePerspectivesUnified(unittest.TestCase):
         self.assertEqual(supported["details"]["best"]["do_diff"], 1)
         self.assertIs(supported["answer"]["simpson_reversal"], False)
 
+    def test_larger_shift_in_same_direction_does_not_hide_a_reversal(self) -> None:
+        rows = []
+        for dept, x, successes, failures in [(0, 1, 24, 6), (0, 0, 9, 1),
+                                            (1, 1, 3, 7), (1, 0, 12, 18)]:
+            for outcome, count in [(1, successes), (0, failures)]:
+                rows.extend({"x": x, "y": outcome, "dept": dept, "other": x} for _ in range(count))
+        for x, outcome in [(1, 1), (0, 0)]:
+            next(row for row in rows if row["x"] == x and row["y"] == outcome)["other"] = 1 - x
+        for fields in [("dept", "other"), ("other", "dept")]:
+            ordered = [{k: row[k] for k in ("x", "y", *fields)} for row in rows]
+            result = causal_effect(ordered, "x", "y")
+            gaps = {r["confounders"]: r["do_diff"] for r in result["details"]["scanned_confounders"]}
+            self.assertEqual(gaps, {("dept",): Fraction(-1, 10), ("other",): Fraction(22, 39)})
+            self.assertEqual(result["answer"]["confounder_used"], "dept")
+            self.assertIs(result["answer"]["simpson_reversal"], True)
+
     def test_workbench_real_inputs_and_cli(self) -> None:
         import tempfile
 

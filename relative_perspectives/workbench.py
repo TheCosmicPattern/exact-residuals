@@ -993,7 +993,11 @@ def causal_effect(
     """Compare pooled rates with stratum-standardized rates in CSV, JSON or row dictionaries.
 
     An explicit adjustment requires both groups in every admitted stratum.
-    Automatic selection reports a pooled comparison when no adjustment is available.
+    Automatic selection compares eligible columns individually. With two to six
+    candidates and no individual reversal, it also tries pairs. Among supported
+    adjustments, reversals take precedence, then the absolute change in the gap.
+    All supported comparisons are available in details["scanned_confounders"].
+    With no supported adjustment the result reports the pooled comparison alone.
     Interpreting a standardized contrast as an intervention requires a justified adjustment set.
     """
     df_rows = _coerce_external_dataframe(source)
@@ -1031,29 +1035,26 @@ def causal_effect(
             if info["distinct_values"] >= 2 and info["distinct_values"] <= max(2, scene.n_rows // 2):
                 candidates.append((c,))
 
-    best_res: Optional[dict[str, Any]] = None
     scanned: list[dict[str, Any]] = []
     unavailable = []
     for conf_tuple in candidates:
         try:
             r_c = _compute_do_for_confounders(row_dicts, treatment, outcome, conf_tuple, tv, cv, ov)
             scanned.append(r_c)
-            if best_res is None or (r_c["simpson_reversal"] and not best_res["simpson_reversal"]) or abs(r_c["confounding_shift"]) > abs(best_res["confounding_shift"]):
-                best_res = r_c
         except PRCTInputError as exc:
             if confounders is not None:
                 raise
             unavailable.append({"confounders": conf_tuple, "reason": str(exc)})
-    if confounders is None and (best_res is None or not best_res["simpson_reversal"]) and 2 <= len(candidates) <= 6:
+    if confounders is None and 2 <= len(candidates) <= 6 and not any(r["simpson_reversal"] for r in scanned):
         for (c1,), (c2,) in combinations(candidates, 2):
             try:
                 r_pair = _compute_do_for_confounders(row_dicts, treatment, outcome, (c1, c2), tv, cv, ov)
                 scanned.append(r_pair)
-                if best_res is None or (r_pair["simpson_reversal"] and not best_res["simpson_reversal"]) or abs(r_pair["confounding_shift"]) > abs(best_res["confounding_shift"]):
-                    best_res = r_pair
             except PRCTInputError as exc:
                 unavailable.append({"confounders": (c1, c2), "reason": str(exc)})
 
+    best_res = max(scanned, default=None,
+                   key=lambda r: (r["simpson_reversal"], abs(r["confounding_shift"])))
     if best_res is None:
         # Pure observational slice (no valid discrete confounder with positivity)
         obs_t = [r for r in row_dicts if r[treatment] == tv]
