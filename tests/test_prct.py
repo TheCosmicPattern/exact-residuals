@@ -219,6 +219,21 @@ class TestRelativePerspectivesUnified(unittest.TestCase):
         self.assertEqual(supported["details"]["best"]["do_diff"], 1)
         self.assertIs(supported["answer"]["simpson_reversal"], False)
 
+    def test_group_selection_retains_the_supplied_values_and_types(self) -> None:
+        rows = [{"x": x, "y": x, "z": z} for z in ("a", "b") for x in (False, 0)]
+        for conf in ("z", ()):
+            report = causal_effect(rows, "x", "y", conf, treat_val=0, outcome_val=False)
+            self.assertEqual(report["details"]["best"]["obs_diff"], -1)
+            report = causal_effect(rows, "x", "y", conf, control_val=0, outcome_val=False)
+            self.assertEqual(report["details"]["best"]["obs_diff"], 1)
+        with self.assertRaisesRegex(rp.PRCTInputError, "both treatment and control"):
+            causal_effect(rows + [{"x": 2, "y": 2, "z": "a"}], "x", "y", treat_val=0)
+        with self.assertRaisesRegex(rp.PRCTInputError, "distinct"):
+            causal_effect(rows, "x", "y", treat_val=False, control_val=False)
+        float_rows = [{"x": x, "y": 1, "z": 0} for x in (0.0, 1.0)]
+        observed = causal_effect(float_rows, "x", "y", "z", outcome_val=1)
+        self.assertEqual(observed["details"]["best"]["do_diff"], 0)
+
     def test_larger_shift_in_same_direction_does_not_hide_a_reversal(self) -> None:
         rows = []
         for dept, x, successes, failures in [(0, 1, 24, 6), (0, 0, 9, 1),

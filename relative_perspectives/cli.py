@@ -1001,6 +1001,13 @@ _CLI_EPILOG = """Specialist Solvers & Engines (directly runnable with `<cmd> --h
 """
 
 
+def _group_or_outcome_value(text: str) -> Any:
+    value = json.loads(text)
+    if value is None or isinstance(value, (list, dict)):
+        raise argparse.ArgumentTypeError("use a JSON string, number or boolean")
+    return value
+
+
 def build_parser(*, show_all: bool = False) -> argparse.ArgumentParser:
     """Construct CLI `ArgumentParser` with primary workflows plus organized grouped solver discovery."""
     def _h(text: str) -> str:
@@ -1063,11 +1070,14 @@ def build_parser(*, show_all: bool = False) -> argparse.ArgumentParser:
     _add_domain_arg(s_slv)
     s_slv.add_argument("--json", action="store_true", default=False, help="Emit raw JSON")
 
-    s_cz = sub.add_parser("causal", help="Compute exact backdoor P(Y | do(X)) on CSV/JSON data and flag Simpson reversals")
+    s_cz = sub.add_parser("causal", help="Compare pooled and standardized rates and flag Simpson reversals")
     s_cz.add_argument("source", help="CSV, TSV, JSON, or JSONL path or inline data")
     s_cz.add_argument("-t", "--treatment", required=True, help="Treatment column name")
     s_cz.add_argument("-o", "--outcome", required=True, help="Outcome column name")
     s_cz.add_argument("-c", "--confounder", default=None, help="Optional confounder column(s); omit to scan all columns")
+    for flag in ("treatment-value", "control-value", "outcome-value"):
+        s_cz.add_argument("--" + flag, type=_group_or_outcome_value, metavar="JSON",
+                          help='Observed value as a JSON scalar, e.g. 1, true, or \'"A"\'')
     s_cz.add_argument("--explain", action="store_true", help="Show full glass-box method, blind spots, hand-check witness & untruncated answer")
     _add_domain_arg(s_cz)
     s_cz.add_argument("--json", action="store_true", default=False, help="Emit raw JSON")
@@ -1449,6 +1459,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             "--cov", "--summary-p", "--mode", "--step", "--x-nodes", "--rational-pq",
             "--target", "--key", "--rhs", "--tensor", "--out", "--input",
             "-t", "--treatment", "-o", "--outcome", "-c", "--confounder",
+            "--treatment-value", "--control-value", "--outcome-value",
             "--cleave-step", "--max-faults", "--m", "--b", "--h-shear",
             "--t-block", "--y-sheared", "--y-obs", "--f-circ", "--class-totals",
             "--turn-y", "--bounds", "--edge-bounds", "--noise", "--trusted", "--multipliers", "--defects",
@@ -1801,7 +1812,9 @@ def _dispatch_cli(parser: argparse.ArgumentParser, args: argparse.Namespace, *, 
         elif isinstance(src_cz, str) and src_cz.strip().startswith("["):
             src_cz = json.loads(src_cz)
         try:
-            rep = causal_effect(src_cz, args.treatment, args.outcome, confounders=confs, domain=args.domain)
+            rep = causal_effect(src_cz, args.treatment, args.outcome, confounders=confs,
+                                treat_val=args.treatment_value, control_val=args.control_value,
+                                outcome_val=args.outcome_value, domain=args.domain)
         except PRCTInputError as exc:
             print(f"causal: {exc}", file=sys.stderr)
             return 2

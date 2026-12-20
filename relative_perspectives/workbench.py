@@ -883,7 +883,7 @@ def solve(problem: Any, rhs: Optional[Sequence[Any]] = None, *, domain: str = "a
     )
 
 
-def _pick_binary_or_first_two(vals: Sequence[Any]) -> tuple[Any, Any]:
+def _pick_binary_or_first_two(vals: Sequence[Any], first: Any = None, second: Any = None) -> tuple[Any, Any]:
     """Select meaningful positive/baseline pair from distinct column values."""
     uniq = []
     seen = set()
@@ -894,12 +894,27 @@ def _pick_binary_or_first_two(vals: Sequence[Any]) -> tuple[Any, Any]:
         if k not in seen:
             seen.add(k)
             uniq.append(v)
+    if first is not None or second is not None:
+        for choice in (first, second):
+            if choice is not None and typed_reading_key(choice) not in seen:
+                raise PRCTInputError(f"requested treatment or control {choice!r} is absent")
+        if first is not None and second is not None:
+            if typed_reading_key(first) == typed_reading_key(second):
+                raise PRCTInputError("treatment and control must be distinct")
+            return first, second
+        supplied = first if first is not None else second
+        others = [v for v in uniq if typed_reading_key(v) != typed_reading_key(supplied)]
+        if len(others) != 1:
+            raise PRCTInputError("specify both treatment and control when the other group is ambiguous or absent")
+        return (first, others[0]) if first is not None else (others[0], second)
     if len(uniq) < 2:
         raise PRCTInputError("column must have at least 2 distinct non-null values")
     if any(type(v) is bool and v is True for v in uniq) and any(type(v) is bool and v is False for v in uniq):
         return True, False
-    if any(type(v) is not bool and v == 1 for v in uniq) and any(type(v) is not bool and v == 0 for v in uniq):
-        return 1, 0
+    one = next((v for v in uniq if type(v) is not bool and v == 1), None)
+    zero = next((v for v in uniq if type(v) is not bool and v == 0), None)
+    if one is not None and zero is not None:
+        return one, zero
     return uniq[0], uniq[1]
 
 
@@ -916,14 +931,15 @@ def _compute_do_for_confounders(
     joint: dict[tuple[Any, Any, Any], Fraction] = defaultdict(Fraction)
     strata_counts: dict[Any, dict[str, int]] = defaultdict(lambda: {"n_treat": 0, "y_treat": 0, "n_ctrl": 0, "y_ctrl": 0})
     obs_n_t = obs_y_t = obs_n_c = obs_y_c = 0
+    treat_key, ctrl_key, outcome_key = map(typed_reading_key, (treat_val, ctrl_val, out_val))
     for row in rows:
-        xv = row[treatment]
-        yv = row[outcome]
+        xv = typed_reading_key(row[treatment])
+        yv = typed_reading_key(row[outcome])
         zv = tuple(row[c] for c in confounders) if len(confounders) > 1 else row[confounders[0]]
-        if xv != treat_val and xv != ctrl_val:
+        if xv != treat_key and xv != ctrl_key:
             continue
-        x_key = "TREAT" if xv == treat_val else "CTRL"
-        y_key = "POS" if yv == out_val else "NEG"
+        x_key = "TREAT" if xv == treat_key else "CTRL"
+        y_key = "POS" if yv == outcome_key else "NEG"
         joint[(zv, x_key, y_key)] += Fraction(1)
         if x_key == "TREAT":
             obs_n_t += 1
@@ -1015,8 +1031,13 @@ def causal_effect(
     row_dicts = [{scene.cols[j]: row[j] for j in range(scene.n_cols)} for row in scene.rows]
     t_vals = [r[treatment] for r in row_dicts]
     y_vals = [r[outcome] for r in row_dicts]
-    tv, cv = (treat_val, control_val) if (treat_val is not None and control_val is not None) else _pick_binary_or_first_two(t_vals)
-    ov = outcome_val if outcome_val is not None else _pick_binary_or_first_two(y_vals)[0]
+    tv, cv = _pick_binary_or_first_two(t_vals, treat_val, control_val)
+    ov = outcome_val
+    if ov is None:
+        try:
+            ov = _pick_binary_or_first_two(y_vals)[0]
+        except PRCTInputError as exc:
+            raise PRCTInputError("specify outcome_val for a column with fewer than two observed outcome levels") from exc
 
     candidates: list[tuple[str, ...]] = []
     if confounders is not None:
@@ -1057,12 +1078,13 @@ def causal_effect(
                    key=lambda r: (r["simpson_reversal"], abs(r["confounding_shift"])))
     if best_res is None:
         # Pure observational slice (no valid discrete confounder with positivity)
-        obs_t = [r for r in row_dicts if r[treatment] == tv]
-        obs_c = [r for r in row_dicts if r[treatment] == cv]
+        treat_key, ctrl_key, outcome_key = map(typed_reading_key, (tv, cv, ov))
+        obs_t = [r for r in row_dicts if typed_reading_key(r[treatment]) == treat_key]
+        obs_c = [r for r in row_dicts if typed_reading_key(r[treatment]) == ctrl_key]
         if not obs_t or not obs_c:
             raise PRCTInputError(f"both treatment={tv!r} and control={cv!r} must occur")
-        p_t = Fraction(sum(1 for r in obs_t if r[outcome] == ov), len(obs_t))
-        p_c = Fraction(sum(1 for r in obs_c if r[outcome] == ov), len(obs_c))
+        p_t = Fraction(sum(typed_reading_key(r[outcome]) == outcome_key for r in obs_t), len(obs_t))
+        p_c = Fraction(sum(typed_reading_key(r[outcome]) == outcome_key for r in obs_c), len(obs_c))
         best_res = {
             "confounders": (),
             "obs_treat": p_t,
