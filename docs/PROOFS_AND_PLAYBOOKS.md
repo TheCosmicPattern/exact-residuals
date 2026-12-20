@@ -774,6 +774,12 @@ $$\max_j\left\lceil\frac{t_j}{b-1}\right\rceil\ \le m\le\ \min\left(k,\sum_j t_j
 
 Each contributor can hold at most $b-1$ units per column and needs at least one unit somewhere. Conversely choose any $m$ names. Assign one available unit to each, using any columns with enough units collectively. In each column the remaining capacity among the same names is at least the unassigned total, so all residual units fit. This proves attainment for **every** such subset, including the empty subset for the all-zero record. Consequently the number of integer values in the interval is exactly the minimum number of extra labels for the vacancy count at this record. Recovering which names are vacant requires the sum of $\binom{k}{m}$ over that range.
 
+**How many realizations have each vacancy count?** The interval above establishes support, not multiplicity. For the unrestricted finite digit placements, put $A_b(z)=1+z+\cdots+z^{b-1}$, with columns indexed by $j$. For any specified set $U$ of names of size $m$, the exact number of realizations with *precisely* these names nonzero is
+
+$$\sum_{V\subseteq U}(-1)^{m-|V|}\prod_j [z^{t_j}]A_b(z)^{|V|}.$$
+
+For each $V$, the product counts exactly the assignments allowed to use only its members, since the entire carry record already fixes all column totals and these digit choices are independent. Inclusion–exclusion removes just those in which a name in $U$ is still vacant. Summing over all $U$ gives the number at each occupancy count. Thus for the two named binary contributions to 3 with no carries, there are two assignments with one occupied name and two with both occupied; equal numbers of each possible count do not follow in general. When admissible digits, named roles, or cross-column conditions change, count their actual occurrences rather than use this unrestricted product. In the four-load table above a count of vacancies at 0 and 6 retained jointly distinguishes B+D and D+B from C+C even though every column total agrees. The [exact joint trace calculation](https://github.com/TheCosmicPattern/axioms/blob/main/axioms/residual_closure.md#when-differences-and-traces-retain-nonuniform-freedom) gives the weighted generating function for a different choice of admitted component relations.
+
 **When placements are related.** For any finite family of admissible occurrences with these records, let $F(S)$ count occurrences in which every name outside $S$ is vacant. The polynomial
 
 $$\sum_{S} F(S) x^{|S|}(y-x)^{k-|S|}$$
