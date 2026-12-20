@@ -2753,7 +2753,7 @@ def run_self_test() -> dict[str, Any]:
             require(
                 tok[1] == ((w >> 7) & 0xFF)
                 and tok[0] == ((w >> 15) & 1)
-                and rel_err <= Fraction(1, 16),
+                and rec_q == orig_q and rel_err == 0,
                 f"Wind13 exponent/error invariant failed at {hex(w)}",
             )
 

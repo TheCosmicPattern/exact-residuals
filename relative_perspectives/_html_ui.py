@@ -131,8 +131,8 @@ def render_explorer_html(
     </section>
 
     <section class="card">
-      <h3>5. Zero-Smear Graph Fault Locator vs. L2 Smear</h3>
-      <p>Edges <code>u,v,reading; ...</code> — least-squares smears bad sensors; cographic cut isolates edge fault cleanly.</p>
+      <h3>5. Which reading could explain the disagreement?</h3>
+      <p>Each edge reports the rise from one vertex to another. Compare the least-squares fit with each repair that changes one reading and keeps the graph connected. Vertex 0 has value zero. The numerical comparison uses tolerance 1e-7.</p>
       <label>Directed edges <input id="g_edges" value="0,1,3; 1,3,7; 0,2,7; 2,3,8; 1,2,4" /></label>
       <div id="g_svg" class="svg-box"></div>
       <div id="g_out" class="out"></div>
@@ -360,14 +360,20 @@ function solveSym(A, b) {{
 }}
 function updateGraph() {{
   const raw = document.getElementById('g_edges').value.split(';').map(s => s.trim()).filter(Boolean);
-  const edges = raw.map(s => s.split(',').map(x => Number(x.trim()))).filter(a => a.length === 3 && a.every(Number.isFinite));
-  if (!edges.length) return;
-  const n = 1 + Math.max(...edges.flatMap(e => [e[0], e[1]]));
+  const edges = raw.map(s => s.split(',').map(x => x.trim() === '' ? NaN : Number(x.trim())));
+  const vertices = new Set(edges.flatMap(a => a.slice(0,2)));
+  if (!edges.length || edges.some(a => a.length !== 3 || !a.every(Number.isFinite) ||
+      !a.slice(0,2).every(v => Number.isSafeInteger(v) && v >= 0 && v < vertices.size))) {{
+    document.getElementById('g_svg').textContent = '';
+    document.getElementById('g_out').textContent = 'Use triples u,v,rise and consecutive vertex numbers starting at 0.';
+    return;
+  }}
+  const n = vertices.size;
   const L = Array.from({{length:n}}, () => Array(n).fill(0)), rhs = Array(n).fill(0);
   edges.forEach(([u,v,w]) => {{ L[u][u]+=1; L[v][v]+=1; L[u][v]-=1; L[v][u]-=1; rhs[u]-=w; rhs[v]+=w; }});
   for (let j=0; j<n; j++) L[0][j] = (j===0 ? 1 : 0); rhs[0] = 0;
   const phiL2 = solveSym(L, rhs);
-  let best = null;
+  const choices = [];
   const evalPhi = (dropIdx) => {{
     const p = Array(n).fill(null); p[0] = 0; let chg = true;
     while (chg) {{ chg = false; edges.forEach(([u,v,w], idx) => {{ if (idx === dropIdx) return; if (p[u] !== null && p[v] === null) {{ p[v] = p[u] + w; chg = true; }} else if (p[v] !== null && p[u] === null) {{ p[u] = p[v] - w; chg = true; }} }}); }}
@@ -376,8 +382,8 @@ function updateGraph() {{
     return bad.length === 0 ? p : null;
   }};
   const pClean = evalPhi(-1);
-  if (pClean) best = {{faultIdx: -1, phi: pClean, delta: 0}};
-  else for (let i=0; i<edges.length; i++) {{ const p = evalPhi(i); if (p) {{ const [u,v,w]=edges[i]; best = {{faultIdx: i, phi: p, delta: w - (p[v]-p[u])}}; break; }} }}
+  if (!pClean) for (let i=0; i<edges.length; i++) {{ const p = evalPhi(i); if (p) {{ const [u,v,w]=edges[i]; choices.push({{faultIdx: i, phi: p, delta: w - (p[v]-p[u])}}); }} }}
+  const best = pClean ? {{faultIdx: -1, phi: pClean}} : choices.length === 1 ? choices[0] : null;
   const cx=160, cy=85, r=60;
   const coords = Array.from({{length:n}}, (_,i) => [cx + r*Math.cos(2*Math.PI*i/n - Math.PI/2), cy + r*Math.sin(2*Math.PI*i/n - Math.PI/2)]);
   let svg = `<svg viewBox="0 0 320 170" width="100%" height="150">`;
@@ -392,7 +398,8 @@ function updateGraph() {{
   el.className = best && best.faultIdx >= 0 ? 'out warn' : 'out';
   el.textContent = best ? (best.faultIdx < 0 ? `CONSERVATIVE phi: [${{best.phi.map(x=>x.toFixed(2)).join(', ')}}]`
     : `Fault on edge #${{best.faultIdx}} (${{edges[best.faultIdx][0]}}->${{edges[best.faultIdx][1]}}, fault=${{best.delta}})\\nZero-smear phi : [${{best.phi.map(x=>x.toFixed(2)).join(', ')}}]\\nNaive L2 smear : [${{phiL2.map(x=>x.toFixed(2)).join(', ')}}]`)
-    : `Multi-edge residual (>1 fault)\\nNaive L2 smear : [${{phiL2.map(x=>x.toFixed(2)).join(', ')}}]`;
+    : choices.length ? choices.map(c => `Possible repair at edge #${{c.faultIdx}}: vertex values [${{c.phi.join(', ')}}]`).join('\\n') + `\\nLeast-squares fit: [${{phiL2.map(x=>x.toFixed(3)).join(', ')}}]`
+    : 'No connected assignment fits after changing at most one reading.';
 }}
 function updateShearCleave() {{
   const c = (document.getElementById('sh_counts').value || '1,2,0,3').split(',').map(x => parseInt(x.trim()||'0', 10));
