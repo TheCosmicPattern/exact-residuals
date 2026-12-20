@@ -310,13 +310,15 @@ def bounded_graph_faults(
     num_vertices: int,
     edges: Sequence[tuple[int, int, Any]],
     *,
-    noise: Any,
+    noise: Any = None,
     max_faults: int = 1,
     trusted: Sequence[tuple[int, int, Any, Any]] = (),
 ) -> dict[str, Any]:
     """Enumerate compatible exclusions and plan one independent calibration.
 
-    Each retained (u, v, y) constrains phi[v] - phi[u] to y +/- noise.
+    A supplied noise bound constrains each retained difference to y +/- noise.
+    Without it, the ordinary errors may take any finite values on this finite
+    graph. Only the trusted intervals then restrict the potentials.
     Trusted (u, v, y, radius) checks cannot be dropped. All inputs are exact.
     Each case gives sharp vertex intervals relative to 0, or None if free.
     Cases can overlap. An excluded edge need not actually be bad. Probe
@@ -326,20 +328,19 @@ def bounded_graph_faults(
     """
     n = positive_int(num_vertices, "num_vertices")
     k = exact_int(max_faults, "max_faults")
-    eps = exact_rational(noise, "noise")
+    eps = None if noise is None else exact_rational(noise, "noise")
     m = len(edges)
-    if not m or k < 0 or eps < 0:
-        raise PRCTInputError("need edges, max_faults >= 0 and noise >= 0")
+    if not (m or trusted) or k < 0 or (eps is not None and eps < 0):
+        raise PRCTInputError("need readings, max_faults >= 0 and a nonnegative noise bound if supplied")
 
-    def constraint(u, v, y, radius):
+    def constraint(u, v, y, r):
         u, v = exact_int(u, "u"), exact_int(v, "v")
-        r = exact_rational(radius, "radius")
-        if not (0 <= u < n and 0 <= v < n) or r < 0:
+        if not (0 <= u < n and 0 <= v < n) or (r is not None and r < 0):
             raise PRCTInputError("invalid vertex or negative radius")
         return u, v, exact_rational(y, "reading"), r
 
     rows = [constraint(*edge, eps) for edge in edges]
-    fixed = [constraint(*check) for check in trusted]
+    fixed = [constraint(u, v, y, exact_rational(r, "radius")) for u, v, y, r in trusted]
 
     def distances(skip):
         # d[u][v] bounds phi[v] - phi[u]. None is positive infinity.
@@ -347,7 +348,7 @@ def bounded_graph_faults(
         for i in range(n):
             d[i][i] = Fraction(0)
         for i, (u, v, y, r) in enumerate(rows + fixed):
-            if i in skip:
+            if i in skip or r is None:
                 continue
             for a, b, upper in ((u, v, y + r), (v, u, r - y)):
                 if d[a][b] is None or upper < d[a][b]:
@@ -368,6 +369,24 @@ def bounded_graph_faults(
 
     def interval(d, u, v):
         return None if d[u][v] is None else (-d[v][u], d[u][v])
+
+    # With no ordinary error bound every permitted exclusion has exactly
+    # the same feasible potentials. Solve the trusted observations once.
+    if eps is None:
+        d = distances(set())
+        cases = []
+        if d is not None:
+            relative = tuple(interval(d, 0, v) for v in range(n))
+            cases = [{"excluded": drop, "relative_to_zero": relative}
+                     for size in range(min(k, m) + 1)
+                     for drop in combinations(range(m), size)]
+        # A measured difference can be bounded even in a component disjoint from 0.
+        differences = None if d is None else [
+            {"pair": (u, v), "interval": interval(d, u, v)} for u, v, _, _ in fixed
+        ]
+        return {"cases": cases, "forced_faults": () if cases else None,
+                "trusted_differences": differences,
+                "best_probe": None, "ordinary_noise_unbounded": True}
 
     cases, matrices = [], []
     for size in range(min(k, m) + 1):

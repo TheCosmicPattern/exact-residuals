@@ -118,3 +118,25 @@ class BoundedGraphTests(unittest.TestCase):
             "--trusted", "[[1,3,7,2]]",
         ])
         self.assertEqual(json.loads(out)["bounded_faults"]["forced_faults"], [3])
+
+    def test_trusted_with_unspecified_ordinary_error(self):
+        # Vertices 1,2,3 have no bounded connection to vertex zero. The third
+        # reading still sharpens the first two when all are imposed together.
+        checks = [(1, 2, 7, 2), (2, 3, 4, 1), (1, 3, 8, 0)]
+        command = [sys.executable, "-B", "-m", "exact_residuals", "holonomy-mesh",
+                   "--trusted", json.dumps(checks)]
+        for flags, exclusions in [([], [[]]), (["--edges", "[[0,1,99]]"], [[], [0]])]:
+            report = json.loads(subprocess.check_output(command + flags))["bounded_faults"]
+            self.assertTrue(report["ordinary_noise_unbounded"])
+            self.assertEqual([c["excluded"] for c in report["cases"]], exclusions)
+            self.assertEqual(report["cases"][0]["relative_to_zero"], [[0, 0], None, None, None])
+            self.assertEqual([c["interval"] for c in report["trusted_differences"]],
+                             [[5, 5], [3, 3], [8, 8]])
+        bad = er.bounded_graph_faults(4, DIAMOND, trusted=checks + [(1, 3, 9, 0)])
+        self.assertIsNone(bad["trusted_differences"])
+        self.assertIsNone(bad["forced_faults"])
+        free = er.bounded_graph_faults(4, DIAMOND, trusted=[(1, 3, 7, 2)])
+        self.assertEqual(len(free["cases"]), 6)
+        self.assertEqual(free["forced_faults"], ())
+        self.assertEqual(er.bounded_graph_faults(4, DIAMOND, noise=0, trusted=[(1, 3, 7, 2)])
+                         ["forced_faults"], (3,))

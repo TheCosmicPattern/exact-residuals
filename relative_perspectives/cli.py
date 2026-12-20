@@ -405,6 +405,10 @@ def _format_summary(cmd: Optional[str], data: Any) -> str:
                 )
         if "bounded_faults" in data:
             bounded = data["bounded_faults"]
+            if bounded.get("ordinary_noise_unbounded"):
+                lines.append("  only the trusted intervals constrain the potentials")
+                for check in bounded["trusted_differences"] or ():
+                    lines.append(f"  trusted difference {check['pair']}: {check['interval']}")
             lines.append(f"  compatible exclusions: {[case['excluded'] for case in bounded['cases']]}")
             if bounded["forced_faults"] is None:
                 lines.append("  no repair fits all readings within the stated bounds")
@@ -1165,7 +1169,7 @@ def build_parser(*, show_all: bool = False) -> argparse.ArgumentParser:
     s_hm.add_argument("--locate-faults", action="store_true", help="Run zero-smear sparse cographic cut-distance fault decoder")
     s_hm.add_argument("--max-faults", type=int, default=2)
     s_hm.add_argument("--noise", help="Exact absolute error bound per retained reading (integer or p/q)")
-    s_hm.add_argument("--trusted", help="JSON list of independent [u,v,reading,radius] checks for --noise")
+    s_hm.add_argument("--trusted", help="JSON list of independent [u,v,reading,radius] checks. Without --noise, only these checks bound the potentials.")
     s_hm.add_argument("--tau", default=None, help="Comma-separated functional carry targets")
     s_hm.add_argument("--multipliers", default=None)
     s_hm.add_argument("--defects", default=None)
@@ -2006,21 +2010,25 @@ def _dispatch_cli(parser: argparse.ArgumentParser, args: argparse.Namespace, *, 
 
     if args.cmd == "holonomy-mesh":
         out_hm: dict[str, Any] = {}
-        if args.trusted is not None and args.noise is None:
-            raise PRCTInputError("--trusted requires --noise")
-        if args.noise is not None and args.edges is None:
+        if args.noise is not None and args.edges is None and args.trusted is None:
             raise PRCTInputError("--noise requires --edges")
-        if args.edges is not None:
-            edges_raw = _load_json_or_inline(args.edges)
-            if not edges_raw:
+        if args.edges is not None or args.trusted is not None:
+            edges_raw = _load_json_or_inline(args.edges) if args.edges is not None else []
+            if args.edges is not None and not edges_raw:
                 raise PRCTInputError("edges must be nonempty")
             edges = [(exact_int(u, "u"), exact_int(v, "v"), w) for u, v, w in edges_raw]
-            nv = args.num_vertices if args.num_vertices is not None else 1 + max(max(u, v) for u, v, _ in edges)
-            if args.noise is not None:
+            trusted_raw = _load_json_or_inline(args.trusted) if args.trusted is not None else []
+            trusted = [(exact_int(u, "u"), exact_int(v, "v"), y, r) for u, v, y, r in trusted_raw]
+            if not (edges or trusted):
+                raise PRCTInputError("supply at least one edge or trusted measurement")
+            nv = args.num_vertices
+            if nv is None:
+                nv = 1 + max(max(row[:2]) for row in [*edges, *trusted])
+            if args.noise is not None or args.trusted is not None:
                 out_hm["bounded_faults"] = bounded_graph_faults(
-                    nv, edges, noise=args.noise, max_faults=args.max_faults,
-                    trusted=_load_json_or_inline(args.trusted) if args.trusted is not None else (),
+                    nv, edges, noise=args.noise, max_faults=args.max_faults, trusted=trusted,
                 )
+        if args.edges is not None:
             eb_vals = None
             if args.edge_bounds is not None:
                 eb_s = args.edge_bounds.strip()
