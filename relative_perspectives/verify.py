@@ -1006,6 +1006,15 @@ def run_self_test() -> dict[str, Any]:
         yp_1 = translated_block_quotient_sums(4, 6, 0, c1)
         yp_2 = translated_block_quotient_sums(4, 6, 0, c2)
         inv1 = invert_base_shear_eq75(4, 2, 1, 0, y_coll_1, yp_1)
+        require((yp_1, yp_2) == ((6, 9, 3, 6), (8, 7, 5, 4)), "Rotated residue rows at base six")
+        # Placing the offset after multiplication changes the experiment.
+        for base, wrong_row in ((2, (1, 1, 2, 2)), (6, (4, 4, 5, 5))):
+            for positions in ((0, 3), (1, 2)):
+                unrotated = tuple(sum((base * r + a) // 4 for r in positions) for a in range(4))
+                require(unrotated == wrong_row, "Unrotated floor keeps the same two populations indistinguishable")
+        left = translated_block_quotient_sums(4, 6, 0, (1, 0, 0, 1))
+        right = translated_block_quotient_sums(4, 6, 0, (0, 1, 1, 0))
+        require(left != right, "Actual second pass must distinguish the unrotated control populations")
         inv2 = invert_base_shear_eq75(4, 2, 1, 0, y_coll_2, yp_2)
         require(inv1["forward_compatible"] and tuple(int(v) for v in inv1["recovered_counts"]) == c1, "Eq 75 unblind c1")
         require(inv2["forward_compatible"] and tuple(int(v) for v in inv2["recovered_counts"]) == c2, "Eq 75 unblind c2")
