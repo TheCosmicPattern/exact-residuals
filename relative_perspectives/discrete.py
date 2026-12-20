@@ -2944,7 +2944,7 @@ class RelationalEpochLearner:
 
 
 def _h_inf_rankfree(n: int) -> int:
-    """Rank-free binary check chart `H_inf` on the infinite two's-complement carrier `E = {c*1 + w} = Z` (`[UT6]`)."""
+    """XOR the one-based positions differing from the infinite sign extension (UT6)."""
     word = n if n >= 0 else ~n
     out = 0
     pos = 1

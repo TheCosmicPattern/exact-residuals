@@ -1226,7 +1226,7 @@ PRCT_CONCEPT_MAP: dict[str, dict[str, Any]] = {
     },
     "ut6_cylinder_tower": {
         "aliases": ("ut6", "h_inf", "cylinder_tower", "rank_free"),
-        "formula": "H_inf(c*1 + w) = XOR_{j-1 in supp(w)} lambda(j);  [7,4,3] = 7-bit cylinder",
+        "formula": "w = x XOR background, where background = 0 for x >= 0 and -1 otherwise; H_inf(x) = XOR of the one-based set-bit positions of w; [7,4,3] is the 7-bit cylinder",
         "domains": {
             "plain": "Any fixed-size window is a slice of one unbounded readout that settles once wide enough",
             "ml": "Fixed-width bit/block lens as a finite truncation of exact full-precision support",

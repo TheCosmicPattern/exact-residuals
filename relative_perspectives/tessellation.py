@@ -72,13 +72,13 @@ DEFAULT_BIT_OPS: dict[str, Callable[[int, int], int]] = {
 
 
 def deviation_word(x: int) -> int:
-    """Finite deviation `w` from the eventual two's-complement background (`x = c*1 + w`, UT6)."""
+    """Bits differing from the infinite sign extension. Both 5 and -6 give 0b101."""
     xv = exact_int(x, "x")
     return xv if xv >= 0 else ~xv
 
 
 def h_inf_rankfree(x: int) -> int:
-    """Rank-free terminal bit chart `H_inf(c*1 + w) = XOR_{j-1 in supp(w)} lambda(j)` on `E = Z` (UT6)."""
+    """XOR the one-based positions that differ from the sign extension (UT6)."""
     word = deviation_word(x)
     out = 0
     pos = 1
@@ -94,7 +94,8 @@ def h_inf_crossings(u: int, v: int) -> dict[int, tuple[int, int]]:
     """Exponent -> (signed count, XOR per crossing). Keep even zero effects.
 
     Nonzero boundaries are partitioned by exact 2-adic valuation. Key -1
-    denotes the sign change at zero. Include the larger value only.
+    denotes the sign change at zero. Count boundaries n with
+    min(u, v) < n <= max(u, v), with negative counts on a reverse traversal.
     """
     if type(u) is not int or type(v) is not int:
         raise TypeError("integer addresses required")
