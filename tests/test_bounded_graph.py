@@ -102,6 +102,15 @@ class BoundedGraphTests(unittest.TestCase):
                     self.assertNotEqual(result.returncode, 0)
                     self.assertIn(f"{name} must be an exact int", result.stderr)
 
+    def test_network_report_uses_the_supplied_graph(self):
+        network = {"num_vertices": 2, "edges": [(0, 1, 4), (1, 1, 3)], "max_faults": 1}
+        report = er.check_topography("network", network)
+        self.assertEqual(report["repaired_potentials"], (0, 4))
+        for change in ({"edges": [(0, 1.9, 4), (1, True, 3)]},
+                       {"num_vertices": 2.9}, {"max_faults": True}):
+            with self.subTest(change=change), self.assertRaises(er.PRCTInputError):
+                er.check_topography("network", {**network, **change})
+
     def test_cli(self):
         out = subprocess.check_output([
             sys.executable, "-B", "-O", "-m", "exact_residuals", "holonomy-mesh",

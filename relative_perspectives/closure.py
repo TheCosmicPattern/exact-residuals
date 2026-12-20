@@ -1271,9 +1271,9 @@ def check_topography_necessity(kind: str, payload: Any) -> dict[str, Any]:
         }
 
     if k == "network":
-        nv = int(payload["num_vertices"])
-        edges = [(int(u), int(v), w) for u, v, w in payload["edges"]]
-        max_f = int(payload.get("max_faults", 2))
+        nv = payload["num_vertices"]
+        edges = list(payload["edges"])
+        max_f = payload.get("max_faults", 2)
         hh = hodge_helmholtz_graph_solve(nv, edges)
         fd = sparse_cographic_fault_decode(nv, edges, max_faults=max_f)
         exact_recovered = fd["hypothesis_count"] == 1
