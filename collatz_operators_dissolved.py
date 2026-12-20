@@ -10,7 +10,7 @@ Operator placements in the ledger 2^L * v = 3^k * v + C (Operators atlas OP_02..
   /  (OP_05)  halving ; W = 2^L is L halvings, floor quotient x // 2
   %  (OP_08)  residue class x mod 2^k (block determinant) ; kernel = dropped winding x // 2^k
   &  (OP_06)  carry fiber in x+y (the 2*(x&y) term) ; bit overlap of 2^e - 1 runs
-  ^  (OP_07)  carry-free sum (x^y) ; equals NOT_m on residues iff m = 2^k
+  ^  (OP_07)  XOR with m-1 equals modular complement on every residue iff m is a power of two
   !  (OP_09)  carrier-relative complement NOT(x) = -1 - x ; mod NOT field; commutes with the affine formula on Z iff q = 1
 
 Identities verified:
@@ -78,6 +78,12 @@ def run_collatz_dissolution_checks() -> dict[str, object]:
     eqv_ok = all(mod_not_field(a, m) == (m - 1 - (a % m)) % m for m in range(2, 60) for a in range(2 * m))
     fix_ok = all(mod_not_field((m - 1) // 2, m) == (m - 1) // 2 for m in range(3, 60, 2))
     check("D3", inv_ok and eqv_ok and fix_ok, "mod NOT field (-1 - x) mod m is an exact involution with center (m-1)/2")
+
+    for m in range(2, 60):
+        all_xor = all((a ^ (m - 1)) == mod_not_field(a, m) for a in range(m))
+        all_masked = all(((~a) & (m - 1)) == mod_not_field(a, m) for a in range(m))
+        if all_xor != (m & (m - 1) == 0) or all_masked != all_xor:
+            raise ArithmeticError(f"Complement mask disagrees with the power-of-two criterion at m={m}")
 
     # D4: exact polynomial identity 3*(-1-x)+q - (-1-(3*x+q)) == 2*(q-1) computed from operators in Z[x,q]
     check("D4", core["symbolic_identity_exact"], f"Z[x,q] identity residual coeffs (x,q,1)={core['d2_polynomial_diff_coeffs_x_q_1']} == [0,2,-2]")

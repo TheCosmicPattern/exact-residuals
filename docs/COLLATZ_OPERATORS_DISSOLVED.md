@@ -1,6 +1,6 @@
 # Modular-Complement Operator Placement in $3x + q$ (`collatz_operators_dissolved.py`)
 
-A Relative Perspectives application: the standard arithmetic and bitwise operators `+ - * / % & ^ !` are placed in their native algebraic roles inside a single relation, applying exact **negative rendition** (modular carrier-relative complement $C_m(x) = (-1 - x) \bmod m$) together with the **dispersed whole** (polynomial evaluation across all $x$ simultaneously).
+The same offset can give different answers depending on where it is measured. For the affine formula $3x+q$, applying the complement before or after it gives the same integer only at $q=1$. Modulo 24, $q=13$ also works. The comparison below shows what remains distinguishable in the actual outputs.
 
 Two standalone, zero-external-dependency paths execute every check identically under `python3 -B` and `python3 -B -O` (with `sympy` completely removed):
 
@@ -23,7 +23,7 @@ with exact rational barycenter $v = C / \mu$. Each arithmetic or bitwise operato
 | `/` | `OP_05` | 2-adic halving reduction | Exact floor division $x // 2$ removing trailing zero valuations $W = 2^L$. |
 | `+` | `OP_03` | Shift & accumulated remainder offset | Adds odd offset $q$ and carry accumulation $C$, related bitwise via $x + y = (x \oplus y) + 2(x \mathbin{\&} y)$. |
 | `&` | `OP_06` | Binary carry overlap | Captures bit-carry intersections $2(x \mathbin{\&} y)$ and contiguous $2^e - 1$ runs. |
-| `^` | `OP_07` | Carry-free bitwise sum | XOR remainder modulo $2$; matches modular complement $C_m(x)$ **if and only if** $m = 2^k$. |
+| `^` | `OP_07` | Carry-free bitwise sum | On a $k$-bit residue, XOR with the all-ones mask $2^k-1$ complements every bit. |
 | `-` | `OP_02` | Sign-mirror duality | Couples $3x + q$ and $3x - q$ across sign: $F_{3,q}(-x) = -F_{3,-q}(x)$. |
 | `%` | `OP_08` | Modular residue projection | Isolates finite residue classes modulo $m$ ($x \bmod 2^k$ parity gating) whose kernel records integer wrap count. |
 | `!` | `OP_09` | Carrier-relative complement | Maps $x \mapsto (-1 - x) \bmod m$ inside modulus $m$, reversing the parity of the standard representatives exactly when $m$ is even. |
@@ -37,7 +37,7 @@ On $K = \mathbb{Z}/m\mathbb{Z}$, the carrier-relative complement is the exact in
 $$C_m(x) := (m - 1 - x) \bmod m \equiv (-1 - x) \pmod{m}.$$
 
 - $C_m(C_m(x)) = x$ identically for every $x \in \mathbb{Z}/m\mathbb{Z}$.
-- Note the structural boundary separating base-$2$ bitwise complement from general modular complement: bitwise XOR `(~x) & (m - 1)` coincides with $C_m(x)$ **only when $m = 2^k$** (such as $m = 8$ or $m = 16$), and diverges on composite mixed-factor moduli such as $m = 24$ (since $24$ is not a power of two). Keeping both forms explicit prevents conflating bit-width masking with modular arithmetic.
+- For $0\le x<m$, modular complement equals $m-1-x$. On every such residue, `x ^ (m - 1)` and `(~x) & (m - 1)` both give this value exactly when $m$ is a power of two. Otherwise choose a zero bit below the highest set bit of $m-1$ and let $x$ have just that bit set. XOR then exceeds $m-1$, while the masked complement stays at $m-1$. At $m=24,x=8$ the three values are respectively 31, 23 and 15 (XOR, masked complement, modular complement).
 
 ---
 
