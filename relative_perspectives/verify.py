@@ -536,6 +536,35 @@ def run_self_test() -> dict[str, Any]:
         require(q_void["VOID"] and len(q_void["minimal_void_conflicts"]) >= 1, "Failed VOID minimal conflict")
         plan = sc.plan_target_probes("risk")
         require(plan["status"] == "complete" and plan["independent_verification_ok"], "Minimal probe planner failed")
+        # Every selected reading must have its own source-level necessity witness.
+        redundant_rows = [(0,0,"low"),(0,0,"low"),(1,1,"high"),(1,1,"high")]
+        redundant = PreparedScene(redundant_rows, ("a","b","t"))
+        proof = redundant.plan_target_probes("t", include_addresses=True)
+        require(proof["minimal_scopes"] == [["a"],["b"]]
+                and proof["independent_verification_ok"], "Alternative suppliers lost")
+        for scope, evidence in zip(proof["minimal_scopes"], proof["minimal_scope_witnesses"]):
+            require(set(evidence) == set(scope), "Missing necessity witness")
+            for reading, (u,v) in evidence.items():
+                k = redundant.cols.index(reading)
+                require(redundant_rows[u][k] != redundant_rows[v][k]
+                        and redundant_rows[u][2] != redundant_rows[v][2],
+                        "Necessity witness does not distinguish target")
+        from unittest.mock import patch
+        from . import tables as table_module
+        for invalid in ([frozenset({0,1})], []):
+            with patch.object(table_module, "_minimal_transversals", return_value=invalid):
+                bad = redundant.plan_target_probes("t", include_addresses=True)
+                require(not bad["independent_verification_ok"], "False scope certificate accepted")
+        impossible = PreparedScene([(0,"low"),(0,"high")], ("a","t"))
+        conflict = impossible.plan_target_probes("t", include_addresses=True)
+        require(conflict["status"] == "impossible" and conflict["collision_witness"] == (0,1)
+                and conflict["independent_verification_ok"], "Lost impossibility witness")
+        try:
+            _minimal_transversals([frozenset({0,1}),frozenset({1,2})], max_candidates=2)
+        except PRCTResourceLimit:
+            pass
+        else:
+            require(False, "Retained candidate bypassed declared resource budget")
         # Compare Bellman adaptive <= static
         adapt_rows = [[0, 0, 0, 0], [0, 0, 1, 1], [1, 0, 0, 2], [1, 1, 0, 3]]
         sc_ad = PreparedScene(adapt_rows, ("a", "b", "c", "t"))

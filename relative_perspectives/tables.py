@@ -87,13 +87,12 @@ def _minimal_transversals(edges: Iterable[frozenset[int]], max_candidates: int =
     for edge in clutter:
         next_cands: set[frozenset[int]] = set()
         for chosen in current:
-            if chosen & edge:
-                next_cands.add(chosen)
-            else:
-                for item in sorted(edge):
-                    next_cands.add(chosen | {item})
-                    if len(next_cands) > max_candidates:
-                        raise PRCTResourceLimit("hitting-set candidates", len(next_cands), max_candidates)
+            extensions = (chosen,) if chosen & edge else (
+                chosen | {item} for item in sorted(edge))
+            for extension in extensions:
+                next_cands.add(extension)
+                if len(next_cands) > max_candidates:
+                    raise PRCTResourceLimit("hitting-set candidates", len(next_cands), max_candidates)
         current = _antichain(next_cands)
         if not current:
             break
@@ -649,8 +648,18 @@ class PreparedScene:
         status = "complete" if scopes else "impossible"
         collision = witnesses.get(frozenset())
 
-        # Independent direct subset verification on first minimal scope (never trust solver blindly)
-        verified_minimal = True
+        # Check each returned scope directly, and certify necessity of each
+        # selected reading by an actual conflict left when it is removed.
+        # This verifies returned scopes (or a collision), not enumeration
+        # completeness independently of the exact transversal algorithm.
+        verified_minimal = bool(scopes) != (collision is not None)
+        scope_witnesses = []
+        if collision is not None:
+            u, v = collision
+            verified_minimal &= (
+                self.typed_rows[u][tj] != self.typed_rows[v][tj] and
+                all(self.typed_rows[u][k] == self.typed_rows[v][k]
+                    for k in known_ix + candidates))
         for scope in scopes:
             seen_map: dict[tuple[Any, ...], Any] = {}
             full_key_ix = known_ix + tuple(sorted(scope))
@@ -660,6 +669,21 @@ class PreparedScene:
                 if key in seen_map and seen_map[key] != tv:
                     verified_minimal = False
                 seen_map[key] = tv
+            necessary = {}
+            for k in sorted(scope):
+                witness = next((witnesses[edge] for edge in clutter
+                                if scope & edge == {k}), None)
+                if witness is None:
+                    verified_minimal = False
+                    continue
+                u, v = witness
+                left, right = self.typed_rows[u], self.typed_rows[v]
+                if (left[tj] == right[tj] or left[k] == right[k] or
+                        any(left[j] != right[j] for j in full_key_ix if j != k)):
+                    verified_minimal = False
+                    continue
+                necessary[self.cols[k]] = witness
+            scope_witnesses.append(necessary)
 
         # Prior-free pair-splitting ranking: recommends next best experiment/measurement
         recommended_next = [
@@ -732,6 +756,7 @@ class PreparedScene:
                 for s in clutter
             ],
             "minimal_scopes": [[self.cols[c] for c in sorted(s)] for s in scopes],
+            "minimal_scope_witnesses": scope_witnesses,
             "minimum_static_readings": min_static,
             "minimum_worst_case_adaptive_readings": min_adaptive,
             "static_minus_adaptive_advantage": (
