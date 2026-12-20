@@ -1202,6 +1202,23 @@ class TestRelativePerspectivesUnified(unittest.TestCase):
             self.assertEqual(rc_g, 0, cli_args)
             self.assertIn(expected_tok, buf_g.getvalue(), cli_args)
 
+    def test_delta_packet_replays_without_source_frames(self) -> None:
+        histories = ([100, 100, 101, 101], [102, 102, 103, 103],
+                     [100, 100, 101, 101, 101], [-3, 0, -1], [0], [-5, -5])
+        packets = [rp.continuous_delta_stream(frames) for frames in histories]
+        self.assertEqual(packets[0]["routed_deltas"], packets[1]["routed_deltas"])
+        self.assertEqual(packets[0]["routed_deltas"], packets[2]["routed_deltas"])
+        for frames, packet in zip(histories, packets):
+            with self.subTest(frames=frames):
+                value = packet["initial_frame"]
+                replay = []
+                for event in packet["routed_deltas"]:
+                    replay.extend([value] * (event["index"] - len(replay)))
+                    value ^= event["delta"]
+                replay.extend([value] * (packet["frame_count"] - len(replay)))
+                self.assertEqual(replay, frames)
+                self.assertTrue(packet["exact_roundtrip"])
+
     def test_bitspace_playdough_and_self_audit(self) -> None:
         import contextlib
         import io

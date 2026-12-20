@@ -11,7 +11,7 @@ Five integrated layers:
      self-classification, and arbitrary-width `[2^m, 2^m - m - 1, 4]` binary-count SEC-DED.
   B. Topology-emergent self-sizing Mersenne tessellation (`w = 2^r - 1` derived from data bit
      extent), mirror-pair displacement classification, top-down dichotomy localization, and
-     continuous delta streaming (zero work on static frames, residual-derived adaptive stride).
+     continuous delta streaming (one indexed event per change between sampled frames).
   C. Multi-pitch phase dissolution (default pitches `{3, 5, 7, 11, 13, 15}`, not pairwise coprime
      since 15 shares factors with 3 and 5; their `LCM = 15015`) + exact integer
      Walsh-Hadamard spectrum (zero floats/FFT) and layout-before-value permutation separation.
@@ -687,7 +687,12 @@ def emergent_mersenne_localize(stream_a: Sequence[int], stream_b: Sequence[int])
 
 
 def continuous_delta_stream(frames: Sequence[int], *, stride_bits: int = 3) -> dict[str, Any]:
-    """Continuous delta router: zero work on static frames (`delta == 0`), residual-driven stride."""
+    """Record integer frames by their starting value, sample count and indexed XOR changes.
+
+    At an index without an event, replay repeats the previous sample. Every input
+    sample is inspected. `work_fraction` is the fraction of transitions emitting
+    an event, with zero for a single frame. The stride is metadata on each event.
+    """
     vals = [exact_int(f, "frame") for f in frames]
     if not vals:
         raise PRCTInputError("frames must be non-empty")
@@ -709,24 +714,21 @@ def continuous_delta_stream(frames: Sequence[int], *, stride_bits: int = 3) -> d
         routed_deltas.append({"index": idx, "delta": delta, "adaptive_stride": adaptive_stride})
         prev = curr
 
-    # Exact XOR reconstruction proving zero information loss despite skipping all static frames
-    reconstructed = [vals[0]]
-    delta_map = {d["index"]: d["delta"] for d in routed_deltas}
-    cur_val = vals[0]
-    for idx in range(1, len(vals)):
-        if idx in delta_map:
-            cur_val ^= delta_map[idx]
-        reconstructed.append(cur_val)
-
-    return {
+    packet = {
+        "initial_frame": vals[0],
         "frame_count": len(vals),
         "derived_mersenne_width": w,
         "routed_delta_count": len(routed_deltas),
         "skipped_static_frames": skipped_static,
         "work_fraction": Fraction(len(routed_deltas), max(1, len(vals) - 1)),
         "routed_deltas": tuple(routed_deltas),
-        "exact_roundtrip": reconstructed == vals,
     }
+    reconstructed = [packet["initial_frame"]]
+    changes = {event["index"]: event["delta"] for event in packet["routed_deltas"]}
+    for index in range(1, packet["frame_count"]):
+        reconstructed.append(reconstructed[-1] ^ changes.get(index, 0))
+    packet["exact_roundtrip"] = reconstructed == vals
+    return packet
 
 
 # =============================================================================
