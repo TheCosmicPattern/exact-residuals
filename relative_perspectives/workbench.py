@@ -2521,6 +2521,8 @@ def stream_table_audit(
                 if hdr is None:
                     return
                 cols_h = tuple(h.strip() or f"col_{i}" for i, h in enumerate(hdr))
+                if len(set(cols_h)) != len(cols_h):
+                    raise PRCTInputError("Table header has duplicate column names after normalization")
                 width = len(cols_h)
                 yield cols_h
                 for row in reader:
@@ -2560,8 +2562,9 @@ def stream_table_audit(
     col_colliding_rows: dict[int, int] = {j: 0 for j in col_tgt_map}
 
     n_rows = 0
-    for typed_vals in it:
-        if row_limit is not None and n_rows >= row_limit:
+    while row_limit is None or n_rows < row_limit:
+        typed_vals = next(it, None)
+        if typed_vals is None:
             break
         n_rows += 1
         t_key = typed_reading_key(typed_vals[tgt_idx])
@@ -2591,7 +2594,7 @@ def stream_table_audit(
     best_coll_rows = min(n_rows, col_colliding_rows[best_j]) if best_j is not None else 0
     clean_rows = n_rows - best_coll_rows
     if zero_coll_cols:
-        headline = f"Streamed {n_rows}x{n_cols} rows ({file_bytes}B): `{tgt}` determined cleanly by single key(s) {zero_coll_cols}."
+        headline = f"In {n_rows} streamed rows and {n_cols} columns, each of {zero_coll_cols} has one observed `{tgt}` per key value."
         pers = Persistence.CLOSED
     elif best_j is not None:
         headline = (
@@ -2624,7 +2627,7 @@ def stream_table_audit(
         kind="tabular_stream_audit", domain=domain,
         title="Streaming Relational Table Audit",
         headline=headline,
-        naive_trap="Loading multi-hundred-MB delimited files into memory fails cleanly avoidable single-pass functional/collision checks.",
+        naive_trap="A key that appears only once cannot exhibit conflicting targets. Further rows can change the result.",
         answer={
             "file_bytes": file_bytes,
             "rows_streamed": n_rows,
@@ -2634,7 +2637,7 @@ def stream_table_audit(
             "single_key_collisions": {cols[j]: len(col_colliding_keys[j]) for j in sorted(col_tgt_map)},
         },
         packet=pkt,
-        details={"cols": cols, "capped_columns": [cols[j] for j in range(n_cols) if col_capped[j]]},
+        details={"cols": cols, "max_rows": row_limit, "capped_columns": [cols[j] for j in range(n_cols) if col_capped[j]]},
     )
 
 

@@ -857,6 +857,23 @@ class TestRelativePerspectivesUnified(unittest.TestCase):
                 self.assertEqual(rp.cli_main(["weights", "--json", str(sf_p), str(sf_p)]), 0)
             self.assertEqual(len(json.loads(output.getvalue())), 2)
 
+    def test_streamed_table_scope(self) -> None:
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder) / "rows.jsonl"
+            source.write_text('{"k":0,"y":1}\n{"k":0,"y":2}\ninvalid JSON\n', encoding="utf-8")
+            for limit, keys in ((1, ["k"]), (2, [])):
+                result = stream_table_audit(source, max_rows=limit)
+                self.assertEqual(result["answer"]["zero_collision_single_keys"], keys)
+                self.assertEqual(result["answer"]["rows_streamed"], limit)
+            with self.assertRaises(json.JSONDecodeError):
+                stream_table_audit(source)
+            csv_path = Path(folder) / "rows.csv"
+            for header in ("k,y, y", ",col_0,y"):
+                csv_path.write_text(header + "\n0,1,0\n0,1,1\n", encoding="utf-8")
+                with self.assertRaisesRegex(rp.PRCTInputError, "duplicate column"):
+                    stream_table_audit(csv_path)
+
     def test_audit_regressions(self) -> None:
         import contextlib
         import io
