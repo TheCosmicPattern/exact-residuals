@@ -65,7 +65,9 @@ class Correspondence(unittest.TestCase):
         def interrupted(cmd, **options):
             calls.append(options["timeout"])
             if cmd[1] == "env":
-                raise subprocess.TimeoutExpired(cmd, options["timeout"], output=b"74 core theorems")
+                raise subprocess.TimeoutExpired(cmd, options["timeout"],
+                                                output="74 core theorems\nπ".encode("utf-8"),
+                                                stderr=b"pending\n\xe2")
             return subprocess.CompletedProcess(cmd, 0, "zero sorry", "")
         with patch.dict(os.environ, PRCT_LEAN_BUILD_SECONDS="540", PRCT_LEAN_EXE_SECONDS="12",
                         PRCT_LEAN_ENV_SECONDS="91.5"), patch("shutil.which",return_value="lake"), \
@@ -75,7 +77,8 @@ class Correspondence(unittest.TestCase):
         self.assertEqual(report["status"], "INCOMPLETE")
         self.assertFalse(report["all_exact"])
         self.assertEqual(len(report["finished"]),2)
-        self.assertIn("74 core",report["partial_stdout"])
+        self.assertEqual(report["partial_stdout"], "74 core theorems\nπ")
+        self.assertEqual(report["partial_stderr"], "pending\n\\xe2")
         from relative_perspectives.cli import _lean_evidence
         import re
 

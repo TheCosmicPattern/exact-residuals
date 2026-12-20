@@ -823,10 +823,15 @@ def _run_lean_verify() -> dict[str, Any]:
             result = subprocess.run([lake_bin, *stage], cwd=str(lean_dir), env=env,
                                     capture_output=True, text=True, timeout=budget)
         except subprocess.TimeoutExpired as exc:
+            def partial_text(stream):
+                # TimeoutExpired can contain bytes even with text=True. A timeout
+                # can also interrupt a UTF-8 character between its bytes.
+                return stream.decode("utf-8", errors="backslashreplace") if isinstance(stream, bytes) else stream or ""
+
             return {"status": "INCOMPLETE", "all_exact": False, "lean_dir": str(lean_dir),
                     "finished": timings, "interrupted": stage, "budget_seconds": budget,
                     "elapsed_seconds": time.monotonic()-start,
-                    "partial_stdout": str(exc.stdout or ""), "partial_stderr": str(exc.stderr or ""),
+                    "partial_stdout": partial_text(exc.stdout), "partial_stderr": partial_text(exc.stderr),
                     "verdict": f"{stage} interrupted. No final proof report."}
         timings.append({"stage":stage, "seconds":time.monotonic()-start,
                         "budget_seconds":budget, "returncode":result.returncode})
