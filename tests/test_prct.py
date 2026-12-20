@@ -245,6 +245,22 @@ class TestRelativePerspectivesUnified(unittest.TestCase):
         self.assertEqual({row["treat_rate"] for row in rates.values()}, {0, 1})
         self.assertTrue(all(row["n_treat"] == row["n_ctrl"] == 1 for row in rates.values()))
 
+    def test_missing_outcome_preserves_both_pooled_endpoints(self) -> None:
+        rows = [{"x": x, "y": y, "z": "s"} for x, y in [(1, 1), (1, None), (0, 0), (0, "NA")]]
+        for grouping in (None, (), "z"):
+            with self.assertRaisesRegex(rp.PRCTInputError, "pooled gap ranges from 0 to 1"):
+                causal_effect(rows, "x", "y", grouping, outcome_val=1)
+        gaps = set()
+        for a in (0, 1):
+            for b in (0, 1):
+                complete = [dict(row) for row in rows]
+                complete[1]["y"], complete[3]["y"] = a, b
+                gaps.add(causal_effect(complete, "x", "y", "z", outcome_val=1)["details"]["best"]["do_diff"])
+        self.assertEqual(gaps, {0, Fraction(1, 2), 1})
+        other = [{"x": 2, "y": None, "z": "s"}] + complete
+        report = causal_effect(other, "x", "y", "z", treat_val=1, control_val=0, outcome_val=1)
+        self.assertEqual(report["details"]["best"]["rows_used"], 4)
+
     def test_larger_shift_in_same_direction_does_not_hide_a_reversal(self) -> None:
         rows = []
         for dept, x, successes, failures in [(0, 1, 24, 6), (0, 0, 9, 1),

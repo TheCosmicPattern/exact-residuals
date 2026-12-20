@@ -1022,6 +1022,8 @@ def causal_effect(
     adjustments, reversals take precedence, then the absolute change in the gap.
     All supported comparisons are available in details["scanned_confounders"].
     With no supported adjustment the result reports the pooled comparison alone.
+    Missing outcomes in either selected group leave the pooled gap undetermined.
+    The input error reports its attainable endpoints with both group sizes retained.
     Interpreting a standardized contrast as an intervention requires a justified adjustment set.
     """
     df_rows = _coerce_external_dataframe(source)
@@ -1038,14 +1040,36 @@ def causal_effect(
 
     row_dicts = [{scene.cols[j]: row[j] for j in range(scene.n_cols)} for row in scene.rows]
     t_vals = [r[treatment] for r in row_dicts]
-    y_vals = [r[outcome] for r in row_dicts]
     tv, cv = _pick_binary_or_first_two(t_vals, treat_val, control_val)
+    groups = {typed_reading_key(tv): [], typed_reading_key(cv): []}
+    y_vals = []
+    for row in row_dicts:
+        group = typed_reading_key(row[treatment])
+        if group in groups:
+            groups[group].append(row[outcome])
+            y_vals.append(row[outcome])
     ov = outcome_val
     if ov is None:
         try:
             ov = _pick_binary_or_first_two(y_vals)[0]
         except PRCTInputError as exc:
-            raise PRCTInputError("specify outcome_val for a column with fewer than two observed outcome levels") from exc
+            raise PRCTInputError("specify outcome_val (--outcome-value) with fewer than two observed outcome levels in the selected groups") from exc
+
+    if isinstance(ov, tuple) and ov[:1] == ("null",):
+        raise PRCTInputError("select an observed outcome value instead of a missing-data marker")
+
+    # An unobserved outcome can match the chosen event or miss it. Keep it
+    # in its group's denominator and show the attainable pooled endpoints.
+    if any(isinstance(v, tuple) and v[:1] == ("null",) for v in y_vals):
+        event_key = typed_reading_key(ov)
+        intervals = []
+        for values in groups.values():
+            missing = sum(isinstance(v, tuple) and v[:1] == ("null",) for v in values)
+            matches = sum(typed_reading_key(v) == event_key for v in values)
+            intervals.append((Fraction(matches, len(values)), Fraction(matches + missing, len(values))))
+        (t_lo, t_hi), (c_lo, c_hi) = intervals
+        raise PRCTInputError(f"unobserved outcomes in the selected groups: pooled gap ranges "
+                             f"from {t_lo - c_hi} to {t_hi - c_lo} across their completions")
 
     candidates: list[tuple[str, ...]] = []
     if confounders is not None:
