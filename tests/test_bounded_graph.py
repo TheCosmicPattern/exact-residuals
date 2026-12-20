@@ -1,0 +1,96 @@
+"""Independent witnesses for exact bounded graph diagnosis and calibration."""
+from fractions import Fraction as F
+from itertools import combinations, product
+import json
+import subprocess
+import sys
+import unittest
+
+import exact_residuals as er
+
+DIAMOND = [(0, 1, 3), (1, 3, 7), (0, 2, 7), (2, 3, 8), (1, 2, 4)]
+
+
+class BoundedGraphTests(unittest.TestCase):
+    def test_probe_and_return(self):
+        report = er.bounded_graph_faults(4, DIAMOND, noise="1/5")
+        self.assertEqual(report["forced_faults"], ())
+        self.assertEqual(report["best_probe"], {
+            "pair": (1, 3), "error_below": F(11, 5),
+            "by_case": ((F(58, 5), F(62, 5)), (F(34, 5), F(36, 5))),
+        })
+        for y, r, forced in [(7, 2, (3,)), (12, 2, (1,)), ("47/5", "11/5", ()),
+                             ("47/5", "219/100", None)]:
+            got = er.bounded_graph_faults(4, DIAMOND, noise="1/5", trusted=[(1, 3, y, r)])
+            self.assertEqual(got["forced_faults"], forced)
+
+    def test_k4_sharp_threshold(self):
+        # Two worlds: phi = (0,0,0,0) and (0,4,2,2). Both explain the
+        # observations to within one, except for a +6 fault in the first.
+        for eps in (F(1, 20), F(1, 5), F(1)):
+            for j in range(6):
+                pairs = list(combinations(range(4), 2))
+                u, v = pairs[j]
+                alt = [2, 2, 2, 2]
+                alt[u], alt[v] = 0, 4
+                for delta in (0, F(1, 1000)):
+                    data = [(a, b, (5 + delta if i == j else F(alt[b] - alt[a], 2)) * eps)
+                            for i, (a, b) in enumerate(pairs)]
+                    out = er.bounded_graph_faults(4, data, noise=eps)
+                    self.assertEqual(out["forced_faults"], (j,) if delta else ())
+                    if not delta:
+                        self.assertEqual(out["cases"][0]["excluded"], ())
+
+    def test_exhaustive_triangle_against_integer_grid(self):
+        # Every surviving tree has path length <= 2. Integer difference
+        # bounds attain their extrema at integer potentials in [-6, 6].
+        pairs = [(0, 1), (1, 2), (0, 2)]
+        for ys in product(range(-2, 3), repeat=3):
+            edges = [(u, v, y) for (u, v), y in zip(pairs, ys)]
+            result = er.bounded_graph_faults(3, edges, noise=1)
+            oracle = {}
+            for skip in ((), (0,), (1,), (2,)):
+                worlds = [(0, x, z) for x, z in product(range(-6, 7), repeat=2)
+                          if all(i in skip or abs((x, z-x, z)[i] - y) <= 1
+                                 for i, y in enumerate(ys))]
+                if worlds:
+                    oracle[skip] = tuple((min(col), max(col)) for col in zip(*worlds))
+            self.assertEqual({c["excluded"]: c["relative_to_zero"] for c in result["cases"]}, oracle)
+            self.assertIsNone(result["best_probe"])
+
+    def test_parallel_free_and_infeasible(self):
+        self.assertEqual(er.bounded_graph_faults(2, [(0, 1, 1)], noise=0)["cases"][1]
+                         ["relative_to_zero"], ((0, 0), None))
+        conflict = [(0, 1, 1), (1, 0, -4)]
+        self.assertIsNone(er.bounded_graph_faults(2, conflict, noise=1, max_faults=0)["forced_faults"])
+        self.assertEqual(er.bounded_graph_faults(2, conflict, noise=1)["best_probe"]["error_below"], F(1, 2))
+        self.assertEqual(er.bounded_graph_faults(1, [(0, 0, 2)], noise=1)["forced_faults"], (0,))
+        # A consistent pair still permits either deletion under a larger budget.
+        redundant = er.bounded_graph_faults(2, [(0, 1, 0), (0, 1, 1)], noise=1)
+        self.assertEqual(len(redundant["cases"]), 3)
+        self.assertIsNone(redundant["best_probe"])
+        for invalid in (True, 0.2, -1, "1/0"):
+            with self.assertRaises(er.PRCTInputError):
+                er.bounded_graph_faults(4, DIAMOND, noise=invalid)
+
+    def test_independent_readings_share_one_repair(self):
+        def forced(*checks):
+            return er.bounded_graph_faults(4, DIAMOND, noise="1/5", trusted=checks)["forced_faults"]
+
+        low = (1, 3, 7, 2)
+        high = (1, 3, 12, 2)
+        self.assertEqual(forced(low), (3,))
+        self.assertEqual(forced(high), (1,))
+        self.assertIsNone(forced(low, high))
+        self.assertEqual(forced(low, (3, 1, -7, 2)), (3,))
+        exact = er.bounded_graph_faults(4, DIAMOND, noise=0)
+        self.assertEqual([case["relative_to_zero"][3] for case in exact["cases"]],
+                         [(F(15), F(15)), (F(10), F(10))])
+
+    def test_cli(self):
+        out = subprocess.check_output([
+            sys.executable, "-B", "-O", "-m", "exact_residuals", "holonomy-mesh",
+            "--edges", json.dumps(DIAMOND), "--max-faults", "1", "--noise", "1/5",
+            "--trusted", "[[1,3,7,2]]",
+        ])
+        self.assertEqual(json.loads(out)["bounded_faults"]["forced_faults"], [3])

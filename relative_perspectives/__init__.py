@@ -67,6 +67,7 @@ if TYPE_CHECKING:
         hodge_helmholtz_graph_solve,
         invert_base_shear_eq75,
         nonabelian_graph_holonomy,
+        bounded_graph_faults,
         sparse_cographic_fault_decode,
         thiele_rational_aha,
     )
@@ -233,6 +234,7 @@ _LAZY_SYMBOLS: dict[str, tuple[str, str]] = {
     "hodge_helmholtz_graph_solve": ("geometry", "hodge_helmholtz_graph_solve"),
     "invert_base_shear_eq75": ("geometry", "invert_base_shear_eq75"),
     "nonabelian_graph_holonomy": ("geometry", "nonabelian_graph_holonomy"),
+    "bounded_graph_faults": ("geometry", "bounded_graph_faults"),
     "sparse_cographic_fault_decode": ("geometry", "sparse_cographic_fault_decode"),
     "thiele_rational_aha": ("geometry", "thiele_rational_aha"),
     # one
@@ -360,6 +362,7 @@ __all__ = [
     "scope_enlargement_audit",
     "audit_and_repair_views",
     "hodge_helmholtz_graph_solve",
+    "bounded_graph_faults",
     "sparse_cographic_fault_decode",
     "thiele_rational_aha",
     "invert_base_shear_eq75",

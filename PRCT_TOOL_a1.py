@@ -131,6 +131,7 @@ __all__ = [
     "check_topography_necessity",
     "audit_anti_topography_principle",
     "hodge_helmholtz_graph_solve",
+    "bounded_graph_faults",
     "sparse_cographic_fault_decode",
     "functional_carry_solve",
     "cayley_so3_rational",

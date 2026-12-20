@@ -306,6 +306,100 @@ def _stoer_wagner_component_min_cut(vertices: Sequence[int], edges_uv: Sequence[
     return best
 
 
+def bounded_graph_faults(
+    num_vertices: int,
+    edges: Sequence[tuple[int, int, Any]],
+    *,
+    noise: Any,
+    max_faults: int = 1,
+    trusted: Sequence[tuple[int, int, Any, Any]] = (),
+) -> dict[str, Any]:
+    """Enumerate compatible exclusions and plan one independent calibration.
+
+    Each retained (u, v, y) constrains phi[v] - phi[u] to y +/- noise.
+    Trusted (u, v, y, radius) checks cannot be dropped. All inputs are exact.
+    Each case gives sharp vertex intervals relative to 0, or None if free.
+    Cases can overlap. An excluded edge need not actually be bad. Probe
+    error must be strictly below the reported bound to separate every case.
+    Intended for small graphs. Cost is cubic in vertices per exclusion set,
+    plus sorting the feasible projections per vertex pair.
+    """
+    n = positive_int(num_vertices, "num_vertices")
+    k = exact_int(max_faults, "max_faults")
+    eps = exact_rational(noise, "noise")
+    m = len(edges)
+    if not m or k < 0 or eps < 0:
+        raise PRCTInputError("need edges, max_faults >= 0 and noise >= 0")
+
+    def constraint(u, v, y, radius):
+        u, v = exact_int(u, "u"), exact_int(v, "v")
+        r = exact_rational(radius, "radius")
+        if not (0 <= u < n and 0 <= v < n) or r < 0:
+            raise PRCTInputError("invalid vertex or negative radius")
+        return u, v, exact_rational(y, "reading"), r
+
+    rows = [constraint(*edge, eps) for edge in edges]
+    fixed = [constraint(*check) for check in trusted]
+
+    def distances(skip):
+        # d[u][v] bounds phi[v] - phi[u]. None is positive infinity.
+        d = [[None] * n for _ in range(n)]
+        for i in range(n):
+            d[i][i] = Fraction(0)
+        for i, (u, v, y, r) in enumerate(rows + fixed):
+            if i in skip:
+                continue
+            for a, b, upper in ((u, v, y + r), (v, u, r - y)):
+                if d[a][b] is None or upper < d[a][b]:
+                    d[a][b] = upper
+        for h in range(n):
+            for a in range(n):
+                if d[a][h] is None:
+                    continue
+                for b in range(n):
+                    if d[h][b] is None:
+                        continue
+                    via = d[a][h] + d[h][b]
+                    if d[a][b] is None or via < d[a][b]:
+                        d[a][b] = via
+                if d[a][a] < 0:
+                    return None
+        return d
+
+    def interval(d, u, v):
+        return None if d[u][v] is None else (-d[v][u], d[u][v])
+
+    cases, matrices = [], []
+    for size in range(min(k, m) + 1):
+        for drop in combinations(range(m), size):
+            d = distances(set(drop))
+            if d is not None:
+                cases.append({"excluded": drop, "relative_to_zero": tuple(
+                    interval(d, 0, v) for v in range(n)
+                )})
+                matrices.append(d)
+
+    mandatory = None
+    if cases:
+        forced = set(cases[0]["excluded"])
+        for case in cases[1:]:
+            forced.intersection_update(case["excluded"])
+        mandatory = tuple(sorted(forced))
+
+    # A feasible strict subset and its superset necessarily overlap.
+    best = None
+    if len(cases) > 1 and len(cases[0]["excluded"]) == min(k, m):
+        for u, v in combinations(range(n), 2):
+            bands = [interval(d, u, v) for d in matrices]
+            if None in bands:
+                continue
+            ordered = sorted(bands)
+            gap = min(b[0] - a[1] for a, b in zip(ordered, ordered[1:]))
+            if gap > 0 and (best is None or gap > 2 * best["error_below"]):
+                best = {"pair": (u, v), "error_below": gap / 2, "by_case": tuple(bands)}
+    return {"cases": cases, "forced_faults": mandatory, "best_probe": best}
+
+
 def sparse_cographic_fault_decode(
     num_vertices: int,
     edges: Sequence[tuple[int, int, Any]],
@@ -5217,4 +5311,4 @@ def verify_shear_zero_gamma_bridge(
     }
 
 
-__all__ = ['RECIPROCAL_DET_D_6', 'RECIPROCAL_INV_B_6', 'RECIPROCAL_READER_6', '_stoer_wagner_component_min_cut', 'affine_1d_matrix_q', 'analyze_flat_view_stretch', 'analyze_timing_and_jitter_differentials', 'audit_continuous_lag_and_chiral_jitter', 'audit_cyclic_tomography_mask', 'audit_floor_quotient_blind_trichotomy_eq74', 'audit_spectral_seam_thiele_discriminant', 'audit_strict_nonsymmetry_and_aoe', 'base_shear_circulation_and_divisor_inverse', 'cayley_so3_inverse_gibbs', 'cayley_so3_rational', 'check_three_landmark_blind_ring', 'collatz_complement_and_equipoise_check', 'collatz_visual_spatial_scene', 'compute_cauchy_binet_hankel', 'compute_moving_anchor_weight_kernel', 'compute_neighbor_gap_equipoise', 'decompose_jitter_vs_drift_and_carry', 'dirichlet_greens_carry_kernel', 'functional_carry_solve', 'hodge_helmholtz_graph_solve', 'homogeneous_power_aha', 'invert_2jet_curved_chart_and_contacts', 'invert_base_shear_eq75', 'jacobi_bond_flux_sexton', 'moments_to_jacobi_chain', 'multilinear_boolean_cube_polarization', 'nonabelian_graph_holonomy', 'noncommutative_operator_cube', 'observe_8lane_integer_ticks', 'projective_mobius_aha', 'purify_direct_contacts_and_non_curvature', 'quotient_interval_reconstruct', 'reciprocal_142857_deconvolve', 'reconstruct_pair_field_triangle_free', 'retime_8lane_untime_window', 'section_cocycle', 'sectioned_mod_return', 'sparse_cographic_fault_decode', 'spectral_sturm_pade_thiele_bridge', 'stabilize_delayed_feedback_not_flush', 'stationary_lyapunov_mutual_availability', 'suffix_sum_signed_return', 'thiele_rational_aha', 'trace_unfrozen_modulus_family', 'translate8_bits', 'translated_block_quotient_sums', 'tropical_minplus_crease_roots', 'upper_cut_interval_return', 'verify_continuous_seam_and_hankel_substance_relation', 'verify_nine_harmonic_perspective_laws', 'verify_shear_zero_gamma_bridge', 'visual_spatial_qec_scene']
+__all__ = ['RECIPROCAL_DET_D_6', 'RECIPROCAL_INV_B_6', 'RECIPROCAL_READER_6', '_stoer_wagner_component_min_cut', 'affine_1d_matrix_q', 'analyze_flat_view_stretch', 'analyze_timing_and_jitter_differentials', 'audit_continuous_lag_and_chiral_jitter', 'audit_cyclic_tomography_mask', 'audit_floor_quotient_blind_trichotomy_eq74', 'audit_spectral_seam_thiele_discriminant', 'audit_strict_nonsymmetry_and_aoe', 'base_shear_circulation_and_divisor_inverse', 'cayley_so3_inverse_gibbs', 'cayley_so3_rational', 'check_three_landmark_blind_ring', 'collatz_complement_and_equipoise_check', 'collatz_visual_spatial_scene', 'compute_cauchy_binet_hankel', 'compute_moving_anchor_weight_kernel', 'compute_neighbor_gap_equipoise', 'decompose_jitter_vs_drift_and_carry', 'dirichlet_greens_carry_kernel', 'functional_carry_solve', 'hodge_helmholtz_graph_solve', 'homogeneous_power_aha', 'invert_2jet_curved_chart_and_contacts', 'invert_base_shear_eq75', 'jacobi_bond_flux_sexton', 'moments_to_jacobi_chain', 'multilinear_boolean_cube_polarization', 'nonabelian_graph_holonomy', 'noncommutative_operator_cube', 'observe_8lane_integer_ticks', 'projective_mobius_aha', 'purify_direct_contacts_and_non_curvature', 'quotient_interval_reconstruct', 'reciprocal_142857_deconvolve', 'reconstruct_pair_field_triangle_free', 'retime_8lane_untime_window', 'section_cocycle', 'sectioned_mod_return', 'bounded_graph_faults', 'sparse_cographic_fault_decode', 'spectral_sturm_pade_thiele_bridge', 'stabilize_delayed_feedback_not_flush', 'stationary_lyapunov_mutual_availability', 'suffix_sum_signed_return', 'thiele_rational_aha', 'trace_unfrozen_modulus_family', 'translate8_bits', 'translated_block_quotient_sums', 'tropical_minplus_crease_roots', 'upper_cut_interval_return', 'verify_continuous_seam_and_hankel_substance_relation', 'verify_nine_harmonic_perspective_laws', 'verify_shear_zero_gamma_bridge', 'visual_spatial_qec_scene']

@@ -17,6 +17,7 @@ if str(ROOT) not in sys.path:
 
 from exact_residuals import (  # noqa: E402
     audit_carrier_bias,
+    bounded_graph_faults,
     causal_effect,
     check_interval,
     inspect,
@@ -60,6 +61,9 @@ def main() -> int:
     print("   Least-squares fit:", _fmt(gr["answer"]["l2_smeared_potential"]))
     for repair in gr["answer"]["minimum_repairs"]:
         print("   Possible repair  :", list(repair["fault_edges"]), "with nodes", _fmt(repair["zero_smear_potential"]))
+    checked = bounded_graph_faults(4, edges, noise="1/5", trusted=[(1, 3, 7, 2)])
+    print("   Independent rise 7 ± 2 from 1 to 3, healthy-edge error ≤ 1/5:")
+    print("   Edge requiring correction (zero-based):", list(checked["forced_faults"]))
 
     # 4. Naive [7,4,3] Hamming quantization breaks across BF16 power-of-two boundary
     bias = audit_carrier_bias()

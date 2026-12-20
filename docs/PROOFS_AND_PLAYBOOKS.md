@@ -420,6 +420,47 @@ $$b_t = Y_t \oplus \mathbf{1}\bigl[\operatorname{syn}_4(Y_{t-1}) \neq 0\bigr]\, 
 
 *Failing twin:* Least-squares Hodge projection on a 4-node diamond with a single `+5` fault smears `(0, 3, 7, 10)` into `(0, 29/8, 51/8, 25/2)`; curl-only checks miss `(11, -9, 2)` under bounds `[1, 1, 2]`. (*Verified:* `hodge_helmholtz_graph_solve`, `sparse_cographic_fault_decode` — Suites `19, 39, 59`.)
 
+#### Which reading would settle the tie?
+
+The five readings in [the example](../examples/catch_four_lies.py) give two possible values for vertex 3. Taking edge 1 out gives 15. Taking edge 3 out gives 10. Both restore every cycle. Even a perfect check of the repaired cycles cannot tell them apart.
+
+Allow each healthy reading to be off by at most `1/5`, and at most one edge to be arbitrary. An **independent** measurement of the difference from vertex 1 to vertex 3 now has two possible ranges before instrument error.
+
+| Edge excluded (zero-based) | True difference | How to obtain it |
+| --- | --- | --- |
+| 1 | `[58/5, 62/5]` | Add the readings along `1 → 2 → 3`, each accurate to `1/5` |
+| 3 | `[34/5, 36/5]` | Use the retained direct reading `7` |
+
+Why are these the *whole* ranges? The two paths from 0 to 3 disagree by 5. Four healthy edges could explain at most `4/5`, so the faulty edge is on one of these paths. Now start at 1. The direct climb is 7 and the climb via 2 is `4 + 8 = 12`. Three healthy edges could explain at most `3/5` of this second discrepancy. The single fault must belong to both sets of edges. Only edges 1 and 3 do.
+
+Write the intermediate potentials as 3 and `7 + t`, with `−1/5 ≤ t ≤ 1/5`. The connecting difference `4 + t` stays admissible. Exclude edge 1 and let the rise from the second intermediate point be `8 + u` with the same error bound on u. The first rise to the destination is then `12 + t + u`. This realizes every point of the first interval. Exclude edge 3 instead and choose the direct rise `7 + u` with t zero. This realizes the entire second interval. The exact case is the [diamond in the E3 letter](https://github.com/TheCosmicPattern/notes/blob/main/tex/E3_Cographic_Holonomy_SLAM_Letter.tex).
+
+The gap is `22/5`. An instrument with absolute error **below `11/5`** always separates the two cases. At equality, a reading of `47/5` fits both. At the same reading with error `219/100`, neither interval is reachable. That rejects the joint assumptions. It does not pick a fault. Reading `7 ± 2` forces edge 3. Reusing the original suspect measurement as an independent check would invalidate this inference.
+
+```python
+from exact_residuals import bounded_graph_faults
+
+edges = [(0,1,3), (1,3,7), (0,2,7), (2,3,8), (1,2,4)]
+print(bounded_graph_faults(4, edges, noise="1/5")["best_probe"])
+checked = bounded_graph_faults(4, edges, noise="1/5", trusted=[(1,3,7,2)])
+print(checked["forced_faults"])  # (3,)
+```
+
+Use integers, fractions or exact ratio strings. The Python default is one fault. On the existing CLI specify the budget explicitly (`holonomy-mesh` defaults to two).
+
+The healthy-edge bound and the independent instrument’s radius describe different measurements. Use `--noise 0` when the healthy edges are exact. With healthy-edge error `1/5`, independent readings `7 ± 2` and `12 ± 2` each fit a repair, but they fit different repairs. Supplying both for the same vertex difference leaves no compatible repair. Reversing the first reading to `−7 ± 2` from 3 to 1 leaves its conclusion unchanged.
+
+```bash
+python3 -B -m exact_residuals holonomy-mesh --edges '[[0,1,3],[1,3,7],[0,2,7],[2,3,8],[1,2,4]]' --max-faults 1 --noise 1/5 --trusted '[[1,3,7,2]]'
+```
+
+**Why this is exact.** For every set of up to $k$ excluded edge indices, retain the other readings and every trusted check. A reading $y$ of $x_v-x_u$ with radius $r$ gives arcs $u\to v$ of cost $y+r$ and $v\to u$ of cost $r-y$. Adding inequalities along paths bounds the difference by the shortest path distance $d(u,v)$. A negative cycle contradicts the inequalities. Otherwise distances from any root give feasible potentials in its component by the triangle inequality. Choosing each endpoint in turn as root attains both ends of $[-d(v,u),d(u,v)]$. Convexity fills the interval. Disconnected components translate independently.
+
+- `cases` lists every feasible exclusion set, including supersets. Each gives sharp marginal intervals relative to vertex 0. `None` means unbounded. Endpoints from different coordinates need not be jointly attainable. Keep separate cases to preserve gaps.
+- `forced_faults` intersects the sets. A reading violated in every feasible world must be excluded in all of them. Conversely, any excluded reading that could be satisfied could be put back, producing a smaller feasible set. An empty tuple means no edge is forced. `None` means no feasible world.
+- `best_probe` compares all unordered vertex pairs. Sort the cases' projected intervals and take the smallest adjacent gap. The largest positive such gap, divided by two, is the **strict** error limit for a single trusted difference to distinguish all exclusion sets. Its `by_case` entries follow `cases` order. Overlap prevents a guarantee. In particular, a feasible set with unused budget also has a feasible superset. `None` means a single pair reading is unnecessary or cannot guarantee full separation. Partial questions can still be decidable.
+- Each of $N=\sum_{i=0}^{\min(k,m)}\binom{m}{i}$ exclusions takes $O(n^3+m+t)$ operations for $n$ vertices, $m$ original and $t$ trusted readings. For $F$ feasible sets, probe selection takes $O(n^2 F\log(F+1))$ operations and the stored distance matrices use $O(Fn^2)$ space in addition to inputs and outputs. Use this exact reference on small graphs.
+
 ---
 
 ### Theorem III.4 — Unit-Disk Coprime Full Rank, `142857` Reciprocal Deconvolution & Unimodular Suffix Inversion

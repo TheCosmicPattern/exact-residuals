@@ -265,6 +265,7 @@ def _load_legacy_cli_globals() -> None:
         retime_8lane_untime_window,
         section_cocycle,
         sectioned_mod_return,
+        bounded_graph_faults,
         sparse_cographic_fault_decode,
         spectral_sturm_pade_thiele_bridge,
         stabilize_delayed_feedback_not_flush,
@@ -402,6 +403,16 @@ def _format_summary(cmd: Optional[str], data: Any) -> str:
                     f"  unique repair: edges={top_h.get('fault_edges')} values={top_h.get('fault_values')} "
                     f"repaired_phi={top_h.get('potential_phi')}"
                 )
+        if "bounded_faults" in data:
+            bounded = data["bounded_faults"]
+            lines.append(f"  compatible exclusions: {[case['excluded'] for case in bounded['cases']]}")
+            if bounded["forced_faults"] is None:
+                lines.append("  no repair fits all readings within the stated bounds")
+            else:
+                lines.append(f"  required exclusions: {bounded['forced_faults']}")
+                if bounded["best_probe"] is not None:
+                    probe = bounded["best_probe"]
+                    lines.append(f"  independent measurement: {probe['pair']}, error strictly below {probe['error_below']}")
         fc = data.get("functional_carry")
         if isinstance(fc, dict):
             lines.append(f"  carry solve  : {fc.get('status', 'ok')} sol={fc.get('solution', fc.get('x'))}")
@@ -1153,6 +1164,8 @@ def build_parser(*, show_all: bool = False) -> argparse.ArgumentParser:
     s_hm.add_argument("--edge-bounds", default=None, help="Optional comma-separated or JSON list of physical edge length/latency bounds L_e")
     s_hm.add_argument("--locate-faults", action="store_true", help="Run zero-smear sparse cographic cut-distance fault decoder")
     s_hm.add_argument("--max-faults", type=int, default=2)
+    s_hm.add_argument("--noise", help="Exact absolute error bound per retained reading (integer or p/q)")
+    s_hm.add_argument("--trusted", help="JSON list of independent [u,v,reading,radius] checks for --noise")
     s_hm.add_argument("--tau", default=None, help="Comma-separated functional carry targets")
     s_hm.add_argument("--multipliers", default=None)
     s_hm.add_argument("--defects", default=None)
@@ -1427,7 +1440,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             "-t", "--treatment", "-o", "--outcome", "-c", "--confounder",
             "--cleave-step", "--max-faults", "--m", "--b", "--h-shear",
             "--t-block", "--y-sheared", "--y-obs", "--f-circ", "--class-totals",
-            "--turn-y", "--bounds", "--edge-bounds", "--multipliers", "--defects",
+            "--turn-y", "--bounds", "--edge-bounds", "--noise", "--trusted", "--multipliers", "--defects",
             "--ticks", "--period", "--jitter-bound", "--work-counts", "--arrivals8",
             "--expected8", "--periods8", "--arrivals8-ticks", "--expected8-ticks",
             "--epoch-id", "--last-epoch-id", "--mod10",
@@ -1993,10 +2006,22 @@ def _dispatch_cli(parser: argparse.ArgumentParser, args: argparse.Namespace, *, 
 
     if args.cmd == "holonomy-mesh":
         out_hm: dict[str, Any] = {}
+        if args.trusted is not None and args.noise is None:
+            raise PRCTInputError("--trusted requires --noise")
+        if args.noise is not None and args.edges is None:
+            raise PRCTInputError("--noise requires --edges")
         if args.edges is not None:
             edges_raw = _load_json_or_inline(args.edges)
-            edges = [(int(u), int(v), w) for u, v, w in edges_raw]
-            nv = args.num_vertices or (1 + max(max(u, v) for u, v, _ in edges))
+            if not edges_raw:
+                raise PRCTInputError("edges must be nonempty")
+            vertex = exact_int if args.noise is not None else int
+            edges = [(vertex(u), vertex(v), w) for u, v, w in edges_raw]
+            nv = args.num_vertices if args.num_vertices is not None else 1 + max(max(u, v) for u, v, _ in edges)
+            if args.noise is not None:
+                out_hm["bounded_faults"] = bounded_graph_faults(
+                    nv, edges, noise=args.noise, max_faults=args.max_faults,
+                    trusted=_load_json_or_inline(args.trusted) if args.trusted is not None else (),
+                )
             eb_vals = None
             if args.edge_bounds is not None:
                 eb_s = args.edge_bounds.strip()
