@@ -11,7 +11,7 @@ Operator placements in the ledger 2^L * v = 3^k * v + C (Operators atlas OP_02..
   %  (OP_08)  residue class x mod 2^k (block determinant) ; kernel = dropped winding x // 2^k
   &  (OP_06)  carry fiber in x+y (the 2*(x&y) term) ; bit overlap of 2^e - 1 runs
   ^  (OP_07)  carry-free sum (x^y) ; equals NOT_m on residues iff m = 2^k
-  !  (OP_09)  carrier-relative complement NOT(x) = -1 - x ; mod NOT field; commutes with odd step iff q = 1
+  !  (OP_09)  carrier-relative complement NOT(x) = -1 - x ; mod NOT field; commutes with the affine formula on Z iff q = 1
 
 Identities verified:
   - D1 (+ dissolved, OP_03): x + y == (x ^ y) + 2*(x & y) == (x | y) + (x & y)
@@ -20,9 +20,9 @@ Identities verified:
   - D4 / D4b (uniqueness of 3x+1): 3*NOT(x) + q == NOT(3x+q) + 2*(q - 1) identically over Z[x, q]
   - D5 / D5b (corollary sign conjugation, OP_02): F_{3,1}(-x) == -F_{3,-1}(x), matching negative/positive cycle minima
   - D6 (Euclidean block/winding split, OP_08): x == (x // m)*m + (x % m)
-  - CT (adversarial failing twin): odd step commutes with NOT for all q is REJECTED (only q=1)
+  - CT (adversarial failing twin): odd step commutes with NOT for all q is REJECTED (only q=1 on Z)
 
-These identities are pieces of the conjecture's nonsymmetric closure: the odd step commutes with NOT only at q = 1 (D4),
+These identities are pieces of the conjecture's nonsymmetric closure: the affine formula commutes with NOT on Z only at q = 1 (D4),
 and sign reversal carries the cycles of 3x - 1 onto the negative face of 3x + 1 (D5, D5b). The closure itself is stated at
 the positivity cut n = 0 in the paper of the collatz repository (When Remainders Are Retained, concluding section).
 """
@@ -56,7 +56,7 @@ def run_collatz_dissolution_checks() -> dict[str, object]:
             raise AssertionError(f"{tag} failed: {msg}")
         passed += 1
 
-    core = dissolve_collatz_operators(modulus=24, q_values=(1, 3, 5, 7))
+    core = dissolve_collatz_operators(modulus=24, q_values=(1, 3, 5, 7, 13))
 
     # D1: + dissolved into ^ and &: x+y = (x^y) + 2(x&y) = (x|y) + (x&y), on 2,000 seeded pairs below 2^20
     rng = random.Random(20261126)
@@ -142,8 +142,10 @@ def run_collatz_dissolution_checks() -> dict[str, object]:
         "CT",
         (not commute_all)
         and core["failing_twin_q3_breaks_commutativity"]
-        and [c["q"] for c in checks_q if c["commutes_on_z"]] == [1],
-        "Control CT: commuting for all q rejected; of q=1,3,5,7 only q=1 commutes (q=3 leaves +4)",
+        and [c["q"] for c in checks_q if c["commutes_on_z"]] == [1]
+        and [c["q"] for c in checks_q if c["commutes_mod_m"]] == [1, 13]
+        and checks_q[-1]["commutator_residual"] == 24,
+        "Among 1,3,5,7,13 only 1 commutes on Z. Modulo 24 both 1 and 13 commute. Offset 3 leaves +4.",
     )
 
     l27 = collatz_shortcut_ledger(27, q=1, max_steps=160)

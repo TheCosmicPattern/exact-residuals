@@ -3204,8 +3204,8 @@ def _inspect_impl(
     if target == "collatz":
         if close:
             return _report_from_closure("collatz", close=True, threshold=threshold, domain=domain)
-        col = dissolve_collatz_operators(modulus=24)
-        headline = "Collatz steps dissolve into bitwise parity XOR + arithmetic AND carry; q=1 commutes uniquely while q!=1 diverges by 2(q-1)."
+        col = dissolve_collatz_operators(modulus=24, q_values=(1, 3, 5, 13))
+        headline = "The affine formula and complement commute at q=1 over the integers. Modulo 24 the offset q=13 also commutes: its integer difference is 24."
         pkt = ObservationPacket(
             whole=4, view_for=0, lift_aft=4, residual_un=0,
             carrier_kind=CarrierKind.MIXED, persistence=Persistence.CLOSED,

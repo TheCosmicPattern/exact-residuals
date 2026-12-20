@@ -4529,7 +4529,8 @@ def dissolve_collatz_operators(modulus: int = 24, q_values: Sequence[int] = (1, 
     Verifies identically across arbitrary x in exact bivariate Z[x, q]:
       3 * (-1 - x) + q  -  (-1 - (3 * x + q))  ==  2 * (q - 1)
     So q=1 is the unique odd constant making `3*NOT + q` commute identically with `NOT(3x + q)`,
-    whereas q != 1 breaks commutativity by the exact constant residual 2*(q - 1).
+    whereas q != 1 breaks integer commutativity by 2*(q - 1).
+    Modulo m the two orders agree whenever m divides that difference.
     """
     m = positive_int(modulus, "modulus")
     qs = [exact_int(qv, "q") for qv in q_values]
@@ -4598,6 +4599,8 @@ def dissolve_collatz_operators(modulus: int = 24, q_values: Sequence[int] = (1, 
             "q": q_i,
             "commutator_residual": expected_res,
             "commutes_on_z": expected_res == 0,
+            "residual_mod_m": expected_res % m,
+            "commutes_mod_m": expected_res % m == 0,
             "integer_exact": integer_exact,
             "mod_exact": mod_exact,
         })
@@ -4611,7 +4614,7 @@ def dissolve_collatz_operators(modulus: int = 24, q_values: Sequence[int] = (1, 
         "^": {"atlas": "OP_07", "role": "bitwise_complement", "place": "the carry-free sum x ^ y; equals NOT_m on residues only when m = 2^k", "dissolution": "equals NOT_m iff m = 2^k"},
         "-": {"atlas": "OP_02", "role": "reflection_complement", "place": "correlary negation x -> -x: F_{3,1}(-x) = -F_{3,-1}(x)", "dissolution": "NOT_m(x) = (-1 - x) mod m"},
         "%": {"atlas": "OP_08", "role": "quotient_residue_gate", "place": "residue class x mod 2^k (block determinant); kernel = winding x // 2^k", "dissolution": "parity + mod-3 carry separation"},
-        "!": {"atlas": "OP_09", "role": "context_inversion", "place": "carrier-relative complement NOT(x) = -1 - x; commutes with odd step iff q = 1", "dissolution": "involution swapping even/odd placement"},
+        "!": {"atlas": "OP_09", "role": "context_inversion", "place": "carrier-relative complement NOT(x) = -1 - x; commutes with the affine formula on Z iff q = 1", "dissolution": "involution reversing representative parity for even moduli only"},
     }
     ledger_q1 = collatz_shortcut_ledger(27, q=1, max_steps=160)
     ledger_q3 = collatz_shortcut_ledger(7, q=3, max_steps=40)
