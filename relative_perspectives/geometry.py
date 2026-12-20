@@ -904,12 +904,14 @@ def base_shear_circulation_and_divisor_inverse(
     class_totals_s: Optional[Sequence[Any]] = None,
 ) -> dict[str, Any]:
     """Analyze base-shear operator `g_x = floor(b*x / m)`:
-      - `gcd(m,b) == 1`: full rank `m` via exact coprime GCD `1` & unit-disk convexity `|((b-1)+theta)/b| < 1`.
+      - For m=1 or b in {0,1}, every entry of the row is zero.
+      - Otherwise report the exact rational rank. For b>1 coprime to m,
+        also report the unit-disk convexity diagnostic.
       - `b | m` (`1 < b < m`, `ell = m // b`): rank `m - ell + 1` with `ell`-periodic zero-sum
         kernel, plus parameter-free constructive joint inverse recovering `w` from `(F_circ, S)`.
     """
     mm = positive_int(m, "m")
-    bb = positive_int(b, "b")
+    bb = exact_int(b, "b")
     g_row = [(bb * x) // mm for x in range(mm)]
     f_mat = [[Fraction(g_row[(x + t) % mm]) for x in range(mm)] for t in range(mm)]
     sol = rref_fraction(f_mat, strict_rational=True)
@@ -924,8 +926,11 @@ def base_shear_circulation_and_divisor_inverse(
         "rank": sol["rank"],
         "nullity": len(sol["nullspace_basis"]),
         "monic_blind_gcd_z": g_monic,
+        "strictly_invertible": sol["rank"] == mm and g_monic == (Fraction(1),),
     }
-    if gcd_mb == 1:
+    if not any(g_row):
+        out["mode"] = "zero_operator"
+    elif gcd_mb == 1 and bb > 1:
         # Exact unit gcd over Q[z] plus numerical unit-disk convexity margin diagnostic
         max_conv = 0.0
         min_g = float("inf")
@@ -938,7 +943,6 @@ def base_shear_circulation_and_divisor_inverse(
         out["mode"] = "coprime_full_rank"
         out["max_convex_modulus"] = max_conv
         out["min_abs_G_theta"] = min_g
-        out["strictly_invertible"] = (sol["rank"] == mm) and (g_monic == (Fraction(1),))
     elif mm % bb == 0 and 1 < bb < mm:
         ell = mm // bb
         out["mode"] = "proper_divisor_shear"
@@ -968,12 +972,14 @@ def base_shear_circulation_and_divisor_inverse(
                     if r_step < bb - 1:
                         acc = acc + diffs_j[r_step]
             out["recovered_weights"] = tuple(w_rec)
+    else:
+        out["mode"] = "full_rank" if out["strictly_invertible"] else "rank_deficient"
     return out
 
 
 def audit_floor_quotient_blind_trichotomy_eq74(m: int, b: int) -> dict[str, Any]:
     """Verify exact monic blind-factor trichotomy Eq. (74) over Q[z] for `P_{m,b}(z) = sum_{r<m} floor(b*r/m) z^r`:
-      - `b in {0, 1}` -> `z^m - 1` (pure zero operator);
+      - `m == 1` or `b in {0, 1}` -> `z^m - 1` (pure zero operator);
       - `1 < b < m` with `b | m` -> `1 + z + ... + z^(m/b - 1)` (blind tread of length `ell = m/b`);
       - otherwise (`gcd == 1` or `b < 0` or `b >= m`) -> `1` (strictly invertible).
     """
@@ -982,7 +988,7 @@ def audit_floor_quotient_blind_trichotomy_eq74(m: int, b: int) -> dict[str, Any]
     p_poly = [(bb * r) // mm for r in range(mm)]
     zm_minus_1 = [Fraction(-1)] + [Fraction(0)] * (mm - 1) + [Fraction(1)]
     g_monic = poly_monic_gcd_q(p_poly, zm_minus_1)
-    if bb in (0, 1):
+    if mm == 1 or bb in (0, 1):
         regime = "zero_operator_z_m_minus_1"
         expected = tuple(zm_minus_1)
     elif 1 < bb < mm and (mm % bb == 0):
@@ -1050,6 +1056,10 @@ def invert_base_shear_eq75(
 
     s_vec = [(yh[a] - y0[a]) / hh for a in range(mm)]
     denom_ell = mm * (2 * mm * tb + mm - 1)
+    if denom_ell == 0:
+        if any(y0) or any(yh):
+            raise PRCTInputError("At m=1 and block 0 both observations must be zero")
+        raise PRCTInputError("At m=1 and block 0 every count gives the same zero observations")
     ell = (2 * sum(s_vec, Fraction(0))) / denom_ell
     c_cand = [Fraction(0)] * mm
     for a in range(mm):

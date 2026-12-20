@@ -776,7 +776,25 @@ def run_self_test() -> dict[str, Any]:
         x6 = (3, -5, 11, 2, 0, 7)
         y6 = tuple(sum(RECIPROCAL_READER_6[k] * x6[(j - k) % 6] for k in range(6)) for j in range(6))
         require(reciprocal_142857_deconvolve(y6) == tuple(Fraction(v) for v in x6), "142857 reciprocal deconvolution failed")
-        # Coprime unit-disk convexity
+        # Compare the reported regime with the actual row, including the zero row.
+        for m, b, rank, mode in ((1, 2, 0, "zero_operator"), (4, 0, 0, "zero_operator"),
+                                (4, 1, 0, "zero_operator"), (4, 2, 3, "proper_divisor_shear"),
+                                (4, 4, 4, "full_rank"), (4, -1, 4, "full_rank")):
+            report = base_shear_circulation_and_divisor_inverse(m, b)
+            require((report["rank"], report["mode"], report["strictly_invertible"]) ==
+                    (rank, mode, rank == m), f"Incorrect quotient observation at {(m, b)}")
+        require(audit_floor_quotient_blind_trichotomy_eq74(1, 2)["trichotomy_exact"],
+                "A single residue always has zero unshifted quotient")
+        for readings, reason in [((0, 0), "every count"), ((1, 0), "must be zero")]:
+            try:
+                invert_base_shear_eq75(1, 2, 1, 0, readings[:1], readings[1:])
+            except PRCTInputError as error:
+                require(reason in str(error), f"Missing reason for singleton readings {readings}")
+            else:
+                require(False, f"Unexpected reconstruction from singleton readings {readings}")
+        singleton = invert_base_shear_eq75(1, 2, 1, 1, [3], [6])
+        require(singleton["forward_compatible"] and singleton["recovered_counts"] == (3,),
+                "Changing the block restores the count at modulus one")
         for m, b in ((5, 2), (7, 10), (11, 6)):
             bs = base_shear_circulation_and_divisor_inverse(m, b)
             require(bs["strictly_invertible"], f"Coprime ({m},{b}) failed unit disk convexity")
