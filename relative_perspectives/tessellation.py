@@ -250,7 +250,6 @@ def check_delayed_observation_congruence(
         fibers[k].append(x)
         obs_vals[k] = qx
 
-    induced_table: dict[tuple[Any, Any], Any] = {}
     counterexamples: list[dict[str, Any]] = []
     fiber_keys = list(fibers.keys())
 
@@ -266,7 +265,6 @@ def check_delayed_observation_congruence(
                     out_key = typed_reading_key(out_obs)
                     if first_pair is None:
                         first_pair = (x, y, out_obs, out_key)
-                        induced_table[(obs_vals[kx], obs_vals[ky])] = out_obs
                     elif out_key != first_pair[3]:
                         counterexamples.append({
                             "x": first_pair[0],
@@ -299,7 +297,8 @@ def check_delayed_observation_congruence(
         ),
         "minimal_counterexample": counterexamples[0] if counterexamples else None,
         "counterexample_count_recorded": len(counterexamples),
-        "induced_operation_size": len(induced_table) if holds else 0,
+        # With agreement, every ordered pair of typed fibres has one output.
+        "induced_operation_size": len(fibers)**2 if holds else 0,
     }
 
 

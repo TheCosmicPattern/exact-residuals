@@ -26,6 +26,14 @@ def counts(rows):
 
 
 class Correspondence(unittest.TestCase):
+    def test_induced_operation_counts_typed_inputs(self):
+        for observe in (lambda x: x, lambda x: [x]):
+            result = t.check_delayed_observation_congruence(
+                observe, lambda x, y: x, [False, 0, (0,)])
+            self.assertTrue(result["congruence_holds_on_samples"])
+            self.assertEqual(result["fiber_count"], 3)
+            self.assertEqual(result["induced_operation_size"], 9)
+
     def test_chords_use_the_same_occurrences_as_the_root(self):
         leaf = t.RawLeaf(1)
         branch = t.RawNode("stamp", leaf, leaf)
