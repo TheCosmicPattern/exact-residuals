@@ -234,6 +234,17 @@ class TestRelativePerspectivesUnified(unittest.TestCase):
         observed = causal_effect(float_rows, "x", "y", "z", outcome_val=1)
         self.assertEqual(observed["details"]["best"]["do_diff"], 0)
 
+    def test_stratum_identity_survives_counting_and_display(self) -> None:
+        rows = [{"x": x, "y": x, "z": False if x else 0, "w": 1} for x in (0, 0, 1, 1)]
+        for grouping in ("z", ("w", "z")):
+            with self.assertRaisesRegex(rp.PRCTInputError, "positivity"):
+                causal_effect(rows, "x", "y", grouping)
+        rows = [{"x": x, "y": int(z == "0"), "z": z} for z in (0, "0") for x in (0, 1)]
+        rates = causal_effect(rows, "x", "y", "z")["answer"]["per_stratum_rates"]
+        self.assertEqual(len(rates), 2)
+        self.assertEqual({row["treat_rate"] for row in rates.values()}, {0, 1})
+        self.assertTrue(all(row["n_treat"] == row["n_ctrl"] == 1 for row in rates.values()))
+
     def test_larger_shift_in_same_direction_does_not_hide_a_reversal(self) -> None:
         rows = []
         for dept, x, successes, failures in [(0, 1, 24, 6), (0, 0, 9, 1),

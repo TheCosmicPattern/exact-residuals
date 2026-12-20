@@ -930,14 +930,17 @@ def _compute_do_for_confounders(
     """Compute exact observational vs backdoor `do`-intervention probabilities from raw rows."""
     joint: dict[tuple[Any, Any, Any], Fraction] = defaultdict(Fraction)
     strata_counts: dict[Any, dict[str, int]] = defaultdict(lambda: {"n_treat": 0, "y_treat": 0, "n_ctrl": 0, "y_ctrl": 0})
+    strata_values = {}
     obs_n_t = obs_y_t = obs_n_c = obs_y_c = 0
     treat_key, ctrl_key, outcome_key = map(typed_reading_key, (treat_val, ctrl_val, out_val))
     for row in rows:
         xv = typed_reading_key(row[treatment])
         yv = typed_reading_key(row[outcome])
-        zv = tuple(row[c] for c in confounders) if len(confounders) > 1 else row[confounders[0]]
         if xv != treat_key and xv != ctrl_key:
             continue
+        value = tuple(row[c] for c in confounders) if len(confounders) > 1 else row[confounders[0]]
+        zv = typed_reading_key(value)
+        strata_values[zv] = value
         x_key = "TREAT" if xv == treat_key else "CTRL"
         y_key = "POS" if yv == outcome_key else "NEG"
         joint[(zv, x_key, y_key)] += Fraction(1)
@@ -965,15 +968,20 @@ def _compute_do_for_confounders(
         or (joint.get((z, "CTRL", "POS"), 0) + joint.get((z, "CTRL", "NEG"), 0)) == 0
     ]
     if missing_positivity:
-        raise PRCTInputError(f"positivity violated at confounder strata {missing_positivity[:3]!r}")
+        missing = [strata_values[z] for z in sorted(missing_positivity, key=repr)]
+        raise PRCTInputError(f"positivity violated at confounder strata {missing[:3]!r}")
 
     res_t = InformationAndCausationEngine.structural_causal_do_intervention(joint, "TREAT", "POS")
     res_c = InformationAndCausationEngine.structural_causal_do_intervention(joint, "CTRL", "POS")
     obs_diff = res_t["obs_P_y_given_x"] - res_c["obs_P_y_given_x"]
     do_diff = res_t["do_P_y_given_do_x"] - res_c["do_P_y_given_do_x"]
     simpson_reversal = (obs_diff > 0 and do_diff < 0) or (obs_diff < 0 and do_diff > 0)
+    labels = {z: str(value) for z, value in strata_values.items()}
+    if len(set(labels.values())) != len(labels):
+        # JSON object keys are strings. Keep labels distinct even for 0 and "0".
+        labels = {z: repr(z) for z in strata_values}
     per_stratum = {
-        str(z): {
+        labels[z]: {
             "treat_rate": Fraction(d["y_treat"], d["n_treat"]),
             "ctrl_rate": Fraction(d["y_ctrl"], d["n_ctrl"]),
             "n_treat": d["n_treat"],
