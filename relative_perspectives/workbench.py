@@ -393,10 +393,9 @@ def _derive_method_from_evidence(
         return mech, meas, blind
 
     if kind in ("weights_protection", "safetensors_bf16_audit"):
-        tiers = answer.get("wind13_tiers", answer.get("tiered_split_rows", 1))
-        mech = f"Ordered BF16 Wind13 lossless exponent-tier packing ({tiers} tier(s)) + 16.0 bpw partner-LSB GF(16) SECDED"
-        meas = f"raw={_fmt_val(whole)}B -> packed={_fmt_val(v_for)}B (saved={_fmt_val(v_aft)}B), bit_exact={answer.get('wind13_bit_exact')}"
-        blind = "16-word SECDED uniquely heals 1-word flips and flags >=2-word flips in the same 16-word block as MULTI_DETECTED (unrepaired)"
+        mech = "Wind13 reconstructs the BF16 words. A separate partner block supplies the checks for the repair example."
+        meas = f"raw={_fmt_val(whole)}B, Wind13 payload={_fmt_val(v_for)}B, bit_exact={answer.get('wind13_bit_exact')}"
+        blind = "The repair comparison begins with the encoded block. Encoding can change the two low bits of each supplied weight."
         return mech, meas, blind
 
     if kind == "certified_interval":
@@ -1402,8 +1401,7 @@ def audit_safetensors_weights(
             )
         )
         if full_tensor:
-            finite_all = [w for w in words if ((w >> 7) & 0xFF) != 0xFF]
-            pk_info = Wind13Codec.pack_tensor_chunks(finite_all, chunk_size=min(256, max(16, row_width)))
+            pk_info = Wind13Codec.pack_tensor_chunks(words, chunk_size=min(256, max(16, row_width)))
             raw_tot = pk_info["bf16_bytes"]
             packed_sampled_bytes = pk_info["packed_bytes"]
             all_bit_exact = pk_info["all_bit_exact"]
@@ -1411,7 +1409,6 @@ def audit_safetensors_weights(
             row_results: list[dict[str, Any]] = [{"chunks": pk_info["chunk_count"], "effective_bpw": pk_info["effective_bpw"]}]
         else:
             row_results = []
-            raw_sampled_bytes = 2 * len(words)
             packed_sampled_bytes = 0
             all_bit_exact = True
             tiered_fallback_rows = 0
@@ -1419,37 +1416,40 @@ def audit_safetensors_weights(
                 chunk = words[r_i * row_width : (r_i + 1) * row_width]
                 if not chunk:
                     break
-                finite_chunk = [w for w in chunk if ((w >> 7) & 0xFF) != 0xFF]
-                if not finite_chunk:
-                    continue
-                meas = Wind13Codec.measure_row(finite_chunk)
+                meas = Wind13Codec.measure_row(chunk)
                 if meas["applicable"]:
-                    p_bytes = Wind13Codec.pack_row(finite_chunk)
-                    unp = Wind13Codec.unpack_row(p_bytes, len(finite_chunk))
-                    ok_rt = (unp == tuple(finite_chunk))
+                    p_bytes = Wind13Codec.pack_row(chunk)
+                    unp = Wind13Codec.unpack_row(p_bytes, len(chunk))
+                    ok_rt = (unp == tuple(chunk))
                     p_len = len(p_bytes)
                 else:
-                    part = Wind13Codec.partition_exponent_tiers(finite_chunk)
+                    part = Wind13Codec.partition_exponent_tiers(chunk)
                     ok_rt = bool(part["all_bit_exact"])
                     p_len = int(part["packed_bytes"])
                     tiered_fallback_rows += 1
                 all_bit_exact = all_bit_exact and ok_rt
                 packed_sampled_bytes += p_len
                 row_results.append({
-                    "row": r_i, "words": len(finite_chunk), "span": meas["span"],
-                    "raw_bytes": 2 * len(finite_chunk), "wind13_bytes": p_len, "bit_exact": ok_rt,
+                    "row": r_i, "words": len(chunk), "span": meas["span"],
+                    "raw_bytes": 2 * len(chunk), "wind13_bytes": p_len, "bit_exact": ok_rt,
                 })
-            raw_tot = sum(r["raw_bytes"] for r in row_results) or raw_sampled_bytes
+            raw_tot = sum(r["raw_bytes"] for r in row_results)
         saved = raw_tot - packed_sampled_bytes
         blk16 = (words + [0] * 16)[:16]
         enc_a, enc_b = BF16SecdedInplace.encode_pair(blk16, [0x3F80] * 16)
         cor = list(enc_a); cor[0] ^= 0x0040
         healed = BF16SecdedInplace.heal_block(cor, enc_b)
+        repair_exact = healed["status"] == "REPAIRED" and healed["healed"] == enc_a
         bias = audit_carrier_bias([(w >> 8) & 0xFF for w in words[:64]] or [0x3F])
         scope_lbl = "full tensor" if full_tensor else "sampled"
+        tier_note = " Original indices are needed to reorder tiers and excluded from the byte count." if tiered_fallback_rows else ""
+        sampled = min(16, len(words))
+        changed = sum(a != b for a, b in zip(words[:sampled], enc_a))
         headline = (
             f"Streamed BF16 tensor `{chosen['name']}` {list(shape)} ({chosen['byte_len']}B on disk): "
-            f"{scope_lbl} {raw_tot}B -> {packed_sampled_bytes}B Wind13 (bit-exact={all_bit_exact}) + SECDED={healed['status']}."
+            f"{scope_lbl} Wind13 payload {raw_tot}B -> {packed_sampled_bytes}B (bit-exact={all_bit_exact}). "
+            f"Separate SECDED example: encoding changed {changed} of the first {sampled} supplied words. "
+            f"Injected fault: {healed['status']}.{tier_note}"
         )
         pkt = ObservationPacket(
             whole=raw_tot,
@@ -1457,8 +1457,8 @@ def audit_safetensors_weights(
             lift_aft=saved,
             residual_un=0,
             carrier_kind=CarrierKind.ORDERED,
-            persistence=Persistence.CLOSED if all_bit_exact else Persistence.INCOMPATIBLE,
-            recomposed_exact=all_bit_exact and healed["status"] == "REPAIRED",
+            persistence=Persistence.CLOSED if all_bit_exact and repair_exact else Persistence.INCOMPATIBLE,
+            recomposed_exact=all_bit_exact and repair_exact,
             minimal_discriminator=headline,
             provenance="workbench.audit_safetensors_weights",
             algebra_law="additive",
@@ -1472,8 +1472,12 @@ def audit_safetensors_weights(
             "sampled_raw_bytes": raw_tot,
             "sampled_wind13_bytes": packed_sampled_bytes,
             "tiered_split_rows": tiered_fallback_rows,
+            "tier_reordering_required": bool(tiered_fallback_rows),
             "wind13_bit_exact": all_bit_exact,
             "secded_single_bit_heal": healed["status"],
+            "secded_repair_matches_encoded": repair_exact,
+            "secded_sampled_words": sampled,
+            "secded_changed_words": changed,
             "carrier_recommended": bias["recommended_carrier"],
         }
         if chosen.get("shard"):
@@ -1534,19 +1538,19 @@ def audit_safetensors_weights(
     )
 
 
-def _coerce_bf16_u16_list(values: Sequence[Any], *, u16_words: bool = False) -> tuple[list[int], list[Fraction]]:
+def _coerce_bf16_u16_list(values: Sequence[Any], *, u16_words: bool = False) -> tuple[list[int], list[Optional[Fraction]]]:
     """Convert floats, Fractions, hex strings (`0x3F80`), or raw uint16 BF16 tokens cleanly."""
     u16s: list[int] = []
-    exacts: list[Fraction] = []
+    exacts: list[Optional[Fraction]] = []
     for i, v in enumerate(values):
         if isinstance(v, str) and v.strip().lower().startswith("0x"):
             w = int(v.strip(), 16) & 0xFFFF
             u16s.append(w)
-            exacts.append(_bf16_to_exact_fraction(w))
+            exacts.append(None if (w >> 7 & 0xFF) == 255 else _bf16_to_exact_fraction(w))
         elif u16_words and isinstance(v, int) and not isinstance(v, bool):
             w = exact_int(v, f"weights[{i}]") & 0xFFFF
             u16s.append(w)
-            exacts.append(_bf16_to_exact_fraction(w))
+            exacts.append(None if (w >> 7 & 0xFF) == 255 else _bf16_to_exact_fraction(w))
         else:
             q = _to_exact_q(v, f"weights[{i}]")
             w = _fraction_to_bf16_u16(q)
@@ -1564,7 +1568,7 @@ def protect_weights(
     full_tensor: bool = False,
     domain: str = "auto",
 ) -> InspectionReport:
-    """Pack BF16/float weights, NumPy/PyTorch tensors, `.safetensors`, or sharded indexes losslessly with Wind13 + 0-RAM SECDED ECC."""
+    """Measure Wind13 packing of BF16 words and exercise a separate 16-word in-place repair."""
     if isinstance(values, (str, Path)) and Path(values).is_file():
         low_s = str(values).lower()
         if low_s.endswith(".safetensors") or _is_safetensors_index_path(values):
@@ -1579,10 +1583,9 @@ def protect_weights(
     if not values:
         raise PRCTInputError("values must be non-empty")
     u16s, orig_q = _coerce_bf16_u16_list(values, u16_words=u16_words)
-    bf16_q = [_bf16_to_exact_fraction(w) for w in u16s]
     bf16_rel_errs = [
-        Fraction(0) if q == 0 else abs(bq - q) / abs(q)
-        for q, bq in zip(orig_q, bf16_q)
+        Fraction(0) if q == 0 else abs(_bf16_to_exact_fraction(w) - q) / abs(q)
+        for q, w in zip(orig_q, u16s) if q is not None
     ]
 
     wind13_packed = b""
@@ -1619,17 +1622,16 @@ def protect_weights(
 
     bias_audit = audit_carrier_bias([(w >> 8) & 0xFF for w in u16s[:256]])
 
-    if tier_count == 1:
-        headline = (
-            f"Packed {len(u16s)} weights: {raw_bytes}B -> {packed_bytes}B Wind13 "
-            f"(bit-exact={wind13_roundtrip}), plus 16.0 bpw SECDED fault protection."
-        )
-    else:
-        headline = (
-            f"Packed {len(u16s)} wide-span weights across {tier_count} Wind13 tiers: {raw_bytes}B -> {packed_bytes}B "
-            f"(bit-exact={wind13_roundtrip}), plus 16.0 bpw SECDED fault protection."
-        )
-    pers = Persistence.CLOSED if wind13_roundtrip else Persistence.INCOMPATIBLE
+    sampled = min(16, len(u16s))
+    changed = sum(a != b for a, b in zip(u16s[:sampled], enc_block16))
+    layout = "one row" if tier_count == 1 else f"{tier_count} tiers with original positions retained separately"
+    headline = (
+        f"Wind13 payload for {len(u16s)} BF16 words in {layout}: {raw_bytes}B -> {packed_bytes}B "
+        f"(bit-exact={wind13_roundtrip}). Separate SECDED example: encoding changed "
+        f"{changed} of the first {sampled} supplied words."
+    )
+    repair_exact = healed["status"] == "REPAIRED" and healed["healed"] == enc_block16
+    pers = Persistence.CLOSED if wind13_roundtrip and repair_exact else Persistence.INCOMPATIBLE
 
     pkt = ObservationPacket(
         whole=Fraction(raw_bytes),
@@ -1638,7 +1640,7 @@ def protect_weights(
         residual_un=Fraction(0),
         carrier_kind=CarrierKind.ORDERED,
         persistence=pers,
-        recomposed_exact=wind13_roundtrip and healed["status"] == "REPAIRED",
+        recomposed_exact=wind13_roundtrip and repair_exact,
         minimal_discriminator=headline,
         provenance="workbench.protect_weights",
         algebra_law="additive",
@@ -1646,18 +1648,23 @@ def protect_weights(
     )
     return _make_report(
         kind="weights_protection", domain=domain,
-        title="BF16 Weight Compression & Zero-RAM SECDED Hardening",
+        title="BF16 packing and in-place fault repair",
         headline=headline,
-        naive_trap="Naive unweighted Hamming codes see up to 8 bit-flips across BF16's 1.0 cliff (0x7F -> 0x80) and cannot store ECC without extra RAM.",
+        naive_trap="The adjacent positive BF16 words across 2.0 differ in all eight exponent bits.",
         answer={
             "weight_count": len(u16s),
             "bf16_hex": [f"0x{w:04X}" for w in u16s[:16]],
             "raw_bf16_bytes": raw_bytes,
             "wind13_packed_bytes": packed_bytes,
             "wind13_tiers": tier_count,
+            "tier_reordering_required": tier_count > 1,
             "wind13_bit_exact": wind13_roundtrip,
-            "max_quantization_rel_err": max(bf16_rel_errs),
+            "max_quantization_rel_err": max(bf16_rel_errs, default=None),
+            "finite_quantization_count": len(bf16_rel_errs),
             "secded_single_bit_self_heal": healed["status"],
+            "secded_repair_matches_encoded": repair_exact,
+            "secded_sampled_words": sampled,
+            "secded_changed_words": changed,
             "carrier_recommended": bias_audit["recommended_carrier"],
         },
         packet=pkt,

@@ -748,7 +748,7 @@ def _format_summary(cmd: Optional[str], data: Any) -> str:
         if cb:
             lines.append(
                 f"  carrier_bias : rec={cb.get('recommended_carrier')} | "
-                f"hamming_err={cb.get('max_hamming_snap_rel_error')} vs wind13_err={cb.get('max_wind13_rel_error')}"
+                f"sample exponent-bit flip error={cb.get('max_exponent_flip_error')} (absolute at zero), Wind13 error={cb.get('max_wind13_rel_error')}"
             )
         w13 = data.get("wind13_row", {}) if isinstance(data.get("wind13_row"), dict) else {}
         if w13:
@@ -1089,7 +1089,7 @@ def build_parser(*, show_all: bool = False) -> argparse.ArgumentParser:
     _add_domain_arg(s_cz)
     s_cz.add_argument("--json", action="store_true", default=False, help="Emit raw JSON")
 
-    s_wt = sub.add_parser("weights", help="Pack BF16/float weights (Wind13), verify 0-RAM SECDED ECC, or scan .safetensors")
+    s_wt = sub.add_parser("weights", help="Measure bit-exact BF16 packing, demonstrate in-place fault repair, or inspect .safetensors")
     s_wt.add_argument("target", nargs="*", default=None, help=".safetensors / .safetensors.index.json path(s), or floats/hex words")
     s_wt.add_argument("--tensor", default=None, help="Optional tensor name inside .safetensors checkpoint")
     s_wt.add_argument("--u16", action="store_true", help="Treat integer inputs as raw BF16 uint16 codes")

@@ -71,6 +71,13 @@ def main() -> int:
     pw_rep = protect_weights([0.99609375, 1.0, 1.125, -1.0] * 4)
     _check(pw_rep["answer"]["wind13_bit_exact"], "protect_weights failed")
     print(f"protect_weights(16)     -> {pw_rep['headline']}")
+    zero_block = [0] * 16
+    for partner, expected_first in [(0, 0), (12, 3)]:
+        encoded = protect_weights(zero_block, partner_values=[partner], u16_words=True)
+        _check(encoded["details"]["secded_block16"][0] == expected_first,
+               "the first word must carry the checks for the supplied partner")
+        print(f"Raw first word 0x0000, partner starts at 0x{partner:04x}: "
+              f"encoded first word 0x{expected_first:04x}")
     cmp_rep = compare(b"CLEAN_BUFFER_2026", b"CLExN_BUFFER_20y6")
     _check(cmp_rep["answer"]["differing_offsets"] == [3, 15], "compare bytes failed")
     print(f"compare(bytes)          -> {cmp_rep['headline']}")
@@ -114,7 +121,7 @@ def main() -> int:
     tok = Wind13Codec.encode_u16(0x3F95)
     rel_err = Wind13Codec.relative_error(0x3F95)
     print(f"Ordered BF16 cliff (0x7F -> 0x80) : {bias['cliff_jump_0x7F_to_0x80_hamming_bits']} Hamming bit flips")
-    print(f"Max [7,4,3] unweighted snap error : {bias['max_hamming_snap_rel_error']}")
+    print(f"Sample exponent-bit flip error    : {bias['max_exponent_flip_error']} (relative for nonzero values, absolute at zero)")
     print(f"Max Wind13 relative error         : {bias['max_wind13_rel_error']}")
     print(f"Wind13(0x3F95) token={tok}, rel_err={rel_err}")
 

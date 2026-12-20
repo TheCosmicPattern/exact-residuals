@@ -75,8 +75,8 @@ def main() -> int:
     pw = protect_weights([0.99609375, 1.0, 1.125, -1.0] * 4)
     iv = check_interval("1001/1000", "1/100", threshold=1)
     print("\n4) How many bits change in one BF16 step across 2.0?")
-    print("   Naive Hamming    :", f"flips {bias['cliff_jump_0x7F_to_0x80_hamming_bits']} exponent bits (15 word bits across 0x3FFF -> 0x4000; up to {bias['max_hamming_snap_rel_error']}x relative snap error)")
-    print("   Wind13 + SECDED  :", pw["headline"])
+    print("   Adjacent weights :", f"{bias['cliff_jump_0x7F_to_0x80_hamming_bits']} exponent bits differ, 15 word bits in total (0x3FFF to 0x4000).")
+    print("   Storage and repair:", pw["headline"])
     print("   Can 1.001 ± 0.01 settle which side of 1 the value is on?", iv["headline"])
     return 0
 

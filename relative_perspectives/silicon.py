@@ -61,25 +61,18 @@ def _fraction_to_bf16_u16(val: Fraction) -> int:
         return 0
     sign = 1 if q < 0 else 0
     a = -q if q < 0 else q
-    exp_unbiased = 0
-    scaled = a
-    while scaled >= 2:
-        scaled /= 2
-        exp_unbiased += 1
-    while scaled < 1 and exp_unbiased > -126:
-        scaled *= 2
-        exp_unbiased -= 1
-    exp_biased = exp_unbiased + 127
-    if exp_biased <= 0:
-        mant = min(127, max(0, round(a * (1 << 133))))
-        return (sign << 15) | mant
-    if exp_biased >= 255:
-        return (sign << 15) | (254 << 7) | 127
-    mant = round((scaled - 1) * 128)
-    if mant >= 128:
-        mant = 0
-        exp_biased += 1
-    return (sign << 15) | (min(254, exp_biased) << 7) | (mant & 0x7F)
+    if a < Fraction(1, 1 << 126):
+        # A rounded count of 128 is the first normal word.
+        return (sign << 15) | round(a * (1 << 133))
+    if a >= (255 << 120):  # largest finite BF16 magnitude
+        return (sign << 15) | 0x7F7F
+    exponent = a.numerator.bit_length() - a.denominator.bit_length()
+    scale = Fraction(2) ** exponent
+    if a < scale:
+        exponent -= 1
+        scale /= 2
+    # Addition propagates rounding at the end of a bin into the next exponent.
+    return (sign << 15) | (((exponent + 127) << 7) + round((a / scale - 1) * 128))
 
 
 def _fraction_to_bf16_high_byte(val: Fraction) -> int:
@@ -116,7 +109,8 @@ def audit_carrier_bias(sample_bytes: Sequence[int] | None = None) -> dict[str, A
         "cliff_jump_0x3F7F_to_0x3F80_factor": Fraction(256, 255),
         "wind13_beats_hamming_on_ordered": max_w13 < max_snap,
         "parity_carrier_zero_syndrome_codewords": 16,
-        "max_hamming_snap_rel_error": max_snap,
+        "max_exponent_flip_error": max_snap,
+        "max_hamming_snap_rel_error": max_snap,  # Historical API name for this exponent-flip experiment.
         "max_wind13_rel_error": max_w13,
         "all_exact": True,
     }
@@ -180,7 +174,7 @@ class Wind13Codec:
         min_exp = 255
         max_exp = 0
         for idx, raw_w in enumerate(weights_u16):
-            _, e, _ = cls.encode_u16(exact_int(raw_w, f"W[{idx}]"))
+            e = (exact_int(raw_w, f"W[{idx}]") >> 7) & 0xFF
             if e < min_exp:
                 min_exp = e
             if e > max_exp:
@@ -215,8 +209,6 @@ class Wind13Codec:
             w = exact_int(raw_w, "w") & 0xFFFF
             s = (w >> 15) & 1
             e = (w >> 7) & 0xFF
-            if e == 0xFF:
-                raise PRCTInputError(f"BF16 word 0x{w:04X} is Inf or NaN")
             de = e - min_exp
             desc13 = (s << 12) | ((de & 0x1F) << 7) | (w & 0x7F)
             byte_idx = 1 + (bit_pos >> 3)
@@ -279,11 +271,11 @@ class Wind13Codec:
 
     @classmethod
     def partition_exponent_tiers(cls, weights_u16: Sequence[int]) -> dict[str, Any]:
-        """Split arbitrary-span BF16 words into bit-exact `span <= 31` Wind13 tiers with conservation check."""
+        """Reconstruct from tier payloads and original indices. packed_bytes counts only the payloads."""
         orig = tuple(exact_int(w, "w") & 0xFFFF for w in weights_u16)
         if not orig:
             return {"k": 0, "tiers": (), "tier_count": 0, "bf16_bytes": 0, "packed_bytes": 0, "all_bit_exact": True}
-        indexed = sorted(((cls.encode_u16(w)[1], i, w) for i, w in enumerate(orig)), key=lambda it: (it[0], it[1]))
+        indexed = sorted(((w >> 7 & 0xFF, i, w) for i, w in enumerate(orig)), key=lambda it: (it[0], it[1]))
         tiers_raw: list[list[tuple[int, int]]] = []
         cur_min = indexed[0][0]
         cur_items: list[tuple[int, int]] = []

@@ -31,7 +31,72 @@ from relative_perspectives import (  # noqa: E402
 
 
 class TestRelativePerspectivesUnified(unittest.TestCase):
-    """Verify full 101-suite engine, bitspace playdough, self-audit, domain lens mapping, silicon engines, AXIOMS/RH/Collatz/Tessellation frontiers, and Lean 4."""
+    """Executable comparisons for the unified package and its public entry points."""
+
+    def test_bf16_boundary_words_and_separate_repair(self):
+        from relative_perspectives.silicon import _fraction_to_bf16_u16
+        from relative_perspectives.workbench import audit_safetensors_weights
+        from tempfile import TemporaryDirectory
+
+        step = Fraction(1, 1 << 133)
+        for sign, flag in [(1, 0), (-1, 0x8000)]:
+            for count in range(128):
+                self.assertEqual(_fraction_to_bf16_u16(sign * count * step),
+                                 (flag | count) if count else 0)
+                halfway = sign * (count + Fraction(1, 2)) * step
+                self.assertEqual(_fraction_to_bf16_u16(halfway), flag | (count + count % 2))
+            self.assertEqual(_fraction_to_bf16_u16(sign * (Fraction(511, 2) * (1 << 120))),
+                             flag | 0x7F7F)
+
+        words = (0x7F80, 0xFF80, 0x7FC3, 0xFF81)
+        packed = Wind13Codec.pack_row(words)
+        self.assertEqual(Wind13Codec.unpack_row(packed, len(words)), words)
+        report = protect_weights(words, u16_words=True)
+        self.assertIsNone(report["answer"]["max_quantization_rel_err"])
+        self.assertEqual(report["answer"]["finite_quantization_count"], 0)
+        with TemporaryDirectory() as temp:
+            path = Path(temp, "special.safetensors")
+            data = b"".join(w.to_bytes(2, "little") for w in words)
+            path.write_bytes(SafetensorsBinaryScanner.build_synthetic_safetensors([("w", (1, 4), "BF16", data)]))
+            for full in (False, True):
+                audit = audit_safetensors_weights(path, full_tensor=full)["answer"]
+                self.assertEqual((audit["sampled_raw_bytes"], audit["sampled_wind13_bytes"]), (8, 8))
+                self.assertTrue(audit["wind13_bit_exact"])
+
+        for partner, expected in [(0, 0), (12, 3)]:
+            report = protect_weights([0] * 32, partner_values=[partner], u16_words=True)
+            self.assertEqual(report["details"]["secded_block16"][0], expected)
+            self.assertEqual(report["answer"]["secded_sampled_words"], 16)
+            self.assertEqual(report["answer"]["secded_changed_words"],
+                             sum(w != 0 for w in report["details"]["secded_block16"]))
+            self.assertTrue(report["packet"]["recomposed_exact"])
+
+    def test_weight_audit_separates_tier_order_and_fault_repair(self):
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        from relative_perspectives.workbench import audit_safetensors_weights
+
+        low, high = 0x0001, 0x7F81
+        first, second = (low, high, low, high), (high, low, high, low)
+        self.assertNotEqual(first, second)
+        self.assertEqual(Wind13Codec.partition_exponent_tiers(first),
+                         Wind13Codec.partition_exponent_tiers(second))
+        with TemporaryDirectory() as temp:
+            path = Path(temp, "two-tiers.safetensors")
+            data = b"".join(w.to_bytes(2, "little") for w in first)
+            path.write_bytes(SafetensorsBinaryScanner.build_synthetic_safetensors([("w", (1, 4), "BF16", data)]))
+            for full in (False, True):
+                answer = audit_safetensors_weights(path, full_tensor=full)["answer"]
+                self.assertTrue(answer["tier_reordering_required"])
+                self.assertEqual(answer["secded_sampled_words"], 4)
+                self.assertTrue(answer["wind13_bit_exact"])
+            false_repair = {"status": "REPAIRED", "healed": (0,) * 16}
+            with patch.object(BF16SecdedInplace, "heal_block", return_value=false_repair):
+                for report in (audit_safetensors_weights(path), protect_weights(first, u16_words=True)):
+                    self.assertTrue(report["answer"]["wind13_bit_exact"])
+                    self.assertFalse(report["answer"]["secded_repair_matches_encoded"])
+                    self.assertFalse(report["packet"]["recomposed_exact"])
+                    self.assertEqual(report["packet"]["persistence"], "INCOMPATIBLE")
 
     def test_full_101_suites(self) -> None:
         res = rp.verify_all()

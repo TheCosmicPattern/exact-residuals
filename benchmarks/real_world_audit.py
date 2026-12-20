@@ -252,7 +252,7 @@ def run_all_benchmarks(*, verbose: bool = True) -> dict[str, Any]:
         corrupted[blk % 16] ^= 1 << (2 + (blk % 14))
         healed = BF16SecdedInplace.heal_block(corrupted, enc_p)
         _check(healed["status"] == "REPAIRED", f"Expected REPAIRED on block {blk}, got {healed['status']}")
-        _check([w & 0xFFFC for w in healed["healed"]] == [w & 0xFFFC for w in a_blk], "Healed top-14 mismatch")
+        _check(healed["healed"] == enc_a, "Repair must recover the entire encoded block, including its partner checks")
         secded_ok += 1
         dbl = list(enc_a)
         dbl[0] ^= 1 << 9

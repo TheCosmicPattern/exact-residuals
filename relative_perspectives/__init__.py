@@ -5,7 +5,7 @@ Everyday high-level workflow (zero external dependencies):
   * `compare(left, right)` — Audit table rule drift or locate exact differing binary byte offsets
   * `solve(problem)`       — Solve linear/scalar systems over both Q and Z (exposing mod-d torsion)
   * `causal_effect(...)`   — Detect Simpson reversals & compute exact backdoor P(Y | do(X))
-  * `protect_weights(...)` — Compress BF16/float rows (Wind13) + arm zero-RAM SECDED bit-flip healing
+  * `protect_weights(...)` — Check Wind13 packing of BF16 words and demonstrate in-place repair on a separate block
   * `generate_report(...)` — Emit standalone interactive HTML explorer + diagnostics
   * `verify_all()`         — Run all 101 exact Z/Q verification suites (paired with failing twins)
 
