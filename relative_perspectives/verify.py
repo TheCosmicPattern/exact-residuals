@@ -3680,6 +3680,16 @@ def run_self_test() -> dict[str, Any]:
                 and st_b["answer"]["single_key_collisions"] == {"k": 1, "x": 1},
                 "stream_table_audit clean vs collision separation failed",
             )
+            # The new row shares k=5 with one earlier row and x=0 with twelve.
+            # Both columns have one conflicting key, with different witnesses.
+            require(
+                st_b["answer"]["row_counts_by_key_column"] == {
+                    "k": {"consistent": 59, "ambiguous": 2, "untracked": 0},
+                    "x": {"consistent": 48, "ambiguous": 13, "untracked": 0},
+                } and st_b["answer"]["packet_key_column"] == "k"
+                and st_b["packet"]["AFT_lift"] == 2,
+                "stream_table_audit lost occurrences inside a conflicting key",
+            )
 
     run_suite("91_universal_streaming_binary_and_delimited_tables", s91)
 
