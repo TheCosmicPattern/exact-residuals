@@ -67,6 +67,33 @@ class Correspondence(unittest.TestCase):
             self.assertEqual(result["fiber_count"], 3)
             self.assertEqual(result["induced_operation_size"], 9)
 
+    def test_atlas_injectivity_and_factorization_across_routes(self):
+        edges = [{"id": "identity", "u": "A", "v": "B", "map": lambda x: x},
+                 {"id": "constant", "u": "A", "v": "B", "map": lambda x: False}]
+        for order in (edges, edges[::-1]):
+            audit = t.audit_typed_interpretation_atlas(["A", "B"], order, {"A": [0, 0, False]})
+            checks = {e["edge"]: e for e in audit["edge_kernel_audits"]}
+            self.assertTrue(checks["identity"]["injective_on_samples"])
+            self.assertFalse(checks["constant"]["injective_on_samples"])
+            fiber, = checks["constant"]["collapsed_fibers"]
+            self.assertEqual(tuple(map(type, fiber)), (int, int, bool))
+            rev, = (row for row in audit["pairwise_factorization"] if row["from_chart"] == "B")
+            self.assertFalse(rev["factors_exactly"])
+            by_route = {row["from_path"]: row["collision_witness"] for row in rev["route_comparisons"]}
+            self.assertIsNone(by_route[("identity",)])
+            witness = by_route[("constant",)]
+            self.assertIs(type(witness["target_x"]), int)
+            self.assertIs(witness["target_x_prime"], False)
+
+        branches = edges + [dict(e, v="C", id=e["id"] + "-C") for e in edges]
+        audit = t.audit_typed_interpretation_atlas(["A", "B", "C"], branches, {"A": [0, False]})
+        cross, = (row for row in audit["pairwise_factorization"]
+                  if (row["from_chart"], row["to_chart"]) == ("B", "C"))
+        comparisons = cross["route_comparisons"]
+        self.assertEqual(len(comparisons), 4)
+        self.assertEqual([(r["from_path"], r["to_path"]) for r in comparisons
+                          if r["collision_witness"] is not None], [(("constant",), ("identity-C",))])
+
     def test_chords_use_the_same_occurrences_as_the_root(self):
         leaf = t.RawLeaf(1)
         branch = t.RawNode("stamp", leaf, leaf)

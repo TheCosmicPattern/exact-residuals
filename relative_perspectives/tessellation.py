@@ -1109,7 +1109,8 @@ def audit_typed_interpretation_atlas(
         fibers: dict[Any, list[Any]] = defaultdict(list)
         for x in u_samples:
             fibers[typed_reading_key(e["map"](x))].append(x)
-        collapsed = [tuple(f) for f in fibers.values() if len(f) > 1]
+        collapsed = [tuple(f) for f in fibers.values()
+                     if len({typed_reading_key(x) for x in f}) > 1]
         edge_kernel_audits.append({
             "edge": e.get("id", f"e{idx}"),
             "u": u,
@@ -1120,46 +1121,55 @@ def audit_typed_interpretation_atlas(
             "forgotten": tuple(e.get("forgotten", ())),
         })
 
-    # Also check Q160.4 pairwise chart factorization Eq(chart_u) <= Eq(chart_v) from sampled roots
+    def factor_collision(inputs, source, target):
+        seen = {}
+        for x, u, v in zip(inputs, source, target):
+            key = typed_reading_key(u)
+            value = typed_reading_key(v)
+            if key in seen and value != seen[key][0]:
+                return {"x": seen[key][1], "x_prime": x, "shared_source_chart": u,
+                        "target_x": seen[key][2], "target_x_prime": v}
+            seen.setdefault(key, (value, x, v))
+        return None
+
+    # Compare kernels for every simple route to each of the two charts.
     pairwise_factorization: list[dict[str, Any]] = []
     for root_u, root_samples in samples_by_vertex.items():
         if not root_samples or str(root_u) not in v_set:
             continue
         r_str = str(root_u)
         r_list = list(root_samples)
-        chart_vals: dict[str, list[Any]] = {r_str: r_list}
+        chart_vals = {r_str: [((), r_list)]}
         for dst in vertices:
             if dst == r_str:
                 continue
             d_paths = _find_directed_paths(r_str, dst, max_len=len(vertices))
             if d_paths:
-                chart_vals[dst] = [_compose_path(d_paths[0], x) for x in r_list]
+                chart_vals[dst] = [
+                    (tuple(edges[i].get("id", f"e{i}") for i in path),
+                     [_compose_path(path, x) for x in r_list])
+                    for path in d_paths
+                ]
         r_charts = list(chart_vals.keys())
         for cu in r_charts:
             for cv in r_charts:
                 if cu == cv:
                     continue
-                seen_map: dict[Any, tuple[Any, Any, Any]] = {}
-                witness = None
-                for x_raw, vu, vv in zip(r_list, chart_vals[cu], chart_vals[cv]):
-                    ku = typed_reading_key(vu)
-                    kv = typed_reading_key(vv)
-                    if ku in seen_map and seen_map[ku][0] != kv:
-                        witness = {
-                            "x": seen_map[ku][1],
-                            "x_prime": x_raw,
-                            "shared_source_chart": vu,
-                            "target_x": seen_map[ku][2],
-                            "target_x_prime": vv,
-                        }
-                        break
-                    seen_map.setdefault(ku, (kv, x_raw, vv))
+                comparisons = []
+                for from_path, source in chart_vals[cu]:
+                    for to_path, target in chart_vals[cv]:
+                        collision = factor_collision(r_list, source, target)
+                        comparisons.append({"from_path": from_path, "to_path": to_path,
+                                            "collision_witness": collision})
+                witness = next((r["collision_witness"] for r in comparisons
+                                if r["collision_witness"] is not None), None)
                 pairwise_factorization.append({
                     "root": r_str,
                     "from_chart": cu,
                     "to_chart": cv,
                     "factors_exactly": witness is None,
                     "collision_witness": witness,
+                    "route_comparisons": tuple(comparisons),
                 })
 
     if all_parallel_agree and (not parallel_pairs_checked or untested):
