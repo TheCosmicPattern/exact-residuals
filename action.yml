@@ -78,14 +78,26 @@ runs:
         emit_json = os.environ.get("INPUT_JSON", "false").strip().lower() == "true"
 
         p = Path(target)
+        try:
+            exists = p.exists()
+        except OSError:
+            exists = False  # Inline data can exceed the host path length limit.
+        inline = not exists and target.startswith(("[", "{"))
+        if inline:
+            try:
+                parsed = json.loads(target)
+            except json.JSONDecodeError as exc:
+                sys.exit(f"Invalid inline JSON at line {exc.lineno}, column {exc.colno}: {exc.msg}")
         if command == "weights":
-            if p.is_file() and str(p).lower().endswith((".safetensors", ".safetensors.index.json")):
+            if exists and p.is_file() and str(p).lower().endswith((".safetensors", ".safetensors.index.json")):
                 rep = er.audit_safetensors_weights(p, domain=domain)
             else:
-                vals = json.loads(target) if target.startswith("[") else [s.strip() for s in target.split(",") if s.strip()]
+                if inline and not isinstance(parsed, list):
+                    sys.exit("Inline weights must be a JSON array")
+                vals = parsed if inline else [s.strip() for s in target.split(",") if s.strip()]
                 rep = er.protect_weights(vals, domain=domain)
         else:
-            payload = json.loads(target) if (not p.exists() and target.startswith(("[", "{"))) else target
+            payload = parsed if inline else target
             rep = er.inspect(payload, target_col=target_col, domain=domain)
 
         print(rep.summary())
@@ -93,8 +105,12 @@ runs:
             print(json.dumps(rep, indent=2, default=str))
 
         out_dir = Path(os.environ.get("RUNNER_TEMP", tempfile.gettempdir()))
-        report_path = out_dir / "exact-residuals-report.json"
-        report_path.write_text(json.dumps(rep, indent=2, default=str), encoding="utf-8")
+        with tempfile.NamedTemporaryFile(
+            mode="w", encoding="utf-8", dir=out_dir,
+            prefix="exact-residuals-", suffix=".json", delete=False,
+        ) as report:
+            json.dump(rep, report, indent=2, default=str)
+            report_path = report.name
 
         pkt = rep["packet"]
         ans = rep.get("answer") or {}

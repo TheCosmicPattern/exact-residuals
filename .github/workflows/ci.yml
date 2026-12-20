@@ -29,10 +29,32 @@ jobs:
           (cd tests && PYTHONPATH=.. python3 -B -m unittest test_correspondence.Correspondence.test_every_proper_subdivision)
           (cd tests && PYTHONPATH=.. python3 -B -m unittest test_correspondence.Correspondence.test_seven_places test_correspondence.Correspondence.test_joint_exclusions test_correspondence.Correspondence.test_missing_evidence test_correspondence.Correspondence.test_inside_every_section test_correspondence.Correspondence.test_subdivision test_correspondence.Correspondence.test_proof_evidence)
       - name: Dogfood composite GitHub Action on repo tree
+        id: tree
         uses: ./
         with:
           target: .
           strict: "true"
+      - name: Audit two weights in the same job
+        id: weights
+        uses: ./
+        with:
+          command: weights
+          target: '[3,4]'
+      - name: Read both reports after the second audit
+        env:
+          TREE_PATH: ${{ steps.tree.outputs.report-json }}
+          TREE_KIND: ${{ steps.tree.outputs.kind }}
+          WEIGHTS_PATH: ${{ steps.weights.outputs.report-json }}
+        run: |
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          tree = Path(os.environ["TREE_PATH"])
+          weights = Path(os.environ["WEIGHTS_PATH"])
+          assert not tree.samefile(weights)
+          assert json.loads(tree.read_text())["kind"] == os.environ["TREE_KIND"]
+          assert json.loads(weights.read_text())["answer"]["bf16_hex"] == ["0x4040", "0x4080"]
+          PY
       - name: Verify -B -O bytecode-stripped parity
         run: |
           python3 -B PRCT_TOOL_a1.py self-test --summary
