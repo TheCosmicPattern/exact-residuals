@@ -1160,7 +1160,7 @@ def build_parser(*, show_all: bool = False) -> argparse.ArgumentParser:
 
     s_hm = _lsub("holonomy-mesh", "Exact rational Hodge-Helmholtz, sparse cut fault decoding, edge-bound checks & carry cycles")
     s_hm.add_argument("--num-vertices", type=int, default=None)
-    s_hm.add_argument("--edges", default=None, help="JSON list/file of [u, v, reading] edges")
+    s_hm.add_argument("--edges", default=None, help="JSON list/file of [u, v, reading] edges with integer vertex indices")
     s_hm.add_argument("--edge-bounds", default=None, help="Optional comma-separated or JSON list of physical edge length/latency bounds L_e")
     s_hm.add_argument("--locate-faults", action="store_true", help="Run zero-smear sparse cographic cut-distance fault decoder")
     s_hm.add_argument("--max-faults", type=int, default=2)
@@ -2014,8 +2014,7 @@ def _dispatch_cli(parser: argparse.ArgumentParser, args: argparse.Namespace, *, 
             edges_raw = _load_json_or_inline(args.edges)
             if not edges_raw:
                 raise PRCTInputError("edges must be nonempty")
-            vertex = exact_int if args.noise is not None else int
-            edges = [(vertex(u), vertex(v), w) for u, v, w in edges_raw]
+            edges = [(exact_int(u, "u"), exact_int(v, "v"), w) for u, v, w in edges_raw]
             nv = args.num_vertices if args.num_vertices is not None else 1 + max(max(u, v) for u, v, _ in edges)
             if args.noise is not None:
                 out_hm["bounded_faults"] = bounded_graph_faults(

@@ -87,6 +87,21 @@ class BoundedGraphTests(unittest.TestCase):
         self.assertEqual([case["relative_to_zero"][3] for case in exact["cases"]],
                          [(F(15), F(15)), (F(10), F(10))])
 
+    def test_cli_preserves_vertex_identity(self):
+        command = [sys.executable, "-B", "-m", "exact_residuals", "holonomy-mesh", "--edges"]
+        for flags in ([], ["--noise", "0"]):
+            with self.subTest(flags=flags):
+                output = subprocess.check_output(command + ["[[0,1,4]]"] + flags)
+                self.assertTrue(json.loads(output)["hodge_helmholtz"]["exact_conservative"])
+                loop = subprocess.check_output(command + ["[[0,1,4],[1,1,3]]"] + flags)
+                self.assertEqual(json.loads(loop)["hodge_helmholtz"]["r_curl"], [0, 3])
+            for u, v, name in ((False, 1, "u"), (0, 1.9, "v"), (0, "1", "v")):
+                with self.subTest(flags=flags, u=u, v=v):
+                    result = subprocess.run(command + [json.dumps([[u, v, 4]])] + flags,
+                                            capture_output=True, text=True)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn(f"{name} must be an exact int", result.stderr)
+
     def test_cli(self):
         out = subprocess.check_output([
             sys.executable, "-B", "-O", "-m", "exact_residuals", "holonomy-mesh",
