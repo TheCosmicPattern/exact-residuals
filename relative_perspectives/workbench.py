@@ -23,7 +23,6 @@ from ._core import (
     PRCT_CONCEPT_MAP,
     PRCT_DOMAIN_PROFILES,
     _floor_q,
-    _infer_scalar_value,
     _json_safe,
     _lcm_ints,
     _parse_num_list,
@@ -80,6 +79,10 @@ from .silicon import (
 )
 from .tables import (
     PreparedScene,
+    _delimited_cells,
+    _delimited_columns,
+    _object_cells,
+    _unique_json_members,
     audit_and_repair_views,
     minimal_forbidden_partials_nkots,
     reciprocal_surface_match,
@@ -2500,7 +2503,7 @@ def stream_table_audit(
     max_distinct_track: int = 10_000,
     max_rows: Optional[int] = None, domain: str = "auto",
 ) -> InspectionReport:
-    """Stream any large `.csv`, `.tsv`, or `.jsonl` file row-by-row in bounded memory."""
+    """Count observed key conflicts. JSONL uses one pass for column names and one for values."""
     p = Path(source)
     if not p.is_file():
         raise PRCTInputError(f"table file not found: {source}")
@@ -2511,8 +2514,23 @@ def stream_table_audit(
     cap = max(16, exact_int(max_distinct_track, "max_distinct_track"))
     row_limit = positive_int(max_rows, "max_rows") if max_rows is not None else None
     file_bytes = p.stat().st_size
+    default_target = None
+
+    def json_records(fh):
+        count = 0
+        for line_number, line in enumerate(fh, 1):
+            if not line.strip():
+                continue
+            obj = json.loads(line.decode("utf-8"), object_pairs_hook=_unique_json_members)
+            if not isinstance(obj, dict):
+                raise PRCTInputError(f"Expected a JSON object on line {line_number}")
+            yield obj
+            count += 1
+            if count == row_limit:
+                return
 
     def _row_iter():
+        nonlocal default_target
         if suf in (".csv", ".tsv"):
             delim = "\t" if suf == ".tsv" else ","
             with p.open("r", encoding="utf-8", errors="replace", newline="") as fh:
@@ -2520,55 +2538,59 @@ def stream_table_audit(
                 hdr = next(reader, None)
                 if hdr is None:
                     return
-                cols_h = tuple(h.strip() or f"col_{i}" for i, h in enumerate(hdr))
-                if len(set(cols_h)) != len(cols_h):
-                    raise PRCTInputError("Table header has duplicate column names after normalization")
+                cols_h = _delimited_columns(hdr)
                 width = len(cols_h)
                 yield cols_h
                 for row in reader:
                     if not row:
                         continue
-                    padded = list(row) + [""] * max(0, width - len(row))
-                    yield tuple(_infer_scalar_value(c) for c in padded[:width])
+                    yield _delimited_cells(row, width, reader.line_num)
         else:
-            with p.open("r", encoding="utf-8", errors="replace") as fh:
-                cols_h: Optional[tuple[str, ...]] = None
-                for ln in fh:
-                    st = ln.strip()
-                    if not st:
-                        continue
-                    obj = json.loads(st)
-                    if not isinstance(obj, Mapping):
-                        continue
-                    if cols_h is None:
-                        cols_h = tuple(str(k) for k in obj.keys())
-                        yield cols_h
-                    yield tuple(normalize_cell_status(obj.get(c, None)) for c in cols_h)
+            with p.open("rb") as fh:
+                before = os.fstat(fh.fileno())
+                names = {}
+                for obj in json_records(fh):
+                    if default_target is None and obj:
+                        default_target = next(reversed(obj))
+                    names.update(dict.fromkeys(obj))
+                columns = tuple(names)
+                yield columns
+                fh.seek(0)
+                for obj in json_records(fh):
+                    yield _object_cells(obj, columns)
+                after = os.fstat(fh.fileno())
+                if (before.st_size, before.st_mtime_ns) != (after.st_size, after.st_mtime_ns):
+                    raise PRCTInputError("JSONL file changed during the audit")
 
     it = _row_iter()
     cols = next(it, ())
     if not cols:
         raise PRCTInputError("empty table stream")
     n_cols = len(cols)
-    tgt = target_col or cols[-1]
+    tgt = cols[-1] if default_target is None else default_target
+    if target_col is not None:
+        tgt = target_col
     if tgt not in cols:
         raise PRCTInputError(f"unknown target column {tgt!r}; available={cols}")
     tgt_idx = cols.index(tgt)
 
     col_distinct: list[set[Any]] = [set() for _ in range(n_cols)]
+    absent_counts = [0] * n_cols
     col_capped = [False] * n_cols
     col_tgt_map: dict[int, dict[Any, set[Any]]] = {j: {} for j in range(n_cols) if j != tgt_idx}
     col_colliding_keys: dict[int, set[Any]] = {j: set() for j in col_tgt_map}
     col_colliding_rows: dict[int, int] = {j: 0 for j in col_tgt_map}
 
     n_rows = 0
-    while row_limit is None or n_rows < row_limit:
+    while suf == ".jsonl" or row_limit is None or n_rows < row_limit:
         typed_vals = next(it, None)
         if typed_vals is None:
             break
         n_rows += 1
         t_key = typed_reading_key(typed_vals[tgt_idx])
         for j, val in enumerate(typed_vals):
+            if val == ("null", "absent"):
+                absent_counts[j] += 1
             k = typed_reading_key(val)
             if not col_capped[j]:
                 if len(col_distinct[j]) < cap or k in col_distinct[j]:
@@ -2637,7 +2659,8 @@ def stream_table_audit(
             "single_key_collisions": {cols[j]: len(col_colliding_keys[j]) for j in sorted(col_tgt_map)},
         },
         packet=pkt,
-        details={"cols": cols, "max_rows": row_limit, "capped_columns": [cols[j] for j in range(n_cols) if col_capped[j]]},
+        details={"cols": cols, "max_rows": row_limit, "absent_members": dict(zip(cols, absent_counts)),
+                 "capped_columns": [cols[j] for j in range(n_cols) if col_capped[j]]},
     )
 
 

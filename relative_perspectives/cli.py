@@ -1048,7 +1048,9 @@ def build_parser(*, show_all: bool = False) -> argparse.ArgumentParser:
     s_in.add_argument("--bounds", default=None, help="Comma-separated or JSON physical edge bounds for graphs")
     s_in.add_argument("--threshold", default=None, help="Optional threshold for certified interval check")
     s_in.add_argument("--close", action="store_true", help="Run iterative ClosureEngine.close() fixpoint chain")
-    s_in.add_argument("--stream", action="store_true", help="Stream large CSV/TSV/JSONL or binary files in bounded memory")
+    s_in.add_argument("--stream", action="store_true",
+                      help="Stream tables or binary files. For JSONL, collect field names across the selected rows, "
+                           "then count key conflicts. The default target is the last field of the first nonempty object.")
     s_in.add_argument("--strict", action="store_true", help="Exit with code 1 when incompatible residuals or file errors are found")
     s_in.add_argument("--explain", action="store_true", help="Show full glass-box method, blind spots, hand-check witness & untruncated answer")
     _add_domain_arg(s_in)
@@ -1740,18 +1742,16 @@ def _dispatch_cli(parser: argparse.ArgumentParser, args: argparse.Namespace, *, 
             targets = raw_inputs
         else:
             targets = [" ".join(raw_inputs)] if len(raw_inputs) > 1 else raw_inputs
-        reports = [
-            wb_inspect(
-                tgt,
-                target_col=args.target,
-                bounds=eb,
-                threshold=thr,
-                close=args.close,
-                stream=args.stream,
-                domain=args.domain,
-            )
-            for tgt in targets
-        ]
+        reports = []
+        for tgt in targets:
+            try:
+                reports.append(wb_inspect(
+                    tgt, target_col=args.target, bounds=eb, threshold=thr,
+                    close=args.close, stream=args.stream, domain=args.domain,
+                ))
+            except (PRCTInputError, json.JSONDecodeError, UnicodeDecodeError, csv.Error) as exc:
+                print(f"inspect: {tgt}: {exc}", file=sys.stderr)
+                return 2
         if args.json:
             _emit(reports[0] if len(reports) == 1 else reports, True, summary=False)
         else:

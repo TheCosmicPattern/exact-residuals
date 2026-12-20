@@ -874,6 +874,39 @@ class TestRelativePerspectivesUnified(unittest.TestCase):
                 with self.assertRaisesRegex(rp.PRCTInputError, "duplicate column"):
                     stream_table_audit(csv_path)
 
+    def test_json_table_members_on_the_observed_rows(self) -> None:
+        import tempfile
+        from relative_perspectives.tables import load_any_dataset
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder) / "rows.jsonl"
+            source.write_text('{"x":1,"y":0}\n{"y":1,"later":null,"x":1}\n', encoding="utf-8")
+            cols, rows = load_any_dataset(source)
+            self.assertEqual(cols, ("x", "y", "later"))
+            self.assertEqual([row[-1] for row in rows], [("null", "absent"), ("null", "none")])
+            report = stream_table_audit(source)
+            self.assertEqual(report["answer"]["target_analyzed"], "y")
+            self.assertEqual(report["answer"]["single_key_collisions"], {"x": 1, "later": 0})
+            self.assertEqual(report["details"]["absent_members"], {"x": 0, "y": 0, "later": 1})
+            self.assertEqual(stream_table_audit(source, target_col="later")["answer"]["single_key_collisions"],
+                             {"x": 1, "y": 0})
+            with self.assertRaisesRegex(rp.PRCTInputError, "unknown target"):
+                stream_table_audit(source, target_col="later", max_rows=1)
+            source.write_text('{"x":1,"y":0}\n{"x":1,"y":1,"y":0}\n', encoding="utf-8")
+            for read in (stream_table_audit, load_any_dataset):
+                with self.assertRaisesRegex(rp.PRCTInputError, "Duplicate JSON member 'y'"):
+                    read(source)
+            self.assertEqual(stream_table_audit(source, max_rows=1)["answer"]["rows_streamed"], 1)
+            csv_path = Path(folder) / "rows.csv"
+            csv_path.write_text("k,y\n1\n1,\n", encoding="utf-8")
+            self.assertEqual(load_any_dataset(csv_path)[1], [(1, ("null", "absent")), (1, ("null", "empty"))])
+            result = stream_table_audit(csv_path)
+            self.assertEqual(result["answer"]["single_key_collisions"], {"k": 1})
+            self.assertEqual(result["details"]["absent_members"]["y"], 1)
+            csv_path.write_text("k,y\n1,2,3\n", encoding="utf-8")
+            for read in (load_any_dataset, stream_table_audit):
+                with self.assertRaisesRegex(rp.PRCTInputError, "3 cells for 2 header columns"):
+                    read(csv_path)
+
     def test_audit_regressions(self) -> None:
         import contextlib
         import io

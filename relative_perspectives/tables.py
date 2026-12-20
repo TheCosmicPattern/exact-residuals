@@ -114,6 +114,32 @@ def _decode_typed_key(v: Any) -> Any:
     return v
 
 
+def _unique_json_members(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise PRCTInputError(f"Duplicate JSON member {key!r}")
+        result[key] = value
+    return result
+
+
+def _object_cells(obj, columns):
+    return tuple(normalize_cell_status(obj[c]) if c in obj else ("null", "absent") for c in columns)
+
+
+def _delimited_columns(header):
+    columns = tuple(name.strip() or f"col_{i}" for i, name in enumerate(header))
+    if len(set(columns)) != len(columns):
+        raise PRCTInputError("Table header has duplicate column names after normalization")
+    return columns
+
+
+def _delimited_cells(row, width, line):
+    if len(row) > width:
+        raise PRCTInputError(f"Line {line}: {len(row)} cells for {width} header columns")
+    return tuple(_infer_scalar_value(c) for c in row) + (("null", "absent"),) * (width - len(row))
+
+
 def load_any_dataset(
     source: Any,
     *,
@@ -155,7 +181,7 @@ def load_any_dataset(
             else:
                 fmt = "lines"
         if fmt == "json":
-            parsed = json.loads(stripped)
+            parsed = json.loads(stripped, object_pairs_hook=_unique_json_members)
             if isinstance(parsed, dict) and "rows" in parsed and "features" in parsed:
                 cols = tuple(parsed["features"]) + ("__target",)
                 rows_j = [
@@ -165,21 +191,16 @@ def load_any_dataset(
                 return cols, rows_j
             return load_any_dataset(parsed, fmt="auto", col_names=col_names)
         if fmt == "jsonl":
-            objs = [json.loads(ln) for ln in stripped.splitlines() if ln.strip()]
+            objs = [json.loads(ln, object_pairs_hook=_unique_json_members) for ln in stripped.splitlines() if ln.strip()]
             return load_any_dataset(objs, fmt="auto", col_names=col_names)
         if fmt in ("csv", "tsv"):
             delim = "\t" if fmt == "tsv" else ","
-            reader = list(csv.reader(io.StringIO(source), delimiter=delim))
-            if not reader:
+            reader = csv.reader(io.StringIO(source, newline=""), delimiter=delim)
+            header_row = next(reader, None)
+            if header_row is None:
                 raise PRCTInputError("empty table input")
-            header = tuple(h.strip() or f"col_{i}" for i, h in enumerate(reader[0]))
-            width = len(header)
-            rows_c: list[tuple[Any, ...]] = []
-            for r in reader[1:]:
-                if not r:
-                    continue
-                padded = list(r) + [""] * max(0, width - len(r))
-                rows_c.append(tuple(_infer_scalar_value(c) for c in padded[:width]))
+            header = _delimited_columns(header_row)
+            rows_c = [_delimited_cells(r, len(header), reader.line_num) for r in reader if r]
             return header, rows_c
         # Plain text lines
         lines = [ln for ln in source.splitlines() if ln.strip()]
@@ -203,10 +224,7 @@ def load_any_dataset(
                         if ks not in seen_c:
                             seen_c.add(ks)
                             cols_list.append(ks)
-            rows_m = [
-                tuple(normalize_cell_status(item.get(c, None)) for c in cols_list)
-                for item in source
-            ]
+            rows_m = [_object_cells(item, cols_list) for item in source]
             return tuple(cols_list), rows_m
         if isinstance(first, (list, tuple)):
             width = len(first)
