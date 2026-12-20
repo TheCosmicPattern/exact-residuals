@@ -3318,7 +3318,12 @@ def _inspect_impl(
             elif hh["exact_conservative"]:
                 headline = f"Graph flow is conservative ({nv} nodes, {len(edges_mapped)} edges) with exact potential phi."
                 naive_trap = "No hidden faults or bound violations detected."
-                ans = {"conservative": True, "potential_phi": pot_display}
+                ans = {"conservative": True, "potential_phi": pot_display,
+                       "fixed_edge_corrections": (0,) * len(edges_mapped),
+                       "fixed_grounded_potentials": [
+                           {"vertex": label, "phi": phi}
+                           for label, phi in zip(labels, hh["potential_phi"])
+                       ]}
                 pers = Persistence.CLOSED
                 recomp = True
             else:
@@ -3338,14 +3343,19 @@ def _inspect_impl(
 
                 candidates = [candidate(h) for h in hyps]
                 unique = len(candidates) == 1
-                n_fault_edges = cfd["minimum_fault_weight"] if candidates else 0
-                if not candidates:
-                    unresolved_edges = len(edges_mapped)
+                corrections = cfd["fixed_edge_corrections"]
+                n_fault_edges = sum(v is not None and v != 0 for v in corrections)
+                unresolved_edges = corrections.count(None)
                 ans = {
                     "conservative": False,
                     "fault_edges": None, "fault_edge_labels": None,
                     "fault_values": None, "zero_smear_potential": None,
                     "minimum_repairs": candidates,
+                    "fixed_edge_corrections": corrections,
+                    "fixed_grounded_potentials": [
+                        {"vertex": labels[v["vertex"]], "phi": v["phi"]}
+                        for v in cfd["l1c_immune_vertices"]
+                    ],
                     "l2_smeared_potential": pot_display,
                     "cut_distance_lambda": cfd["cut_distance_lambda"],
                 }

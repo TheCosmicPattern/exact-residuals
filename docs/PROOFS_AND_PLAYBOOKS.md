@@ -422,6 +422,8 @@ $$b_t = Y_t \oplus \mathbf{1}\bigl[\operatorname{syn}_4(Y_{t-1}) \neq 0\bigr]\, 
 
 #### Which reading would settle the tie?
 
+The inspector lists corrections in the order of the five input edges. On this diamond it reports `[0, null, 0, null, 0]`: three readings agree with every minimum repair, while edges 1 and 3 have different corrections across the repairs. The corresponding grounded heights agree at vertices 0, 1 and 2. A completely consistent report instead has five corrections of zero. If no repair fits the fault budget, there is no supported correction at any edge.
+
 The five readings in [the example](../examples/catch_four_lies.py) give two possible values for vertex 3. Taking edge 1 out gives 15. Taking edge 3 out gives 10. Both restore every cycle. Even a perfect check of the repaired cycles cannot tell them apart.
 
 Allow each healthy reading to be off by at most `1/5`, and at most one edge to be arbitrary. An **independent** measurement of the difference from vertex 1 to vertex 3 now has two possible ranges before instrument error.

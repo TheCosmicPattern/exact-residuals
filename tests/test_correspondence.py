@@ -26,6 +26,44 @@ def counts(rows):
 
 
 class Correspondence(unittest.TestCase):
+    def test_sensor_repairs_keep_only_shared_corrections(self):
+        from relative_perspectives import ClosureEngine
+        from relative_perspectives.geometry import sparse_cographic_fault_decode
+        from relative_perspectives.workbench import inspect
+
+        clean = [(0,1,3), (1,3,7), (0,2,7), (2,3,3), (1,2,4)]
+        no_fault = sparse_cographic_fault_decode(4, clean)
+        self.assertEqual(no_fault["hypotheses"][0]["fault_values"], {})
+        self.assertEqual(no_fault["fixed_edge_corrections"], (0,0,0,0,0))
+        self.assertEqual(inspect(clean)["answer"]["fixed_edge_corrections"], (0,0,0,0,0))
+
+        tied = clean[:3] + [(2,3,8), clean[4]]
+        report = inspect(tied)
+        answer = report["answer"]
+        self.assertIsNone(answer["zero_smear_potential"])
+        self.assertEqual(answer["fixed_edge_corrections"], (0,None,0,None,0))
+        self.assertEqual([(v["vertex"], v["phi"]) for v in answer["fixed_grounded_potentials"]],
+                         [(0,0), (1,3), (2,7)])
+        last = ClosureEngine.close(tied)["trace"][-1]
+        self.assertIsNone(last["details"]["repaired_edges"])
+        for packet in (last["packet"], report["packet"]):
+            self.assertEqual((packet["FOR_view"], packet["AFT_lift"], packet["UN_residual"]),
+                             (3,0,2))
+
+        # The same graph and fault weight can instead have a single repair.
+        unique = inspect(clean[:4] + [(1,2,5)])["answer"]
+        self.assertEqual(unique["fault_edges"], (4,))
+        self.assertEqual(unique["fixed_edge_corrections"], (0,0,0,0,1))
+
+        # Three edge-disjoint inconsistent circuits each need a correction.
+        edges = []
+        for u, v in ((1,2), (3,4), (5,6)):
+            edges.extend(((0,u,0), (u,v,0), (0,v,1)))
+        impossible = inspect(edges)
+        self.assertEqual(impossible["answer"]["minimum_repairs"], [])
+        self.assertEqual(impossible["answer"]["fixed_edge_corrections"], (None,) * 9)
+        self.assertEqual(impossible["packet"]["UN_residual"], 9)
+
     def test_sampled_agreement_and_recursive_use(self):
         from relative_perspectives import analyze, check_topography_necessity
 

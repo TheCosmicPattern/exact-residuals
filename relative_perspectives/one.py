@@ -3202,8 +3202,11 @@ class ClosureEngine:
         if len(hyps) != 1:
             # Any one candidate can close the cycles. Only a unique minimum
             # repair justifies choosing one of those corrected graphs.
+            corrections = cfd["fixed_edge_corrections"]
             pkt = ObservationPacket(
-                whole=len(edges_in), view_for=0, lift_aft=0, residual_un=len(edges_in),
+                whole=len(edges_in), view_for=corrections.count(0),
+                lift_aft=sum(v is not None and v != 0 for v in corrections),
+                residual_un=corrections.count(None),
                 carrier_kind=carrier_hint or CarrierKind.MIXED,
                 persistence=Persistence.DISPLACEABLE if hyps else Persistence.INCOMPATIBLE,
                 recomposed_exact=False,

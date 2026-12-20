@@ -489,6 +489,7 @@ def sparse_cographic_fault_decode(
         min_fault_weight = 0
         hypotheses.append({
             "fault_edges": (),
+            "fault_values": {},
             "fault_vector": tuple(Fraction(0) for _ in range(n_e)),
             "clean_edges": tuple(parsed_edges),
             "potential_phi": base["potential_phi"],
@@ -595,6 +596,11 @@ def sparse_cographic_fault_decode(
     else:
         status = "exceeded_max_faults"
 
+    fixed_corrections = []
+    for index in range(n_e):
+        values = {h["fault_vector"][index] for h in hypotheses}
+        fixed_corrections.append(values.pop() if len(values) == 1 else None)
+
     return {
         "status": status,
         "vertices": n_v,
@@ -604,6 +610,7 @@ def sparse_cographic_fault_decode(
         "unique_fault_correction_radius": unique_fault_radius,
         "minimum_fault_weight": min_fault_weight,
         "hypothesis_count": len(hypotheses),
+        "fixed_edge_corrections": tuple(fixed_corrections),
         "within_unique_radius": (
             min_fault_weight is not None and (2 * min_fault_weight < cut_distance_lambda)
         ),
