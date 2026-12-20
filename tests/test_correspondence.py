@@ -90,6 +90,23 @@ class Correspondence(unittest.TestCase):
         self.assertEqual(report["terminal_chord"][-1].parent, report["root_raw"])
         self.assertTrue(report["ut1_exact"])
 
+    def test_feedback_reuses_each_observation_at_its_actual_step(self):
+        calls = []
+
+        def observe(value):
+            calls.append(value)
+            return value + len(calls)
+
+        empty = t.trace_unbounded_self_feedback(1, [], observe)
+        self.assertEqual((calls, empty["final_observed"], empty["telescoped_rhs"]), ([1], 2, 2))
+        calls.clear()
+        steps = [("add", int.__add__, lambda x: x + 1), ("add", int.__add__, lambda x: x)]
+        report = t.trace_unbounded_self_feedback(1, steps, observe)
+        self.assertEqual(calls, [1, 2, 3, 3, 6])
+        self.assertEqual([c.defect for c in report["chord_trace"]], [0, -2])
+        self.assertEqual((report["final_observed"], report["telescoped_rhs"]), (11, 11))
+        self.assertTrue(report["ut4_exact_every_step"])
+
     def test_signed_crossings(self):
         H = t.h_inf_rankfree
         for u,v in product(range(-34,35), repeat=2):

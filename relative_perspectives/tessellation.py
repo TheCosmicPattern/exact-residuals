@@ -370,23 +370,27 @@ def trace_unbounded_self_feedback(
     add = add_fn if add_fn is not None else (lambda a, b: a + b)
     sub = sub_fn if sub_fn is not None else (lambda a, b: a - b)
     state = x0
-    rhs = obs_h(state)
+    state_reading = obs_h(state)
+    rhs = state_reading
     chords: list[ChordRecord] = []
     all_steps_exact = True
     for j, (op_name, star_j, phi_j) in enumerate(step_specs):
         fb = phi_j(state)
         nxt = star_j(state, fb)
-        d_j = sub(sub(obs_h(nxt), obs_h(state)), obs_h(fb))
-        rhs = add(add(rhs, obs_h(fb)), d_j)
+        feedback_reading = obs_h(fb)
+        next_reading = obs_h(nxt)
+        d_j = sub(sub(next_reading, state_reading), feedback_reading)
+        rhs = add(add(rhs, feedback_reading), d_j)
         chords.append(ChordRecord(f"step:{j}", op_name, state, fb, nxt, d_j))
         state = nxt
-        if obs_h(state) != rhs:
+        state_reading = next_reading
+        if state_reading != rhs:
             all_steps_exact = False
     return {
         "initial_state": x0,
         "final_state": state,
         "steps_executed": len(step_specs),
-        "final_observed": obs_h(state),
+        "final_observed": state_reading,
         "telescoped_rhs": rhs,
         "ut4_exact_every_step": all_steps_exact,
         "chord_trace": tuple(chords),
