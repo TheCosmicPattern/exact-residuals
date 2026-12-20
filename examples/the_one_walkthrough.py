@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Interactive end-to-end walkthrough of Relative Perspectives (THE ONE).
+"""Executable examples of the Relative Perspectives Python interface.
 
 Run directly with zero external dependencies (identical under `python3 -B` and `python3 -B -O`):
     python3 -B -O examples/the_one_walkthrough.py
@@ -191,11 +191,20 @@ def main() -> int:
     _check(Wind13Codec.unpack_row(w_packed, len(w_row)) == tuple(w_row), "Wind13 row roundtrip failed")
     secded = BF16SecdedInplace.verify_560_triples_and_crc_twin()
     jewel = JewelGemvEngine.gemv_certified_interval([[0x3F80, 0x4000], [0x3F00, 0x3F80]], [1, 2])
+    tied = JewelGemvEngine.gemv_certified_interval([[0x3F80, 0x3F80], [0x3F80, 0x3F80]], [1, 2])
+    _check(jewel["exact_rows"] == (5, Fraction(5, 2)) and jewel["early_exited"]
+           and jewel["cells_visited"] == 1 and jewel["total_nonzero_cells"] == 4,
+           "scores 5 and 5/2 should separate on the first tier")
+    _check(tied["exact_rows"] == (3, 3) and tied["winner_row"] == 0
+           and not tied["early_exited"] and tied["cells_visited"] == 4,
+           "a tied maximum keeps both scores through the last tier")
     sf_buf = SafetensorsBinaryScanner.build_synthetic_safetensors([("attn.w", (2, 2), "BF16", bytes(8))])
     sf_hit = SafetensorsBinaryScanner.locate(sf_buf, "attn.w")
     fg = SubstrateWitness4Polarity.fracture_decode_guard([1, 2, 1, 2, 1, 2], [5, 10, 2, 1])
     _check(secded["all_exact"] and jewel["winner_matches_exact"] and sf_hit["found"] and fg["fractured"], "Silicon check failed")
     print(f"Wind13 row ({len(w_row)} w -> {len(w_packed)}B) | SECDED triples={secded['triple_words_detected']} | Jewel winner={jewel['winner_row']}")
+    print("Scores 5 and 5/2 separate after 1 of 4 terms. Scores 3 and 3 use all 4; row 0 wins the tie.")
+    print("Both runs form all four products before the tier scan. The counts measure additions in that scan.")
     print(f"Safetensors tw_walk     : found={sf_hit['found']} shape={sf_hit['shape']} | FRACTURE loop-escape chosen={fg['chosen']}")
 
     # 8. AXIOMS Bridges (CertifiedInterval, SNF Torsion, Simpson Causal do, Scope Enlargement)

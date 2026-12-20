@@ -866,7 +866,12 @@ class JewelGemvEngine:
         *,
         stop_on_margin: bool = True,
     ) -> dict[str, Any]:
-        """Compute exact tier-by-tier GEMV with `CertifiedInterval` soundness and optional margin early exit."""
+        """Bound the winning row while adding precomputed products in tiers.
+
+        Setup evaluates every nonzero contribution for the exact scores and
+        suffix bounds. cells_visited counts terms added to partial scores in
+        the tier scan. A margin can save those additions after setup.
+        """
         n_rows = len(w_rows_u16)
         n_cols = len(x_vals)
         if n_rows == 0 or n_cols == 0:
