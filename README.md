@@ -91,11 +91,12 @@ Add [`action.yml`](action.yml) in any GitHub Actions workflow:
 Or add [`pre-commit`](https://pre-commit.com/) hooks ([`.pre-commit-hooks.yaml`](.pre-commit-hooks.yaml)) in `.pre-commit-config.yaml`:
 
 ```yaml
-- repo: https://github.com/TheCosmicPattern/exact-residuals
-  rev: v2.2.0
-  hooks:
-    - id: exact-residuals-inspect
-    - id: exact-residuals-weights
+repos:
+  - repo: https://github.com/TheCosmicPattern/exact-residuals
+    rev: ca78c8c8c845fa60fb2bf75948aa3f778c09316c
+    hooks:
+      - id: exact-residuals-inspect
+      - id: exact-residuals-weights
 ```
 
 ---
