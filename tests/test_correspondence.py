@@ -26,6 +26,39 @@ def counts(rows):
 
 
 class Correspondence(unittest.TestCase):
+    def test_sampled_agreement_and_recursive_use(self):
+        from relative_perspectives import analyze, check_topography_necessity
+
+        def observed(x):
+            return int(x >= 3)
+
+        for samples, op, recursive, persistence in (
+            ((0, 1), min, True, "CLOSED"),
+            ((0, 1), int.__add__, None, "UNVERIFIED"),
+            ((0, 1, 2), int.__add__, False, "INCOMPATIBLE"),
+        ):
+            spec = dict(obs_q=observed, op_star=op, samples=samples)
+            result = t.check_delayed_observation_congruence(observed, op, samples)
+            self.assertIs(result["observation_recursion_admissible"], recursive)
+            self.assertIs(result["congruence_holds_on_samples"], recursive is not False)
+            self.assertEqual(analyze({"delayed_observation": spec})["persistence"], persistence)
+            gate = check_topography_necessity("delayed_observation", spec)
+            self.assertIs(gate["positive_form_fixed_by_negative_and_whole"], recursive)
+            if recursive is None:
+                self.assertEqual(result["first_unverified_product"], dict(left=1, right=1, product=2))
+                wrapper = {"anti_topography": {"kind": "delayed_observation", "payload": spec}}
+                self.assertEqual(analyze(wrapper)["persistence"], "UNVERIFIED")
+
+        for op in ("add", "sub", "mul"):
+            named = t.check_early_collapse_trap("mod:7", op, samples=[-8, 0, 9])
+            self.assertEqual(named["recursion_scope"], "integers")
+            self.assertFalse(named["sample_closure_verified"])
+        # A callable with a familiar name receives only its own evidence.
+        def add(x, y):
+            return x + y
+        self.assertIsNone(t.check_early_collapse_trap("mod:7", add, samples=[0, 1])
+                          ["observation_recursion_admissible"])
+
     def test_induced_operation_counts_typed_inputs(self):
         for observe in (lambda x: x, lambda x: [x]):
             result = t.check_delayed_observation_congruence(

@@ -1366,6 +1366,17 @@ def check_topography_necessity(kind: str, payload: Any) -> dict[str, Any]:
             payload["samples"],
         )
         congruent = bool(res["congruence_holds_on_samples"])
+        if res["observation_recursion_admissible"] is None:
+            return {
+                "kind": "delayed_observation",
+                "negative_rendition": "No disagreement on the sampled products.",
+                "dispersed_whole_input": f"{res['sample_count']} raw samples",
+                "positive_form_fixed_by_negative_and_whole": None,
+                "ut2_congruence_passed": True,
+                "minimal_counterexample": None,
+                "verdict": res["verdict"],
+                "minimal_surviving_residual": res["first_unverified_product"],
+            }
         return {
             "kind": "delayed_observation",
             "negative_rendition": "UT2 delayed-observation congruence check: ker(q) invariance under binary composition",

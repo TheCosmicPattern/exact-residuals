@@ -149,7 +149,7 @@ def render_explorer_html(
     <section class="card">
       <h3>7. Unbounded Tessellation (UT2 Collapse Trap &amp; Asymmetric Window)</h3>
       <p>Test whether observing early commutes with combining (<code>UT2</code>), and watch forward vs. backward resolution split on <code>(m, b)</code>.</p>
-      <label>UT2 Combiner on rank-free <code>H_inf</code> (<code>xor</code>, <code>add</code>, <code>or</code>, <code>and</code>, <code>nand</code>) <input id="ut_op" value="add" /></label>
+      <label>Operation on the integers <select id="ut_op"><option>add</option><option>xor</option><option>or</option><option>and</option><option>nand</option></select></label>
       <label>Asymmetric window <code>m, b</code> (e.g. <code>7, 10</code>) <input id="ut_mb" value="7, 10" /></label>
       <div id="ut_out" class="out"></div>
     </section>
@@ -419,7 +419,10 @@ function updateTessellation() {{
   const op = (document.getElementById('ut_op').value || 'add').trim().toLowerCase();
   const applyOp = (a, b) => op === 'xor' ? (a ^ b) : op === 'or' ? (a | b) : op === 'and' ? (a & b) : op === 'nand' ? ~(a & b) : (a + b);
   const h0 = hInfJs(applyOp(0, 1)), h7 = hInfJs(applyOp(7, 1));
-  const ut2Pass = (op === 'xor');
+  const witnessDiffers = h0 !== h7;
+  let reason = 'These products agree. This comparison alone leaves later products untested.';
+  if (witnessDiffers) reason = 'Equal input readings produce different output readings here.';
+  else if (op === 'xor') reason = 'In XOR the positions shared by both supports cancel. Taking the XOR of the position labels therefore commutes with combining the supports, at every depth.';
   const parts = (document.getElementById('ut_mb').value || '7,10').split(',').map(x => parseInt(x.trim(), 10));
   const m = (parts[0] > 0) ? parts[0] : 7, b = (parts[1] > m) ? parts[1] : (m + 3);
   const g = gcd(m, b), b0 = Math.floor(b / g);
@@ -436,8 +439,8 @@ function updateTessellation() {{
   }};
   const fwd = resolveDir(true), bwd = resolveDir(false);
   const el = document.getElementById('ut_out');
-  el.className = ut2Pass ? 'out' : 'out warn';
-  el.textContent = `UT2 (${{op}} on H_inf) : H_inf(0)=H_inf(7)=0 -> H_inf(0 ${{op}} 1)=${{h0}} vs H_inf(7 ${{op}} 1)=${{h7}}\\nVerdict            : ${{ut2Pass ? 'CONGRUENCE_ADMISSIBLE (early collapse safe)' : 'DELAY_OBSERVATION_UNTIL_TERMINAL (early collapse alters op!)'}}\\nWindow (${{m}}, ${{b}})     : period b0=${{b0}}, forward=${{fwd}} contacts vs backward=${{bwd}} contacts (${{fwd !== bwd ? 'ASYMMETRIC' : 'symmetric'}})`;
+  el.className = witnessDiffers ? 'out warn' : 'out';
+  el.textContent = `UT2 (${{op}} on H_inf) : H_inf(0)=H_inf(7)=0 -> H_inf(0 ${{op}} 1)=${{h0}} vs H_inf(7 ${{op}} 1)=${{h7}}\\nVerdict            : ${{reason}}\\nWindow (${{m}}, ${{b}})     : period b0=${{b0}}, forward=${{fwd}} contacts vs backward=${{bwd}} contacts (${{fwd !== bwd ? 'ASYMMETRIC' : 'symmetric'}})`;
 }}
 function updateAntiMirror() {{
   const mode = (document.getElementById('hm_mode').value || 'mirage').trim().toLowerCase();

@@ -237,11 +237,23 @@ def check_delayed_observation_congruence(
 
     An observation `q : X -> Y` may recursively replace raw states under `op_star` IF AND ONLY IF
     `q(x) = q(x') and q(y) = q(y') => q(x * y) = q(x' * y')`. When this fails, observation-only
-    recursion is a DIFFERENT operation, and raw evaluation followed by terminal observation is required.
+    recursion can lose a distinction. On a finite sample, agreement gives an induced
+    observation for one product. Iteration is certified here only when every product
+    stays in the sample. Operations and observations are functions of their arguments.
     """
     samples = list(domain_samples)
     if not samples:
         raise PRCTInputError("domain_samples must be non-empty")
+    def state_key(value):
+        # Exact scalar values have a specified equality. For opaque objects we
+        # can certify a return to the same object without guessing its semantics.
+        if type(value) in (type(None), bool, int, str, bytes, Fraction):
+            return type(value), value
+        return type(value), id(value)
+
+    sample_keys = {state_key(x) for x in samples}
+    first_unverified_product = None
+    products_checked = 0
     fibers: dict[Any, list[Any]] = defaultdict(list)
     obs_vals: dict[Any, Any] = {}
     for x in samples:
@@ -261,6 +273,9 @@ def check_delayed_observation_congruence(
             for x in xs:
                 for y in ys:
                     out_raw = op_star(x, y)
+                    products_checked += 1
+                    if first_unverified_product is None and state_key(out_raw) not in sample_keys:
+                        first_unverified_product = {"left": x, "right": y, "product": out_raw}
                     out_obs = obs_q(out_raw)
                     out_key = typed_reading_key(out_obs)
                     if first_pair is None:
@@ -285,15 +300,20 @@ def check_delayed_observation_congruence(
             break
 
     holds = len(counterexamples) == 0
+    closed = first_unverified_product is None and products_checked == len(samples)**2
+    admissible = False if not holds else True if closed else None
     return {
         "sample_count": len(samples),
         "fiber_count": len(fibers),
         "congruence_holds_on_samples": holds,
-        "observation_recursion_admissible": holds,
+        "observation_recursion_admissible": admissible,
+        "sample_closure_verified": closed,
+        "first_unverified_product": first_unverified_product,
+        "products_checked": products_checked,
+        "recursion_scope": "supplied sample" if admissible is True else None,
         "verdict": (
-            "CONGRUENCE_ADMISSIBLE"
-            if holds
-            else "DELAY_OBSERVATION_UNTIL_TERMINAL"
+            "DELAY_OBSERVATION_UNTIL_TERMINAL" if not holds else
+            "CONGRUENCE_ADMISSIBLE" if closed else "SAMPLE_AGREEMENT_ONLY"
         ),
         "minimal_counterexample": counterexamples[0] if counterexamples else None,
         "counterexample_count_recorded": len(counterexamples),
@@ -838,6 +858,13 @@ def check_early_collapse_trap(
 
     use_samples = list(samples) if samples is not None else default_samples
     res = check_delayed_observation_congruence(lens_fn, op_fn, use_samples)
+    if (isinstance(lens_spec, str) and lens_name.startswith("mod:")
+            and isinstance(op_spec, str) and op_name in ("add", "sub", "mul")
+            and all(type(x) is int for x in use_samples)):
+        # Replacing either integer by itself plus a multiple of m changes
+        # each of these three operations by a multiple of m, at every depth.
+        res.update(observation_recursion_admissible=True, recursion_scope="integers",
+                   verdict="CONGRUENCE_ADMISSIBLE")
     return {
         "lens": lens_name,
         "op": op_name,
@@ -2241,7 +2268,7 @@ def audit_real_data_early_collapse(
 
     if bin_drift != 0:
         verdict = "EARLY_COLLAPSE_DISTORTS_AGGREGATE"
-    elif not ut2_user["observation_recursion_admissible"]:
+    elif not ut2_user["congruence_holds_on_samples"]:
         verdict = "ZERO_NET_DRIFT_BUT_UT2_CONGRUENCE_BROKEN"
     else:
         verdict = "EXACT_ON_OBSERVED_VALUES"
@@ -2258,7 +2285,7 @@ def audit_real_data_early_collapse(
         "collapse_then_sum_value": Fraction(collapse_then_sum) * step_q,
         "early_collapse_value_drift": val_drift,
         "ut1_telescoping_exact": tel["ut1_exact"],
-        "ut2_admissible_on_user_samples": ut2_user["observation_recursion_admissible"],
+        "ut2_admissible_on_user_samples": ut2_user["congruence_holds_on_samples"],
         "ut2_minimal_counterexample": ut2_user["minimal_counterexample"],
         "verdict": verdict,
     }

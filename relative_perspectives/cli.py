@@ -500,7 +500,10 @@ def _format_summary(cmd: Optional[str], data: Any) -> str:
         return "\n".join(lines)
 
     if cmd == "tessellate":
-        lines.append(f"  all_exact    : {data.get('all_exact')}")
+        if "all_exact" in data:
+            lines.append(f"  all_exact    : {data['all_exact']}")
+        if "additional_checks_passed" in data:
+            lines.append(f"  additional checks passed: {data['additional_checks_passed']}")
         u67 = data.get("ut6_ut7_rankfree_chart") or data.get("ut6_ut7_rankfree_bit_chart")
         if isinstance(u67, dict):
             lines.append(
@@ -551,8 +554,12 @@ def _format_summary(cmd: Optional[str], data: Any) -> str:
         if isinstance(ec, dict):
             lines.append(
                 f"  UT2_trap     : lens={ec.get('lens')} op={ec.get('op')} -> verdict={ec.get('verdict')} | "
-                f"counterexample={ec.get('minimal_counterexample')}"
+                f"scope={ec.get('recursion_scope') or 'sampled products only'}"
             )
+            if ec["minimal_counterexample"] is not None:
+                lines.append(f"  counterexample: {ec['minimal_counterexample']}")
+            elif ec["observation_recursion_admissible"] is None:
+                lines.append(f"  unverified product: {ec['first_unverified_product']}")
         rf = data.get("reassociation_fan_ut3")
         if isinstance(rf, dict):
             lines.append(
@@ -2609,9 +2616,12 @@ def _dispatch_cli(parser: argparse.ArgumentParser, args: argparse.Namespace, *, 
                 rc["column"] = col_c
                 out_ts["real_data_early_collapse"] = rc
                 ok_ts = ok_ts and bool(rc["ut1_telescoping_exact"])
-            out_ts["all_exact"] = ok_ts
+            if "early_collapse_ut2" not in out_ts:
+                out_ts["all_exact"] = ok_ts
+            elif len(out_ts) > 1:
+                out_ts["additional_checks_passed"] = ok_ts
         _emit(out_ts)
-        return 0 if out_ts.get("all_exact", True) else 1
+        return 0 if out_ts.get("all_exact", out_ts.get("additional_checks_passed", True)) else 1
 
     if args.cmd == "anti-mirror":
         from .tessellation import (

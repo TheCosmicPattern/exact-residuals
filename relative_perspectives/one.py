@@ -2524,8 +2524,9 @@ class CarrierKind:
 
 
 class Persistence:
-    """Unified four-state classification for every obstruction analyzed by THE ONE."""
+    """Obstruction classifications and the status of an unverified continuation."""
 
+    UNVERIFIED = "UNVERIFIED"
     CLOSED = "CLOSED"
     REPAIRABLE = "REPAIRABLE"
     DISPLACEABLE = "DISPLACEABLE"
@@ -3731,10 +3732,13 @@ class ClosureEngine:
         pl = spec["payload"]
         res = check_topography_necessity(kind, pl)
         diss = (res["verdict"] == "DISSUADE_ADDED_TOPOGRAPHY")
+        persistence = Persistence.CLOSED if diss else Persistence.DISPLACEABLE
+        if res["verdict"] == "SAMPLE_AGREEMENT_ONLY":
+            persistence = Persistence.UNVERIFIED
         pkt = ObservationPacket(
             whole=1, view_for=1 if diss else 0, lift_aft=0, residual_un=0 if diss else 1,
             carrier_kind=carrier_hint or CarrierKind.MIXED,
-            persistence=Persistence.CLOSED if diss else Persistence.DISPLACEABLE,
+            persistence=persistence,
             recomposed_exact=True,
             minimal_discriminator=f"Anti-Topography Gate ({kind}): {res['verdict']}",
             provenance="closure.check_topography_necessity",
@@ -4099,6 +4103,14 @@ class ClosureEngine:
             )
             ok = bool(res["congruence_holds_on_samples"])
             sc = res["sample_count"]
+            if res["observation_recursion_admissible"] is None:
+                return cls._frontier_packet(
+                    "delayed_observation_ut2", ("Face I", "Face IV"),
+                    sc, sc, 0, 0, carrier_hint or CarrierKind.PARITY,
+                    Persistence.UNVERIFIED, True,
+                    "Every sampled product agrees. A product lies outside the verified sample.",
+                    "tessellation.check_delayed_observation_congruence", "samples", res,
+                )
             return cls._frontier_packet(
                 "delayed_observation_ut2", ("Face I", "Face IV"),
                 sc, sc if ok else 0, 0, 0 if ok else sc,
