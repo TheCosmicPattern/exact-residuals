@@ -1101,6 +1101,35 @@ def audit_self_consistency_fixed_point(
     }
 
 
+_LEAN_LITERAL_OR_COMMENT = re.compile(
+    r'--[^\n]*|/-|(?<!\w)r(?P<hashes>\#*)".*?"(?P=hashes)|'
+    r'"(?:\\.|[^"\\])*"|«[^»]*»|'
+    r"""'(?:\\.|[^'\\\n])'""",
+    re.DOTALL,
+)
+_LEAN_BLOCK_DELIMITER = re.compile(r"/-|-/")
+
+
+def _lean_code_text(source: str) -> str:
+    """Mask comments and literal text, retaining line breaks for source diagnostics."""
+    chunks = []
+    start = 0
+    while match := _LEAN_LITERAL_OR_COMMENT.search(source, start):
+        chunks.append(source[start:match.start()])
+        end = match.end()
+        if match.group() == "/-":
+            depth = 1
+            end = len(source)
+            for delim in _LEAN_BLOCK_DELIMITER.finditer(source, match.end()):
+                depth += 1 if delim.group() == "/-" else -1
+                if depth == 0:
+                    end = delim.end()
+                    break
+        chunks.append(re.sub(r"[^\n]", " ", source[match.start():end]))
+        start = end
+    return "".join(chunks) + source[start:]
+
+
 def live_lean_theorem_inventory(repo_root: Optional[Path] = None) -> dict[str, Any]:
     """Count named requests in the source harness. Only Lean checks proofs."""
     pkg_dir = Path(__file__).resolve().parent
@@ -1117,16 +1146,13 @@ def live_lean_theorem_inventory(repo_root: Optional[Path] = None) -> dict[str, A
             "files": {},
         }
     thm_re = re.compile(r"^\s*(?:theorem|lemma)\s+([A-Za-z0-9_']+)", re.MULTILINE)
-    block_cmt_re = re.compile(r"/-.*?-/", re.DOTALL)
     sorry_re = re.compile(r"\b(?:sorry|admit)\b")
     per_file: dict[str, int] = {}
     total_decls = 0
     total_sorries = 0
     for lf in sorted(lean_dir.glob("*.lean")):
         txt = lf.read_text(encoding="utf-8")
-        # Strip both block comments `/- ... -/` and line comments `-- ...`
-        no_blocks = block_cmt_re.sub("", txt)
-        clean_txt = "\n".join(ln.split("--", 1)[0] for ln in no_blocks.splitlines())
+        clean_txt = _lean_code_text(txt)
         n_t = len(thm_re.findall(clean_txt))
         n_s = len(sorry_re.findall(clean_txt))
         per_file[lf.name] = n_t
@@ -1136,7 +1162,7 @@ def live_lean_theorem_inventory(repo_root: Optional[Path] = None) -> dict[str, A
     if main_lean.is_file():
         m_txt = main_lean.read_text(encoding="utf-8")
         axiom_checks = re.findall(r"^\s*#print\s+axioms\s+(PRCTOne\.[A-Za-z0-9_']+)\s*$",
-                                  block_cmt_re.sub("", m_txt), re.MULTILINE)
+                                  _lean_code_text(m_txt), re.MULTILINE)
         exported_core = len(set(axiom_checks))
     return {
         "lean_dir_present": True,

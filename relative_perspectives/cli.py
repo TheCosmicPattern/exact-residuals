@@ -938,8 +938,10 @@ _NAMED_AXIOM_REPORTS = frozenset("PRCTOne." + n for n in """
 
 def _lean_evidence(harness: str, output: str) -> dict[str, Any]:
     """Match names, multiplicities and dependencies in direct Lean output."""
+    from .bitspace import _lean_code_text
+    harness = _lean_code_text(harness)
     name = r"(PRCTOne[.][A-Za-z0-9_']+)"
-    expected = Counter(re.findall(r"^#print axioms " + name + r"$", harness, re.M))
+    expected = Counter(re.findall(r"^[ \t]*#print[ \t]+axioms[ \t]+" + name + r"[ \t]*$", harness, re.M))
     observed = Counter()
     lines = []
     approved = True
@@ -956,7 +958,7 @@ def _lean_evidence(harness: str, output: str) -> dict[str, Any]:
              "replay_residual", "carry_return",
              "joint_exclusion", "transfer_collision", "transfer_obstruction",
              "shared_reference", "junction_contrast")
-    declared = Counter(re.findall(r"^#check " + name + r"$", harness, re.M))
+    declared = Counter(re.findall(r"^[ \t]*#check[ \t]+" + name + r"[ \t]*$", harness, re.M))
     headers = Counter(re.findall(r"^" + name + r" (?=[({])", output, re.M))
     required = Counter("PRCTOne." + n for n in extra)
     inventories = re.findall(r"^Audited top-level theorems: (.+)$", output, re.M)

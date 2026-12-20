@@ -336,6 +336,8 @@ class Correspondence(unittest.TestCase):
             return _lean_evidence(harness, "\n".join(records))["complete"]
 
         self.assertTrue(accepted(lines))
+        annotated = "/- outer /- inner -/\n#print axioms PRCTOne.omitted\n-/\n" + harness
+        self.assertTrue(_lean_evidence(annotated, "\n".join(lines))["complete"])
         self.assertTrue(accepted(list(reversed(lines))))
         # A #check header and the namespace total survive a switch from a
         # theorem to a definition under the same name. Its audit entry does not.
@@ -387,6 +389,12 @@ class Correspondence(unittest.TestCase):
             self.assertEqual(count(),0)
             harness.write_text("#print axioms PRCTOne.a\n"*2)
             self.assertEqual(count(),1)
+            annotation = "/- outer /- example -/\n#print axioms PRCTOne.missing\nsorry\n-/\n"
+            quotation = 'def example := r#"a quote " and /-\n#print axioms PRCTOne.quoted\nsorry\n"#\n'
+            (source/"A.lean").write_text(annotation + quotation + "theorem a : True := trivial\n")
+            harness.write_text(annotation + quotation + "#print axioms PRCTOne.a\n")
+            inv = live_lean_theorem_inventory(root)
+            self.assertEqual((inv["theorem_count"], inv["all_declarations_count"], inv["sorry_count"]), (1,1,0))
 
     def test_carry_at_every_order(self):
         # Compute carry digits independently from subsets of active places.
