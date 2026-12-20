@@ -2,16 +2,18 @@
 
 This handbook is a complete, self-contained mathematical proof reference and operational manual for **`exact-residuals`** (`python3 -m exact_residuals` / `import exact_residuals`, backed by [`relative_perspectives/`](../relative_perspectives/__init__.py) with [`PRCT_TOOL_a1.py`](../PRCT_TOOL_a1.py) preserved as a backward-compatible shim). For the concise architectural specification and cross-field vocabulary, see [SPECIFICATION.md](SPECIFICATION.md) and [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 
-Parts II–V organize the arguments by four perspectives. For each claim compare the hypotheses, a change that breaks the conclusion, the [Python checks](../relative_perspectives/verify.py) and the scope of the [formal results](../lean/PRCTOne). The [moving string](#can-the-return-distinguish-motion) illustrates why an algebraic inverse still needs a physical observation law.
+Start with [worked arithmetic](#walkthroughs); consult the proofs by scene: [relational](#relational-scenes), [discrete](#discrete-scenes), [geometry, timing and networks](#geometry-timing-networks), or [closure and calibration](#closure-calibration). The [extension suites](#extension-suites), [Lean verification](#formal-verification) and [practical playbooks](#practical-playbooks) serve different purposes. Compare each claim's hypotheses with a change that breaks its conclusion; the [moving string](#can-the-return-distinguish-motion) shows why algebraic inversion still needs a physical observation law.
 
 ---
+
+<a name="walkthroughs"></a>
 
 ## Part I — First Principles With Four Worked Arithmetic Walkthroughs
 
 Before any formal theorem, four 30-second pen-and-paper calculations demonstrate the entire core method:
 
 ### Walkthrough 1 — Quotient + Remainder & Lossless Defect Pairs
-Whenever a measurement $x$ is divided by a step or period $P > 0$, Euclidean division yields $x = qP + r$ ($q = \lfloor x/P \rfloor$, $0 \le r < P$). More generally, pairing any lossy map $a : E \to Q$ with a reconstruction lift $b : Q \to E$ yields the unconditionally injective pair
+Whenever a measurement $x$ is divided by a step or period $P > 0$, Euclidean division yields $x = qP + r$ ($q = \lfloor x/P \rfloor$, $0 \le r < P$). More generally, let $E$ be an additive abelian group. For any observation $a : E \to Q$ and reconstruction $b : Q \to E$, the following joint record is injective
 $$\operatorname{Hol}_{(a,b)}(x) = \bigl(a(x),\; \delta_{\mathrm{raw}}(x)\bigr), \qquad \delta_{\mathrm{raw}}(x) := b(a(x)) - x.$$
 - *Numbers:* Quantize $x = 11/5$ onto grid step $h = 1/3$ via $a(x) = \lfloor x/h \rfloor = \lfloor 33/5 \rfloor = 6$ and $b(q) = q h = 6/3 = 2$. Then $\delta_{\mathrm{raw}}(11/5) = 2 - 11/5 = -1/5$, and $b(6) - (-1/5) = 11/5$ recovers $x$ identically. Quantizing $x = -7/3$ gives $q = -7$, $\delta_{\mathrm{raw}} = 0$.
 
@@ -37,6 +39,8 @@ A single decimated view hides information inside a blind ideal; a transverse vie
 - *Numbers at $m = 4, b = 2$:* Counting block-shifted floor sums $y_a = \sum_{r=0}^3 c_r \lfloor (b r + a)/4 \rfloor$ is blind to $\{0, 2, 2\}$ vs. $\{1, 2, 3\}$ because $b = 2 \mid 4$ makes $\Phi_2(z) = 1 + z$ divide the cyclic kernel polynomial. Taking one second pass at sheared base $b' = b + m h = 2 + 4(1) = 6$ and forming $S_a = (y'_a - y_a)/h$ recruits the exact dropped remainder, recovering every count $c_r$ in $O(m)$ arithmetic operations with zero matrix inversion.
 
 ---
+
+<a name="relational-scenes"></a>
 
 ## Part II — Face I: Complete Proofs for Multi-View Relational Scenes, Tableaus & Allocations
 
@@ -183,6 +187,8 @@ Take labels `False` and integer `0`. A swap and two loops have the same labels a
 *Failing twin:* Single-pass DAG propagation stops at `216` surviving states on the cyclic Pythagorean+carry+mod system instead of the exact fixpoint `1`. (*Verified:* `trace_unfrozen_modulus_family`, `tropical_minplus_crease_roots`, `audit_composed_ambiguity_birth`, `propagate_nonlinear_fixpoint` — Suite `53`.)
 
 ---
+
+<a name="discrete-scenes"></a>
 
 ## Part III — Face II: Complete Proofs for Discrete Packing, Mirrors, Horizon Decimation & Dynamic Carries
 
@@ -367,6 +373,8 @@ $$b_t = Y_t \oplus \mathbf{1}\bigl[\operatorname{syn}_4(Y_{t-1}) \neq 0\bigr]\, 
 *Failing twin:* On $3x + q$ ($q \in \{5, 7, 13\}$), multi-bit carries break the exact binary-weight drain across `71/100`, `81/100`, and `80/100` tested odd blocks $y = 3, \dots, 201$ ($\ge 71\%$); midpoint centering $c = q/2$ injects non-integral $q/4$ bias. (*Verified:* `collatz_complement_and_equipoise_check`, `audit_dynamic_horizon_binary_carry_and_coupled_tower` — Suites `24, 62`.)
 
 ---
+
+<a name="geometry-timing-networks"></a>
 
 ## Part IV — Face III: Complete Proofs for Non-Inline Curvature, Flat Views, Networks, Timing, Sightlines & Spectral Cascades
 
@@ -589,6 +597,8 @@ $$b_t = Y_t \oplus \mathbf{1}\bigl[\operatorname{syn}_4(Y_{t-1}) \neq 0\bigr]\, 
 
 ---
 
+<a name="closure-calibration"></a>
+
 ## Part V — Face IV: Complete Proofs for Closure, Calibration Duality, Anti-Topography & 18 Safeguards
 
 ### Theorem IV.1 — Double-Annihilator Calibration, Cyclotomic Shunts (`N_d` vs. `R_d`), Type-Free Bilinear Profiling & Pairwise-Safe 3-Way Schur Failure
@@ -668,6 +678,8 @@ If $I_Y - P$ is invertible, then $L Q^* = L Q^{[k]}(I_Y - P)^{-1} = (I_Y - P)(I_
 ## Part VI — Unified 21-Blade Engine, Extension & Frontier Suites (67–101), Lean 4 Kernel, Playbooks & CLI
 
 All `21` computational blades in `relative_perspectives` share one exact-rational `PRCTCarrier`, compose iteratively through declarative `ClosureEngine.close()` / `ClosureEngine.transition_table()` / `analyze()` / `showcase()`, expose cross-corpus exact topology/lattice/transfer/Collatz solvers via [`frontiers.py`](../relative_perspectives/frontiers.py), unbounded nonsymmetric tessellation (`UT0`–`UT8b`), implicatory cartography, and Anti-Hall-of-Mirrors / Operating Operators via [`tessellation.py`](../relative_perspectives/tessellation.py), and an everyday domain-adaptive front door in [`workbench.py`](../relative_perspectives/workbench.py) (`.in_domain()`, `.cross_domain_map()`, duck-typed DataFrame/Tensor & sharded Safetensors ingestion, streaming + local HTTP explorer `serve_report_http` with `/api/domains`), and remain callable through both `python3 -m relative_perspectives` and [`PRCT_TOOL_a1.py`](../PRCT_TOOL_a1.py).
+
+<a name="extension-suites"></a>
 
 ### Additional Verification Suites `67–101` (Unified Facade + Silicon Hardware + `AXIOMS` & `RH` / `collatz` Frontiers + Unbounded Tessellation, Cartography & Anti-Hall-of-Mirrors + Adaptive Workbench)
 
@@ -880,6 +892,8 @@ At width 30,030 one variation has 32 positive and 32 negative positions. The cor
 
 The [implementation](../relative_perspectives/tessellation.py) returns the signed variations with their coefficient positions. [The tests](../tests/test_correspondence.py) independently contract them at every proper width through 64, reconstruct translated variations and enumerate the actual decimal alternatives. The theorem concerns compatible residue counts. Incidence among occupants, physical boundaries and a change of participants can impose further exclusions.
 
+<a name="formal-verification"></a>
+
 ### Lean 4 verification
 
 Build, execution and fresh elaboration have distinct clocks. The local verifier accepts positive second budgets in `PRCT_LEAN_BUILD_SECONDS`, `PRCT_LEAN_EXE_SECONDS` and `PRCT_LEAN_ENV_SECONDS` respectively, each defaulting to 180. An interruption returns INCOMPLETE with elapsed time, finished stages and partial output. A partial report cannot discharge a declaration. After an interruption rerun on the same revision with the affected budget adjusted. The complete report must still match every declaration even when the order of output changes.
@@ -933,6 +947,8 @@ flowchart TD
 | `19` | `seked` | II | Three-modulus reciprocity, `[4,2,3]` & `CRT(8,9) = 72` | Remainder carry $\kappa_M - \kappa_W$, `72`-syndrome product code |
 | `20` | `extension` | II | `10`-class reachability, `2,048` punctures & `172` Fano lattice | Depth-2 closure, `64` discriminators, overlapping `P + Q = I` |
 | `21` | `calibrate` | IV | Double-annihilator $(\ker A)^\perp = \operatorname{row} A$, shunts & profiling | $N_d \in \mathbb{Z}[X]$, type-free `Eq/Im/Miss`, `10/10` falsifiers |
+
+<a name="practical-playbooks"></a>
 
 ### Eleven Pen-and-Paper + CLI Playbooks
 
