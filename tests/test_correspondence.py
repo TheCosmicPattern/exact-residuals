@@ -94,6 +94,48 @@ class Correspondence(unittest.TestCase):
         self.assertEqual([(r["from_path"], r["to_path"]) for r in comparisons
                           if r["collision_witness"] is not None], [(("constant",), ("identity-C",))])
 
+    def test_parallel_discrepancies_preserve_each_edge_occurrence(self):
+        from relative_perspectives import analyze, check_topography_necessity
+
+        for values in ((0, 0, False), (0, False, 0), (False, 0, 0)):
+            edges = [dict(id="report", u="A", v="B", map=lambda x, y=y: y) for y in values]
+            edges.extend(dict(id="report", u="C", v="B", map=lambda x: x) for _ in range(2))
+            spec = dict(vertices=["A", "B", "C"], edges=edges, samples_by_vertex={"A": [7, 7]})
+            result = t.audit_typed_interpretation_atlas(**spec)
+            self.assertEqual(result["parallel_route_pairs_checked"], 3)
+            self.assertEqual(result["parallel_route_pairs_untested"], 1)
+            expected = {frozenset((i, j)) for i, j in combinations(range(3), 2)
+                        if type(values[i]) is not type(values[j])}
+            actual = set()
+            for difference in result["discrepancy_vector"]:
+                i, = difference["path_P_indices"]
+                j, = difference["path_Q_indices"]
+                actual.add(frozenset((i, j)))
+                self.assertEqual(difference["path_P"], difference["path_Q"])
+                observations = difference["off_diagonal_pairs"]
+                self.assertEqual([row["input"] for row in observations], [7, 7])
+                self.assertTrue(all(row["path_P_val"] is values[i]
+                                    and row["path_Q_val"] is values[j] for row in observations))
+            self.assertEqual(actual, expected)
+            self.assertEqual(check_topography_necessity("atlas", spec)["discrepancy_count"], 2)
+            self.assertIn("2 of 3 tested route pairs disagree", str(analyze({"interpretation_atlas": spec})))
+
+    def test_atlas_reads_a_shared_prefix_once_for_each_sample_occurrence(self):
+        calls = []
+        def observed(x):
+            calls.append(x)
+            return len(calls)
+
+        edges = [dict(id="meter", u="A", v="B", map=observed),
+                 dict(id="out", u="B", v="C", map=lambda x: x),
+                 dict(id="out", u="B", v="C", map=lambda x: x + 10)]
+        audit = t.audit_typed_interpretation_atlas(["A", "B", "C"], edges, {"A": [9, 9]})
+        self.assertEqual(calls, [9, 9])
+        diff, = audit["discrepancy_vector"]
+        self.assertEqual({diff["path_P_indices"], diff["path_Q_indices"]}, {(0, 1), (0, 2)})
+        self.assertEqual([sorted([row["path_P_val"], row["path_Q_val"]])
+                          for row in diff["off_diagonal_pairs"]], [[1, 11], [2, 12]])
+
     def test_chords_use_the_same_occurrences_as_the_root(self):
         leaf = t.RawLeaf(1)
         branch = t.RawNode("stamp", leaf, leaf)

@@ -1408,6 +1408,7 @@ def check_topography_necessity(kind: str, payload: Any) -> dict[str, Any]:
             "dispersed_whole_input": f"{res['vertex_count']} typed chart(s), {res['edge_count']} edge(s), cycle rank {res['fundamental_cycle_rank']}",
             "positive_form_fixed_by_negative_and_whole": commutes,
             "parallel_route_pairs_checked": res["parallel_route_pairs_checked"],
+            "parallel_route_pairs_untested": res["parallel_route_pairs_untested"],
             "discrepancy_count": len(res["discrepancy_vector"]),
             "verdict": "DISSUADE_ADDED_TOPOGRAPHY" if commutes else "MINIMAL_SURVIVING_RESIDUAL_ONLY",
             "minimal_surviving_residual": None if commutes else {

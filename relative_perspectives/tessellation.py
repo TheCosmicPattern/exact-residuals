@@ -997,8 +997,8 @@ def audit_typed_interpretation_atlas(
       `{"id": str, "u": str, "v": str, "map": Callable[[Any], Any], "retained": [...], "forgotten": [...]}`
     Checks:
       1. Counts connected components and the cycle rank `|E| - |V| + c` of the underlying graph.
-      2. For every ordered vertex pair joined by two or more simple directed routes, compares the first
-         route `P` against each other route `Q` via `D_(P,Q)(x) = (F_P(x), F_Q(x))` on the sample inputs.
+      2. For distinct endpoints, compares every unordered pair of simple directed routes
+         on the same source samples, retaining both edge labels and positions in the edge list.
       3. Preserves the complete typed discrepancy record (off-diagonal pairs, forgotten structure,
          enlarged kernel fibers `Eq(q) <= Eq(f)`) instead of collapsing to a single pass/fail bit.
     """
@@ -1038,11 +1038,22 @@ def audit_typed_interpretation_atlas(
 
     cycle_rank = len(edges) - len(vertices) + components
 
-    def _compose_path(path_edges: Sequence[int], x: Any) -> Any:
-        val = x
-        for eidx in path_edges:
-            val = edges[eidx]["map"](val)
-        return val
+    # Keep each observation with its root sample position and actual route.
+    # An edge audit, a longer route and a factorization can all use the same
+    # prefix. Parallel edges with the same label remain separate.
+    readings = {u: {(): list(samples_by_vertex.get(u, ()))} for u in vertices}
+
+    def route_values(root: str, path: tuple[int, ...]) -> list[Any]:
+        cache = readings[root]
+        missing = []
+        prefix = path
+        while prefix not in cache:
+            missing.append(prefix)
+            prefix = prefix[:-1]
+        for extension in reversed(missing):
+            observe = edges[extension[-1]]["map"]
+            cache[extension] = [observe(x) for x in cache[extension[:-1]]]
+        return cache[path]
 
     def _find_directed_paths(start: str, goal: str, max_len: int) -> list[tuple[int, ...]]:
         res: list[tuple[int, ...]] = []
@@ -1064,8 +1075,9 @@ def audit_typed_interpretation_atlas(
     all_parallel_agree = True
 
     untested = []
+    untested_pair_count = 0
     for u in vertices:
-        u_samples = list(samples_by_vertex.get(u, ()))
+        u_samples = readings[u][()]
         for v in vertices:
             if u == v:
                 continue
@@ -1074,14 +1086,13 @@ def audit_typed_interpretation_atlas(
                 continue
             if not u_samples:
                 untested.append((u, v))
+                untested_pair_count += len(paths) * (len(paths) - 1) // 2
                 continue
-            p0 = paths[0]
-            for pk in paths[1:]:
+            outputs = {path: route_values(u, path) for path in paths}
+            for p0, pk in combinations(paths, 2):
                 parallel_pairs_checked += 1
                 off_diag = []
-                for x in u_samples:
-                    y0 = _compose_path(p0, x)
-                    yk = _compose_path(pk, x)
+                for x, y0, yk in zip(u_samples, outputs[p0], outputs[pk]):
                     if typed_reading_key(y0) != typed_reading_key(yk):
                         off_diag.append({"input": x, "path_P_val": y0, "path_Q_val": yk})
                 if off_diag:
@@ -1092,6 +1103,8 @@ def audit_typed_interpretation_atlas(
                         "kind": "off_diagonal_parallel_route_pair",
                         "source": u,
                         "target": v,
+                        "path_P_indices": p0,
+                        "path_Q_indices": pk,
                         "path_P": tuple(edges[i].get("id", f"e{i}") for i in p0),
                         "path_Q": tuple(edges[i].get("id", f"e{i}") for i in pk),
                         "off_diagonal_pairs": tuple(off_diag),
@@ -1103,16 +1116,17 @@ def audit_typed_interpretation_atlas(
     edge_kernel_audits = []
     for idx, e in enumerate(edges):
         u = str(e["u"])
-        u_samples = list(samples_by_vertex.get(u, ()))
+        u_samples = readings[u][()]
         if not u_samples:
             continue
         fibers: dict[Any, list[Any]] = defaultdict(list)
-        for x in u_samples:
-            fibers[typed_reading_key(e["map"](x))].append(x)
+        for x, y in zip(u_samples, route_values(u, (idx,))):
+            fibers[typed_reading_key(y)].append(x)
         collapsed = [tuple(f) for f in fibers.values()
                      if len({typed_reading_key(x) for x in f}) > 1]
         edge_kernel_audits.append({
             "edge": e.get("id", f"e{idx}"),
+            "edge_index": idx,
             "u": u,
             "v": str(e["v"]),
             "injective_on_samples": len(collapsed) == 0,
@@ -1134,11 +1148,10 @@ def audit_typed_interpretation_atlas(
 
     # Compare kernels for every simple route to each of the two charts.
     pairwise_factorization: list[dict[str, Any]] = []
-    for root_u, root_samples in samples_by_vertex.items():
-        if not root_samples or str(root_u) not in v_set:
+    for r_str in vertices:
+        r_list = readings[r_str][()]
+        if not r_list:
             continue
-        r_str = str(root_u)
-        r_list = list(root_samples)
         chart_vals = {r_str: [((), r_list)]}
         for dst in vertices:
             if dst == r_str:
@@ -1146,8 +1159,7 @@ def audit_typed_interpretation_atlas(
             d_paths = _find_directed_paths(r_str, dst, max_len=len(vertices))
             if d_paths:
                 chart_vals[dst] = [
-                    (tuple(edges[i].get("id", f"e{i}") for i in path),
-                     [_compose_path(path, x) for x in r_list])
+                    (path, route_values(r_str, path))
                     for path in d_paths
                 ]
         r_charts = list(chart_vals.keys())
@@ -1159,7 +1171,9 @@ def audit_typed_interpretation_atlas(
                 for from_path, source in chart_vals[cu]:
                     for to_path, target in chart_vals[cv]:
                         collision = factor_collision(r_list, source, target)
-                        comparisons.append({"from_path": from_path, "to_path": to_path,
+                        comparisons.append({"from_path_indices": from_path, "to_path_indices": to_path,
+                                            "from_path": tuple(edges[i].get("id", f"e{i}") for i in from_path),
+                                            "to_path": tuple(edges[i].get("id", f"e{i}") for i in to_path),
                                             "collision_witness": collision})
                 witness = next((r["collision_witness"] for r in comparisons
                                 if r["collision_witness"] is not None), None)
@@ -1180,6 +1194,7 @@ def audit_typed_interpretation_atlas(
         "components": components,
         "fundamental_cycle_rank": cycle_rank,
         "parallel_route_pairs_checked": parallel_pairs_checked,
+        "parallel_route_pairs_untested": untested_pair_count,
         "untested_parallel_routes": tuple(untested),
         "path_independent": all_parallel_agree,
         "discrepancy_vector": tuple(discrepancies),

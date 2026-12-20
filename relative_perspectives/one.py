@@ -4132,7 +4132,7 @@ class ClosureEngine:
             )
             ok = bool(res["path_independent"])
             nd = len(res["discrepancy_vector"])
-            pr = max(res["parallel_route_pairs_checked"], nd)
+            pr = res["parallel_route_pairs_checked"]
             return cls._frontier_packet(
                 "interpretation_atlas_q160", ("Face I", "Face IV"),
                 pr, pr - nd, 0, nd,
@@ -4140,9 +4140,9 @@ class ClosureEngine:
                 Persistence.CLOSED if ok else Persistence.DISPLACEABLE,
                 ok,
                 (
-                    f"Q160 atlas exact: {res['vertex_count']} vertex(es), {pr} parallel pair(s), 0 discrepancies"
+                    f"All {pr} simple-route pairs agree on the supplied samples"
                     if ok
-                    else f"Q160 atlas detected {nd}/{pr} non-commuting parallel route pair(s); uncollapsed discrepancy preserved"
+                    else f"{nd} of {pr} tested route pairs disagree; {res['parallel_route_pairs_untested']} pairs lack samples"
                 ),
                 "tessellation.audit_typed_interpretation_atlas", "parallel_routes", res,
             )
