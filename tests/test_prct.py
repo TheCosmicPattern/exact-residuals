@@ -98,6 +98,50 @@ class TestRelativePerspectivesUnified(unittest.TestCase):
                     self.assertFalse(report["packet"]["recomposed_exact"])
                     self.assertEqual(report["packet"]["persistence"], "INCOMPATIBLE")
 
+    def test_rendered_comparisons(self):
+        from tempfile import TemporaryDirectory
+        from relative_perspectives._html_ui import render_explorer_html
+
+        chrome = shutil.which("google-chrome") or shutil.which("chromium")
+        if not chrome:
+            mac = Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
+            if not mac.is_file():
+                self.skipTest("Chrome or Chromium needed to exercise the generated page")
+            chrome = str(mac)
+        html = render_explorer_html(user_section_html="", trace_json_safe="{}", active_domain_json='"ml"')
+        checks = """<script>
+        const elem = id => document.getElementById(id);
+        const checks = [];
+        function enter(id, value) {
+          elem(id).value = value;
+          elem(id).dispatchEvent(new Event('input'));
+        }
+        const graph = elem('g_edges').value;
+        for (const edges of [graph, graph.split(';').reverse().join(';')]) {
+          enter('g_edges', edges);
+          const out = elem('g_out').textContent;
+          checks.push(out.includes('[0, 3, 7, 10]') && out.includes('[0, 3, 7, 15]'));
+        }
+        enter('sp_w0','30,10');
+        checks.push(elem('sp_out').textContent.includes('reverses sign'));
+        enter('sp_w0','40,0'); enter('sp_w1','0,40');
+        checks.push(elem('sp_out').textContent.includes('Pooled: Treat=80.0% vs Ctrl=40.0%') &&
+                    elem('sp_out').textContent.includes('Adjusted contrast unavailable'));
+        enter('w_vals','1.006'); enter('w_fault','0:0040');
+        checks.push(elem('w_out').textContent.includes('0x3F81') && elem('w_out').textContent.includes('REPAIRED'));
+        enter('w_vals','0x0001,0x7F81'); enter('w_fault','0:0001');
+        const out = elem('w_out').textContent;
+        checks.push(out.includes('more than one tier') && out.includes('CLEAN') && out.includes('original: false'));
+        document.body.dataset.comparisons = checks.join(',');
+        </script>"""
+        with TemporaryDirectory() as temp:
+            page = Path(temp, "report.html")
+            page.write_text(html.replace("</body>", checks + "</body>"), encoding="utf-8")
+            run = subprocess.run([chrome, "--headless", "--disable-gpu", "--disable-dev-shm-usage",
+                                  "--user-data-dir=" + str(Path(temp, "profile")), "--dump-dom", page.as_uri()],
+                                 capture_output=True, text=True, timeout=60, check=True)
+            self.assertIn('data-comparisons="true,true,true,true,true,true"', run.stdout)
+
     def test_full_101_suites(self) -> None:
         res = rp.verify_all()
         self.assertEqual(res["status"], "ALL_PASS")

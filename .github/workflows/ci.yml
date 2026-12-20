@@ -23,6 +23,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
+      - name: Require the browser for the rendered comparison tests
+        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12'
+        run: command -v google-chrome || command -v chromium
       - name: Verify zero-dependency unittest suite
         run: |
           python3 -B -W error::ResourceWarning -m unittest discover -s tests -v

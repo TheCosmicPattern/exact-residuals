@@ -113,8 +113,8 @@ def render_explorer_html(
     </section>
 
     <section class="card">
-      <h3>3. Simpson's Paradox Causal Calculator</h3>
-      <p>Watch pooled correlation reverse against stratified <code>P(Y=1 | do(X))</code>.</p>
+      <h3>3. Can a pooled difference reverse?</h3>
+      <p>Compare each group at the same mix of mild and severe cases. A causal interpretation also needs a reason why adjustment for severity is appropriate.</p>
       <label>Mild (Z=0) success %: Treat vs Ctrl (e.g. <code>80,90</code>) <input id="sp_z0" value="80,90" /></label>
       <label>Mild weights (nT, nC) <input id="sp_w0" value="30,10" /></label>
       <label>Severe (Z=1) success %: Treat vs Ctrl <input id="sp_z1" value="30,40" /></label>
@@ -123,8 +123,8 @@ def render_explorer_html(
     </section>
 
     <section class="card">
-      <h3>4. Live BF16 Wind13 &amp; 0-RAM SECDED Simulator</h3>
-      <p>Across <code>1.0</code> (<code>0x3F7F &rarr; 0x3F80</code>), Hamming flips 8 bits; Wind13 + <code>GF(16)</code> cube ECC guard all top-14 bits.</p>
+      <h3>4. Which changes do the weight checks detect?</h3>
+      <p>The row size uses all the supplied words. The fault example uses the first 16, padded with zeros, and compares their upper 14 bits with saved checks. Use <code>weights --demo</code> for the example that writes check bits into a partner block.</p>
       <label>Weights (floats or hex) <input id="w_vals" value="0.99609375, 1.0, 1.125, -1.0" /></label>
       <label>Inject word fault(s) (<code>idx:mask</code>) <input id="w_fault" value="0:0x0040" /></label>
       <div id="w_out" class="out"></div>
@@ -303,21 +303,50 @@ function updateDioph() {{
   else {{ el.className = 'out bad'; el.textContent = `${{qDesc}}\\nTORSION OBSTRUCTION mod ${{g}}:\\ngcd(${{a}},${{b}}) = ${{g}} divides LHS, NOT ${{c}} -> NO integer solution!`; }}
 }}
 function updateSimpson() {{
-  const [p0t, p0c] = document.getElementById('sp_z0').value.split(',').map(x => parseFloat(x) / 100);
-  const [w0t, w0c] = document.getElementById('sp_w0').value.split(',').map(Number);
-  const [p1t, p1c] = document.getElementById('sp_z1').value.split(',').map(x => parseFloat(x) / 100);
-  const [w1t, w1c] = document.getElementById('sp_w1').value.split(',').map(Number);
-  const tot = (w0t + w0c + w1t + w1c) || 1;
-  const obsT = (p0t * w0t + p1t * w1t) / ((w0t + w1t) || 1), obsC = (p0c * w0c + p1c * w1c) / ((w0c + w1c) || 1);
-  const pz0 = (w0t + w0c) / tot, pz1 = (w1t + w1c) / tot;
-  const doT = pz0 * p0t + pz1 * p1t, doC = pz0 * p0c + pz1 * p1c;
-  const rev = (obsT - obsC) * (doT - doC) < 0, el = document.getElementById('sp_out');
-  el.className = rev ? 'out warn' : 'out';
-  el.textContent = `Observational : Treat=${{(obsT*100).toFixed(1)}}% vs Ctrl=${{(obsC*100).toFixed(1)}}%\\nCausal do(X)  : Treat=${{(doT*100).toFixed(1)}}% vs Ctrl=${{(doC*100).toFixed(1)}}%\\nSimpson Reversal: ${{rev ? 'YES (correlation flipped!)' : 'No reversal'}}`;
+  const el = document.getElementById('sp_out');
+  const entries = id => document.getElementById(id).value.split(',').map(x => x.trim() === '' ? null : Number(x));
+  const rates = [entries('sp_z0'), entries('sp_z1')];
+  const counts = [entries('sp_w0'), entries('sp_w1')];
+  el.className = 'out';
+  if (counts.some(row => row.length !== 2 || row.some(n => !Number.isSafeInteger(n) || n < 0)) ||
+      rates.some((row,i) => row.length !== 2 || row.some((p,g) => counts[i][g] > 0 && (p === null || !Number.isFinite(p) || p < 0 || p > 100)))) {{
+    el.textContent = 'Enter two nonnegative counts per stratum and a percentage from 0 to 100 for each observed group.';
+    return;
+  }}
+  const totals = [0,1].map(g => counts[0][g] + counts[1][g]);
+  if (totals.some(n => n === 0)) {{
+    el.textContent = 'Pooled and adjusted contrasts unavailable: at least one group has no observations.';
+    return;
+  }}
+  const pooled = totals.map((n,g) => counts.reduce((s,row,i) => s + (row[g] ? rates[i][g] * row[g] : 0), 0) / n);
+  const comparison = values => `Treat=${{values[0].toFixed(1)}}% vs Ctrl=${{values[1].toFixed(1)}}%`;
+  el.textContent = 'Pooled: ' + comparison(pooled);
+  if (counts.some(([t,c]) => (t === 0) !== (c === 0))) {{
+    el.textContent += '\\nAdjusted contrast unavailable: an occupied stratum has observations from only one group.';
+    return;
+  }}
+  const adjusted = [0,1].map(g => counts.reduce((s,[t,c],i) => s + (t+c ? (t+c)*rates[i][g] : 0), 0) / (totals[0]+totals[1]));
+  const reversed = (pooled[0]-pooled[1]) * (adjusted[0]-adjusted[1]) < 0;
+  el.className = reversed ? 'out warn' : 'out';
+  el.textContent += '\\nStandardized: ' + comparison(adjusted) + (reversed ? '\\nThe difference reverses sign.' : '');
 }}
 const GF16_CUBE = [0x0,0x1,0x8,0xF,0xC,0xA,0x1,0x1,0xA,0xF,0xF,0xC,0x8,0xA,0x8,0xC];
 function popc(n) {{ let c = 0; while (n) {{ c += n & 1; n >>>= 1; }} return c; }}
-function f32ToBf16(x) {{ const ab = new ArrayBuffer(4), dv = new DataView(ab); dv.setFloat32(0, x, false); return dv.getUint16(0, false); }}
+function nearestFiniteBf16(x) {{
+  const a = Math.abs(x);
+  const sign = x < 0 ? 0x8000 : 0;
+  const value = word => word < 128 ? word * 2**-133 :
+    (128 + (word & 127)) * 2**((word >>> 7) - 134);
+  let lo = 0, hi = 0x7F7F;
+  while (lo < hi) {{
+    const mid = Math.ceil((lo + hi) / 2);
+    if (value(mid) <= a) lo = mid;
+    else hi = mid - 1;
+  }}
+  if (lo === 0x7F7F) return sign | lo;
+  const halfway = (value(lo) + value(lo + 1)) / 2;
+  return sign | (lo + Number(a > halfway || (a === halfway && (lo & 1))));
+}}
 function eccCompute(blk) {{
   let p14=0, pos4=0, pall=0, pcube=0;
   for (let k=0; k<16; k++) {{ const hi = (blk[k] & 0xFFFF) >>> 2; p14 ^= hi; if (popc(hi) & 1) {{ pos4 ^= k; pall ^= 1; pcube ^= GF16_CUBE[k]; }} }}
@@ -325,16 +354,23 @@ function eccCompute(blk) {{
 }}
 function updateWeights() {{
   const toks = document.getElementById('w_vals').value.split(',').map(s => s.trim()).filter(Boolean);
-  const words = toks.map(s => s.toLowerCase().startsWith('0x') ? (parseInt(s, 16) & 0xFFFF) : f32ToBf16(parseFloat(s) || 0));
+  const el = document.getElementById('w_out');
+  const words = toks.map(s => /^0x[0-9a-f]{{1,4}}$/i.test(s) ? parseInt(s,16) :
+    /^0x/i.test(s) || !Number.isFinite(Number(s)) ? NaN : nearestFiniteBf16(Number(s)));
+  if (!words.length || words.some(w => !Number.isFinite(w))) {{
+    el.textContent = 'Enter finite numbers or raw hexadecimal words from 0x0000 through 0xFFFF.';
+    return;
+  }}
   const exps = words.map(w => (w >>> 7) & 0xFF);
   const minE = exps.length ? Math.min(...exps) : 0, maxE = exps.length ? Math.max(...exps) : 0, span = maxE - minE;
-  const blk = Array.from({{length:16}}, (_, i) => words.length ? words[i % words.length] : 0x3F80);
+  const blk = Array.from({{length:16}}, (_, i) => words[i] ?? 0);
   const ref = eccCompute(blk);
   const cor = blk.slice();
-  document.getElementById('w_fault').value.split(',').map(s => s.trim()).filter(Boolean).forEach(part => {{
-    const [ix, ms] = part.split(':'); const idx = Math.max(0, Math.min(15, parseInt(ix||'0',10)));
-    const msk = parseInt(ms||'0', 16) || 0; cor[idx] = (cor[idx] ^ msk) & 0xFFFF;
-  }});
+  for (const part of document.getElementById('w_fault').value.split(',').map(s=>s.trim()).filter(Boolean)) {{
+    const match = /^([0-9]+):(?:0x)?([a-f0-9]{{1,4}})$/i.exec(part);
+    if (!match || Number(match[1]) >= 16) {{ el.textContent = 'Use a word index from 0 to 15 and a hexadecimal mask, for example 0:0x0040.'; return; }}
+    cor[Number(match[1])] ^= parseInt(match[2],16);
+  }}
   const obs = eccCompute(cor);
   const sp14 = obs.p14 ^ ref.p14, spos = obs.pos4 ^ ref.pos4, spall = obs.pall ^ ref.pall, spc = obs.pcube ^ ref.pcube;
   let st = 'CLEAN';
@@ -342,10 +378,10 @@ function updateWeights() {{
     if (spall === 1 && spc === GF16_CUBE[spos] && sp14 !== 0) {{ cor[spos] ^= (sp14 << 2); st = `REPAIRED word #${{spos}} (mask 0x${{(sp14<<2).toString(16).toUpperCase().padStart(4,'0')}})`; }}
     else st = 'MULTI_DETECTED (uncorrectable multi-word corruption)';
   }}
-  const el = document.getElementById('w_out');
   el.className = st.startsWith('MULTI') ? 'out bad' : 'out';
   const rawB = words.length * 2, w13B = 1 + ((13 * words.length + 7) >> 3);
-  el.textContent = `BF16 hex  : [${{words.slice(0,8).map(w => '0x'+w.toString(16).toUpperCase().padStart(4,'0')).join(', ')}}]\\nWind13    : ${{rawB}}B -> ${{w13B}}B (exp span=${{span}} <= 31: ${{span <= 31}})\\n0-RAM ECC : ${{st}} (exact recover=${{cor.every((v,i)=>v===blk[i])}})`;
+  const packing = span <= 31 ? `${{rawB}}B to ${{w13B}}B in one row` : `span ${{span}} exceeds 31, so these words need more than one tier`;
+  el.textContent = `BF16 hex: [${{words.slice(0,8).map(w => '0x'+w.toString(16).toUpperCase().padStart(4,'0')).join(', ')}}]\\nWind13: ${{packing}}\\nUpper-bit checks: ${{st}}. Every word equals its original: ${{cor.every((v,i)=>v===blk[i])}}.`;
 }}
 function solveSym(A, b) {{
   const n = b.length, M = A.map((r,i) => r.slice().concat([b[i]]));
