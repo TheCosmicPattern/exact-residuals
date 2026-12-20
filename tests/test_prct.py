@@ -698,6 +698,7 @@ class TestRelativePerspectivesUnified(unittest.TestCase):
     def test_strict_cli_and_reusable_action_files(self) -> None:
         import contextlib
         import io
+        import json
         from pathlib import Path
         import tempfile
 
@@ -723,6 +724,20 @@ class TestRelativePerspectivesUnified(unittest.TestCase):
                 self.assertEqual(rp.cli_main(["weights", str(sf_p), str(sf_p), "--strict"]), 0)
                 self.assertEqual(rp.cli_main(["inspect", str(td), "--strict"]), 1)
                 self.assertEqual(rp.cli_main(["inspect", str(td)]), 0)
+
+            for inputs in ([bad_p, sf_p], [sf_p, bad_p], [bad_p]):
+                with self.subTest(inputs=inputs):
+                    output, errors = io.StringIO(), io.StringIO()
+                    with contextlib.redirect_stdout(output), contextlib.redirect_stderr(errors):
+                        self.assertEqual(rp.cli_main(["weights", "--strict", *map(str, inputs)]), 1)
+                    self.assertIn(str(bad_p) + ": ", errors.getvalue())
+                    if sf_p in inputs:
+                        self.assertIn(str(sf_p) + ":\n", output.getvalue())
+
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                self.assertEqual(rp.cli_main(["weights", "--json", str(sf_p), str(sf_p)]), 0)
+            self.assertEqual(len(json.loads(output.getvalue())), 2)
 
     def test_audit_regressions(self) -> None:
         import contextlib

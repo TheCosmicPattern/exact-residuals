@@ -1796,24 +1796,35 @@ def _dispatch_cli(parser: argparse.ArgumentParser, args: argparse.Namespace, *, 
             return 0
         if len(raw_wt) > 1 and all(Path(x).exists() for x in raw_wt):
             sf_reports = []
-            for p_w in raw_wt:
-                if p_w.lower().endswith((".safetensors", ".safetensors.index.json")):
-                    sf_reports.append(audit_safetensors_weights(p_w, tensor_name=args.tensor, domain=args.domain))
-                else:
-                    sf_reports.append(wb_inspect(p_w, domain=args.domain))
+            failed_input = False
+            for filename in raw_wt:
+                try:
+                    if filename.lower().endswith((".safetensors", ".safetensors.index.json")):
+                        report = audit_safetensors_weights(filename, tensor_name=args.tensor, domain=args.domain)
+                    else:
+                        report = wb_inspect(filename, domain=args.domain)
+                except (PRCTInputError, OSError) as exc:
+                    print(f"{filename}: {exc}", file=sys.stderr)
+                    failed_input = True
+                    continue
+                sf_reports.append(report)
+                if not args.json:
+                    print(f"{filename}:")
+                    print(report.summary(explain=bool(args.explain)))
+            if failed_input:
+                return 1
             if args.json:
                 _emit(sf_reports, True, summary=False)
-            else:
-                for idx_w, r_w in enumerate(sf_reports):
-                    if idx_w > 0:
-                        print()
-                    print(r_w.summary())
             if args.strict and any(r["packet"]["persistence"] == "INCOMPATIBLE" for r in sf_reports):
                 return 1
             return 0
         tgt_w = " ".join(raw_wt).strip() if len(raw_wt) > 1 else raw_wt[0].strip()
         if Path(tgt_w).is_file() and tgt_w.lower().endswith((".safetensors", ".safetensors.index.json")):
-            rep_sf = audit_safetensors_weights(tgt_w, tensor_name=args.tensor, domain=args.domain)
+            try:
+                rep_sf = audit_safetensors_weights(tgt_w, tensor_name=args.tensor, domain=args.domain)
+            except (PRCTInputError, OSError) as exc:
+                print(f"{tgt_w}: {exc}", file=sys.stderr)
+                return 1
             if args.json:
                 _emit(rep_sf, True, summary=False)
             else:
