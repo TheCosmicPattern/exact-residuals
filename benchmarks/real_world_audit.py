@@ -278,7 +278,10 @@ def run_all_benchmarks(*, verbose: bool = True) -> dict[str, Any]:
     ten_rep = inspect(_DuckTensor(), domain="ml")
     sol_rep = solve("2x + 4y = 1; 6y = 6", domain="systems")
     iv_rep = check_interval("1001/1000", "1/100", 1, domain="ml")
-    gr_rep = inspect([(0, 1, 3), (1, 3, 7), (0, 2, 7), (2, 3, 8), (1, 2, 4)], domain="systems")
+    diamond = [(0, 1, 3), (1, 3, 7), (0, 2, 7), (2, 3, 8), (1, 2, 4)]
+    tied = inspect(diamond, domain="systems")["answer"]
+    _check(tied["fault_edges"] is None and len(tied["minimum_repairs"]) == 2, "Diamond must tie")
+    gr_rep = inspect(diamond + [(0, 3, 15)], domain="systems")
     _check(df_rep["kind"] == "tabular_dataset", "Expected duck-typed DataFrame -> tabular_dataset")
     _check(ten_rep["kind"] == "weights_protection", "Expected duck-typed Tensor -> weights_protection")
     _check(str(sol_rep["answer"]["rational_solution"]["x"]) == "-3/2", "Expected exact x=-3/2 Q-solution")

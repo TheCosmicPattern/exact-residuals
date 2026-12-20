@@ -121,6 +121,7 @@ Each classical method below isolates one projection by discarding a specific res
 Each problem below shows an exact input where a standard numerical or logical approximation loses information by algebra, followed by the exact $\mathbb{Z}/\mathbb{Q}$ calculation that recovers the answer without loss:
 
 1. **Sparse Network Fault Isolation & Edge-Bound Verification:**
+   - *What the five readings establish:* The two measured paths from vertex 0 to vertex 3 total 10 and 15. Either single-edge correction fits. In a tie, `inspect` gives each candidate's edges, corrections and vertex potentials in `minimum_repairs` and leaves the single-repair fields unset. With a unique minimum it fills those fields as well. When no candidate fits within the search bound, the list is empty.
    - *Where approximation fails:* On a 4-node diamond with true vertex potentials `(0, 3, 7, 10)` and a single `+5` edge fault, least-squares projection smears the error onto healthy nodes `(0, 29/8, 51/8, 25/2)`. On a triangle with clock-biased readings `(11, -9, 2)` under edge bounds `[1, 1, 2]`, the loop sum vanishes (`11 - 9 - 2 = 0`), leaving vertex bias invisible to curl alone.
    - *Exact algorithm:* Sparse cycle-cut decoding recovers any fault pattern with $2w < \lambda(G)$ with `0` smearing (all `6/6` single faults on $K_4$, simultaneous 2-faults on $K_6$), identifies exact immune nodes on tie cuts, and flags edge-bound violations (`abs(y_e) <= L_e`) directly alongside cycle curl.
 2. **Schema Join Repair, Complement-Paired Rule Induction & Factor-Port Graphs:**

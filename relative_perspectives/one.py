@@ -3198,7 +3198,25 @@ class ClosureEngine:
         nv = 1 + max(max(u, v) for u, v, _ in edges_in)
         cfd = sparse_cographic_fault_decode(nv, edges_in, max_faults=2)
         hyps = cfd.get("hypotheses", ())
-        fmap = dict(hyps[0]["fault_values"]) if hyps else {}
+        if len(hyps) != 1:
+            # Any one candidate can close the cycles. Only a unique minimum
+            # repair justifies choosing one of those corrected graphs.
+            pkt = ObservationPacket(
+                whole=len(edges_in), view_for=0, lift_aft=0, residual_un=len(edges_in),
+                carrier_kind=carrier_hint or CarrierKind.MIXED,
+                persistence=Persistence.DISPLACEABLE if hyps else Persistence.INCOMPATIBLE,
+                recomposed_exact=False,
+                minimal_discriminator=(f"{len(hyps)} minimum repairs. Calibration required."
+                                       if hyps else "No repair within two faults."),
+                provenance="geometry.sparse_cographic_fault_decode",
+                algebra_law="additive", unit="edges",
+            )
+            return _packet_result(
+                "cographic_fault_repair", ("Face III", "Face IV"), pkt,
+                {"repaired_edges": None, "fault_values": None, "hodge_after_repair": None,
+                 "cographic_fault_decode": cfd},
+            )
+        fmap = dict(hyps[0]["fault_values"])
         repaired_edges = [(u, v, w - fmap.get(idx, Fraction(0))) for idx, (u, v, w) in enumerate(edges_in)]
         hh_after = hodge_helmholtz_graph_solve(nv, repaired_edges)
         ok_rep = bool(hh_after["exact_conservative"])
@@ -3241,7 +3259,11 @@ class ClosureEngine:
             ck = carrier_hint or CarrierKind.MIXED
         if motion.get("w5_bound_violations") or any("metric" in str(it.get("kind", "")) for it in irred):
             pers = Persistence.INCOMPATIBLE
-        elif motion.get("cographic_fault_hypotheses", 0) > 0:
+        elif motion.get("cographic_fault_hypotheses") == 0:
+            pers = Persistence.INCOMPATIBLE
+        elif motion.get("cographic_fault_hypotheses", 0) > 1:
+            pers = Persistence.DISPLACEABLE
+        elif motion.get("cographic_fault_hypotheses", 0) == 1:
             pers = Persistence.REPAIRABLE
         elif irred or motion.get("cyclotomic_blind_orders"):
             pers = Persistence.DISPLACEABLE
@@ -3253,7 +3275,12 @@ class ClosureEngine:
         n_lift = exact_int(sum(1 for r in rounds_rec if r.get("outcome") == "LIFTED"), "lifted_count")
         n_irred = n_tot - n_coll - n_lift
         disc = irred[0]["exact_minimal_discriminator"] if irred else "All fibers closed at Rest fixpoint"
-        ncut = "decode_cographic_faults" if (arch == "graph_holonomy" and motion.get("cographic_fault_hypotheses", 0) > 0) else None
+        count = motion.get("cographic_fault_hypotheses") if arch == "graph_holonomy" else None
+        if count is not None:
+            disc = ("No repair within two faults." if count == 0 else
+                    "One minimum repair available." if count == 1 else
+                    f"{count} minimum repairs. Calibration required.")
+        ncut = "decode_cographic_faults" if count else None
         pkt = ObservationPacket(
             whole=n_tot,
             view_for=n_coll,
@@ -3261,7 +3288,7 @@ class ClosureEngine:
             residual_un=n_irred,
             carrier_kind=ck,
             persistence=pers,
-            recomposed_exact=unfold_res["fixpoint_reached"],
+            recomposed_exact=unfold_res["fixpoint_reached"] and count is None,
             minimal_discriminator=disc,
             provenance=f"one.PRCTWhole.unfold ({arch})",
             algebra_law="additive",
@@ -4284,7 +4311,7 @@ class ClosureEngine:
         "decode_cographic_faults": {
             "from_modalities": ("graph_holonomy",),
             "to_modality": "cographic_fault_repair",
-            "description": "Isolate sparse cographic cut faults and subtract without L^2 smearing to close conservative.",
+            "description": "Subtract a unique minimum repair or retain every tied candidate for calibration.",
             "transform": staticmethod(lambda orig, _cur: {"cographic_repair": orig}),
         },
         "inspect_torsion_snf": {

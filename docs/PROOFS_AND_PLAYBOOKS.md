@@ -968,6 +968,7 @@ All commands below use `python3 -B -O -m exact_residuals` (with `python3 -B -O -
    - `python3 -B -O -m exact_residuals wrap-cleave "-7/3,0,11/5,19/4" --mode quantize --step 1/3`
 5. **Sensor Meshes, Zero-Smear Cut Faults & Edge-Bound Guards:** Compute chord holonomies $s = C_{\mathrm{fund}} y$, subtract minimal-support faults ($2w < \lambda(G)$), and pass `--edge-bounds` to catch vertex clock biases even when cycle curl vanishes.
    - `python3 -B -O -m exact_residuals holonomy-mesh --num-vertices 4 --edges '[[0,1,3],[1,3,7],[0,2,7],[2,3,8],[1,2,4]]' --locate-faults`
+     The two paths to vertex 3 total 10 and 15. Either edge 1 or edge 3 can account for the discrepancy by itself. An additional reading `[0,3,15]` makes edge 1 the unique minimum repair. Edge numbers start at zero in the supplied list.
    - `python3 -B -O -m exact_residuals holonomy-mesh --edges '[[0,1,11],[1,2,-9],[0,2,2]]' --edge-bounds '1,1,2'` *(outputs `exact_conservative: true`, `cycle_consistent_but_metric_impossible: true`, `2` bound violations)*
 6. **Periodic Base-Shear Tomography & Cross-Instrument Bijection:** Test $\gcd_{\mathbb{Q}[z]}(P_{m,b}, z^m - 1) = 1$, unblind via sheared base $b' = b + mh$, or check $\ker(f) = \ker(g)$ across aligned tables.
    - `python3 -B -O -m exact_residuals cyclotomic-shear --m 12 --b 3 --bounds "7:0:10,10:0:7,11:2:6"`

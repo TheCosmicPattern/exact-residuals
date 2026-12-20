@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Catch four everyday quantitative lies in under one second (zero dependencies).
+"""Four worked examples of what a numerical answer lets you conclude.
 
 Run directly from a fresh clone:
     python3 -B -O examples/catch_four_lies.py
@@ -26,8 +26,7 @@ from exact_residuals import (  # noqa: E402
 
 
 def main() -> int:
-    print("Exact Residuals — Four Everyday Shortcuts Caught Live")
-    print("=" * 60)
+    print("Exact Residuals — What does this answer let you conclude?")
 
     def _fmt(v: object) -> object:
         if isinstance(v, (list, tuple)):
@@ -37,9 +36,9 @@ def main() -> int:
     # 1. Float / rational linear solver hides integer impossibility
     eq = solve("2x + 4y = 1; 6y = 6")
     q_sol = {k: str(v) for k, v in eq["answer"]["rational_solution"].items()}
-    print("\n1) Integer vs. Rational Trap: `2x + 4y = 1; 6y = 6`")
-    print("   Naive R/Q solver :", q_sol)
-    print("   Exact integer Z  :", eq["headline"])
+    print("\n1) Can whole-number counts satisfy 2x + 4y = 1 and 6y = 6?")
+    print("   Rational solution:", q_sol)
+    print("   Integer check    :", eq["headline"])
 
     # 2. Pooled group statistics hide Simpson reversal
     rows = (
@@ -49,26 +48,27 @@ def main() -> int:
         + [{"dept": "hard", "drug": 0, "ok": 1}] * 12 + [{"dept": "hard", "drug": 0, "ok": 0}] * 18
     )
     cz = causal_effect(rows, treatment="drug", outcome="ok")
-    print("\n2) Pooled Study Reversal (`drug` -> `ok`)")
+    print("\n2) Does the treatment advantage survive adjustment for department?")
     print("   Pooled average   :", cz["answer"]["obs_P_treat_vs_ctrl"])
-    print("   Causal P(Y|do(X)):", cz["answer"]["causal_do_treat_vs_ctrl"])
+    print("   Adjusted difference under the example's causal model:", cz["answer"]["causal_do_treat_vs_ctrl"])
     print("   Finding          :", cz["headline"])
 
-    # 3. Least-squares smears one broken edge over every healthy neighbor
+    # 3. Either one of two repairs fits the same five readings.
     edges = [(0, 1, 3), (1, 3, 7), (0, 2, 7), (2, 3, 8), (1, 2, 4)]
     gr = inspect(edges)
-    print("\n3) Single Broken Sensor Link (`0->1->3->2->0`)")
-    print("   L2 smeared nodes :", _fmt(gr["answer"]["l2_smeared_potential"]))
-    print("   Zero-smear nodes :", _fmt(gr["answer"]["zero_smear_potential"]), f"(isolated edge {list(gr['answer']['fault_edges'])})")
+    print("\n3) One path totals 10 and another totals 15. Which link failed?")
+    print("   Least-squares fit:", _fmt(gr["answer"]["l2_smeared_potential"]))
+    for repair in gr["answer"]["minimum_repairs"]:
+        print("   Possible repair  :", list(repair["fault_edges"]), "with nodes", _fmt(repair["zero_smear_potential"]))
 
     # 4. Naive [7,4,3] Hamming quantization breaks across BF16 power-of-two boundary
     bias = audit_carrier_bias()
     pw = protect_weights([0.99609375, 1.0, 1.125, -1.0] * 4)
     iv = check_interval("1001/1000", "1/100", threshold=1)
-    print("\n4) BF16 Power-of-Two Cliff (exp `0x7F -> 0x80` at `2.0`) & Interval Truncation")
+    print("\n4) How many bits change in one BF16 step across 2.0?")
     print("   Naive Hamming    :", f"flips {bias['cliff_jump_0x7F_to_0x80_hamming_bits']} exponent bits (15 word bits across 0x3FFF -> 0x4000; up to {bias['max_hamming_snap_rel_error']}x relative snap error)")
     print("   Wind13 + SECDED  :", pw["headline"])
-    print("   Interval guard   :", iv["headline"])
+    print("   Can 1.001 ± 0.01 settle which side of 1 the value is on?", iv["headline"])
     return 0
 
 

@@ -357,9 +357,9 @@ def _derive_method_from_evidence(
         meas = f"conservative={answer.get('conservative')}, fault_edges={answer.get('fault_edges')}, cut_distance_lambda={lam}"
         if isinstance(lam, int) and lam > 0:
             uniq_r = (lam - 1) // 2
-            blind = f"Unique zero-smear decoding holds strictly for fault weight w <= {uniq_r} (2w < lambda={lam}); faults with 2w >= {lam} admit rival cuts"
+            blind = f"Uniqueness is guaranteed for fault weight w <= {uniq_r} (2w < lambda={lam}). Beyond that guarantee, inspect the actual alternatives."
         else:
-            blind = "Uniform vertex gauge shifts phi -> phi + c lie in ker(B^T) unless explicit edge bounds are supplied"
+            blind = "Uniform shifts phi -> phi + c preserve all edge differences and their bounds"
         return mech, meas, blind
 
     if kind == "integer_matrix":
@@ -3191,6 +3191,7 @@ def _inspect_impl(
                 else hh["potential_phi"]
             )
             n_fault_edges = 0
+            unresolved_edges = 0
             if hh["cycle_consistent_but_metric_impossible"]:
                 viols = hh["physical_bound_violations"]
                 viol_idx = {v["edge_index"] for v in viols if isinstance(v, Mapping) and "edge_index" in v}
@@ -3209,39 +3210,50 @@ def _inspect_impl(
             else:
                 cfd = sparse_cographic_fault_decode(nv, edges_mapped, max_faults=2)
                 hyps = cfd.get("hypotheses", ())
-                fault_edges = hyps[0]["fault_edges"] if hyps else ()
-                fault_vals = hyps[0]["fault_values"] if hyps else {}
-                n_fault_edges = min(len(edges_mapped), len(fault_edges)) if fault_edges else min(len(edges_mapped), 1)
-                clean_phi_raw = hyps[0]["potential_phi"] if hyps else hh["potential_phi"]
-                clean_phi_disp: Any = (
-                    {str(labels[i]): clean_phi_raw[i] for i in range(nv)}
-                    if custom_lbls
-                    else clean_phi_raw
-                )
-                min_w = cfd["minimum_fault_weight"] if cfd["minimum_fault_weight"] is not None else ">2"
-                if custom_lbls:
-                    edge_desc = [f"{labels[edges_mapped[idx][0]]}->{labels[edges_mapped[idx][1]]}" for idx in fault_edges]
-                    headline = f"Localized {min_w} faulted edge(s) {edge_desc} with ZERO smearing (vs least-squares L2 smear)."
-                else:
-                    headline = (
-                        f"Localized {min_w} faulted edge(s) {list(fault_edges)} with ZERO smearing "
-                        f"(vs least-squares L2 smear)."
-                    )
-                naive_trap = f"Least-squares L2 spreads fault into clean node potentials {_fmt_val(pot_display)}; sparse decoding restores {_fmt_val(clean_phi_disp)}."
+                def candidate(h):
+                    indices = h["fault_edges"]
+                    phi = h["potential_phi"]
+                    return {
+                        "fault_edges": indices,
+                        "fault_edge_labels": [
+                            f"{labels[edges_mapped[i][0]]}->{labels[edges_mapped[i][1]]}" for i in indices
+                        ] if custom_lbls else None,
+                        "fault_values": h["fault_values"],
+                        "zero_smear_potential": {str(labels[i]): phi[i] for i in range(nv)} if custom_lbls else phi,
+                    }
+
+                candidates = [candidate(h) for h in hyps]
+                unique = len(candidates) == 1
+                n_fault_edges = cfd["minimum_fault_weight"] if candidates else 0
+                if not candidates:
+                    unresolved_edges = len(edges_mapped)
                 ans = {
                     "conservative": False,
-                    "fault_edges": fault_edges,
-                    "fault_edge_labels": [f"{labels[edges_mapped[i][0]]}->{labels[edges_mapped[i][1]]}" for i in fault_edges] if custom_lbls else None,
-                    "fault_values": fault_vals,
-                    "zero_smear_potential": clean_phi_disp,
+                    "fault_edges": None, "fault_edge_labels": None,
+                    "fault_values": None, "zero_smear_potential": None,
+                    "minimum_repairs": candidates,
                     "l2_smeared_potential": pot_display,
                     "cut_distance_lambda": cfd["cut_distance_lambda"],
                 }
-                pers = Persistence.REPAIRABLE if cfd["within_unique_radius"] else Persistence.DISPLACEABLE
-                recomp = bool(cfd["within_unique_radius"])
+                if unique:
+                    ans.update(candidates[0])
+                    ids = ans["fault_edge_labels"] if custom_lbls else list(ans["fault_edges"])
+                    headline = f"One minimum repair isolates {n_fault_edges} faulted edge(s) {ids}."
+                elif candidates:
+                    headline = f"{len(candidates)} minimum repairs agree with the readings. No unique repair."
+                else:
+                    headline = "No conservative repair within two edge faults."
+                naive_trap = f"Least squares returns {_fmt_val(pot_display)}. These fitted values alone cannot identify which edge failed."
+                if unique:
+                    pers = Persistence.REPAIRABLE
+                elif candidates:
+                    pers = Persistence.DISPLACEABLE
+                else:
+                    pers = Persistence.INCOMPATIBLE
+                recomp = unique
             pkt = ObservationPacket(
-                whole=len(edges_mapped), view_for=len(edges_mapped) - n_fault_edges,
-                lift_aft=n_fault_edges, residual_un=0,
+                whole=len(edges_mapped), view_for=len(edges_mapped) - n_fault_edges - unresolved_edges,
+                lift_aft=n_fault_edges, residual_un=unresolved_edges,
                 carrier_kind=CarrierKind.MIXED, persistence=pers, recomposed_exact=recomp,
                 minimal_discriminator=headline, provenance="workbench.inspect (graph)", algebra_law="additive",
                 unit="edges",

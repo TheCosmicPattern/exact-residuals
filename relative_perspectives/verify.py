@@ -3285,10 +3285,11 @@ def run_self_test() -> dict[str, Any]:
 
         g_rep = wb_inspect([(0, 1, 3), (1, 3, 7), (0, 2, 7), (2, 3, 8), (1, 2, 4)])
         require(
-            g_rep["answer"]["fault_edges"] == (1,)
-            and g_rep["answer"]["fault_values"] == {1: Fraction(-5)}
-            and g_rep["answer"]["zero_smear_potential"] == (Fraction(0), Fraction(3), Fraction(7), Fraction(15)),
-            "Workbench zero-smear graph inspect failed",
+            g_rep["answer"]["fault_edges"] is None
+            and g_rep["answer"]["zero_smear_potential"] is None
+            and [(h["fault_values"], h["zero_smear_potential"]) for h in g_rep["answer"]["minimum_repairs"]]
+            == [({1: -5}, (0, 3, 7, 15)), ({3: 5}, (0, 3, 7, 10))],
+            "Workbench must retain both minimum repairs",
         )
         gb_rep = wb_inspect([(0, 1, 11), (1, 2, -9), (0, 2, 2)], bounds=[1, 1, 2])
         require(len(gb_rep["answer"]["bound_violations"]) == 2, "Workbench graph edge-bound twin failed")
@@ -3383,8 +3384,10 @@ def run_self_test() -> dict[str, Any]:
         g_lbl = wb_inspect([("NYC", "BOS", 3), ("BOS", "DC", 7), ("NYC", "DC", 15)])
         require(
             g_lbl["kind"] == "graph_network"
-            and g_lbl["answer"]["fault_edge_labels"] == ["NYC->BOS"]
-            and g_lbl["answer"]["zero_smear_potential"] == {"NYC": Fraction(0), "BOS": Fraction(8), "DC": Fraction(15)},
+            and g_lbl["answer"]["fault_edge_labels"] is None
+            and [h["fault_edge_labels"] for h in g_lbl["answer"]["minimum_repairs"]]
+            == [["NYC->BOS"], ["BOS->DC"], ["NYC->DC"]]
+            and g_lbl["answer"]["minimum_repairs"][0]["zero_smear_potential"] == {"NYC": 0, "BOS": 8, "DC": 15},
             "Workbench labeled graph inspection failed",
         )
         g_dict = wb_inspect([
@@ -3442,12 +3445,13 @@ def run_self_test() -> dict[str, Any]:
             and cw_t["trace"][-1]["details"]["tier_count"] == 2,
             "ClosureEngine wide-span tiered Wind13 chain failed",
         )
-        # 3. Graph holonomy chains into cographic fault repair closing strictly conservative
+        # 3. Both alternatives close the cycles. Neither is uniquely justified.
         cg = ClosureEngine.close([(0, 1, 3), (1, 3, 7), (0, 2, 7), (2, 3, 8), (1, 2, 4)])
         require(
             cg["rounds"] == 2
             and [t["modality"] for t in cg["trace"]] == ["graph_holonomy", "cographic_fault_repair"]
-            and cg["trace"][-1]["persistence"] == Persistence.CLOSED
+            and cg["trace"][-1]["persistence"] == Persistence.DISPLACEABLE
+            and not cg["converged"] and cg["trace"][-1]["details"]["repaired_edges"] is None
             and all(t["packet"]["double_entry_verified"] for t in cg["trace"]),
             "ClosureEngine graph_holonomy -> cographic_fault_repair failed",
         )

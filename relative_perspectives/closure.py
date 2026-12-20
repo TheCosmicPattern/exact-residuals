@@ -1276,10 +1276,10 @@ def check_topography_necessity(kind: str, payload: Any) -> dict[str, Any]:
         max_f = int(payload.get("max_faults", 2))
         hh = hodge_helmholtz_graph_solve(nv, edges)
         fd = sparse_cographic_fault_decode(nv, edges, max_faults=max_f)
-        exact_recovered = bool(fd["within_unique_radius"] or fd["hypothesis_count"] == 1)
+        exact_recovered = fd["hypothesis_count"] == 1
         l2_phi = hh["potential_phi"]
-        repaired_phi = fd["hypotheses"][0]["potential_phi"] if fd["hypotheses"] else l2_phi
-        l2_smears = (l2_phi != repaired_phi)
+        repaired_phi = fd["hypotheses"][0]["potential_phi"] if exact_recovered else None
+        l2_smears = (l2_phi != repaired_phi) if exact_recovered else None
         return {
             "kind": "network",
             "negative_rendition": f"zero-cycle checks (nonzero cycles={fd['nonzero_cycle_count']})",

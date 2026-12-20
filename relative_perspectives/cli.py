@@ -388,16 +388,18 @@ def _format_summary(cmd: Optional[str], data: Any) -> str:
         fd = data.get("cographic_fault_decode")
         if isinstance(fd, dict):
             hyps = fd.get("hypotheses") or []
-            top_h = hyps[0] if hyps else None
             imm = fd.get("l1c_immune_vertices") or []
             imm_compact = [(v["vertex"], v["phi"]) for v in imm if isinstance(v, dict)]
             lines.append(
                 f"  fault decode : status={fd.get('status')} lambda={fd.get('cut_distance_lambda')} "
                 f"min_weight={fd.get('minimum_fault_weight')} immune={imm_compact}"
             )
-            if isinstance(top_h, dict):
+            if len(hyps) > 1:
+                lines.append(f"  tied repairs : {[h['fault_edges'] for h in hyps]}")
+            elif hyps:
+                top_h = hyps[0]
                 lines.append(
-                    f"  top fault    : edges={top_h.get('fault_edges')} values={top_h.get('fault_values')} "
+                    f"  unique repair: edges={top_h.get('fault_edges')} values={top_h.get('fault_values')} "
                     f"repaired_phi={top_h.get('potential_phi')}"
                 )
         fc = data.get("functional_carry")
@@ -923,7 +925,7 @@ def _print_welcome_guide() -> None:
         "\n"
         "Try one in 5 seconds:\n"
         "  exact-residuals solve \"2x + 4y = 1; 6y = 6\"                         # R/Q succeeds; Z blocked at mod 2\n"
-        "  exact-residuals inspect \"[[0,1,3],[1,3,7],[0,2,7],[2,3,8],[1,2,4]]\"  # pinpoint fault edge 1 with 0 L2 smear\n"
+        "  exact-residuals inspect \"[[0,1,3],[1,3,7],[0,2,7],[2,3,8],[1,2,4]]\"  # two possible repairs: edge 1 or 3\n"
         "  exact-residuals weights --demo                                       # bit-exact BF16 pack + SECDED healing\n"
         "  exact-residuals causal study.csv -t drug -o outcome                  # Simpson reversal & XOR confounder scan\n"
         "\n"

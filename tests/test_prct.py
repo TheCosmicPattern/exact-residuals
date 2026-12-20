@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from fractions import Fraction
+import json
 import os
 import shutil
 import subprocess
@@ -228,11 +229,15 @@ class TestRelativePerspectivesUnified(unittest.TestCase):
 
         g_lbl = inspect([("NYC", "BOS", 3), ("BOS", "DC", 7), ("NYC", "DC", 15)])
         self.assertEqual(g_lbl["kind"], "graph_network")
-        self.assertEqual(g_lbl["answer"]["fault_edge_labels"], ["NYC->BOS"])
+        self.assertIsNone(g_lbl["answer"]["fault_edge_labels"])
+        self.assertEqual([h["fault_edge_labels"] for h in g_lbl["answer"]["minimum_repairs"]],
+                         [["NYC->BOS"], ["BOS->DC"], ["NYC->DC"]])
 
         g_close = rp.ClosureEngine.close([(0, 1, 3), (1, 3, 7), (0, 2, 7), (2, 3, 8), (1, 2, 4)])
         self.assertEqual([t["modality"] for t in g_close["trace"]], ["graph_holonomy", "cographic_fault_repair"])
-        self.assertEqual(g_close["trace"][-1]["persistence"], rp.Persistence.CLOSED)
+        self.assertEqual(g_close["trace"][-1]["persistence"], rp.Persistence.DISPLACEABLE)
+        self.assertFalse(g_close["converged"])
+        self.assertIsNone(g_close["trace"][-1]["details"]["repaired_edges"])
 
         xor_rows = (
             [{"z1": 0, "z2": 0, "x": 1, "y": 1}] * 24 + [{"z1": 0, "z2": 0, "x": 1, "y": 0}] * 6
@@ -305,7 +310,27 @@ class TestRelativePerspectivesUnified(unittest.TestCase):
 
         c2, out2 = _run_cli(["inspect", "[[0,1,3],[1,3,7],[0,2,7],[2,3,8],[1,2,4]]"])
         self.assertEqual(c2, 0)
-        self.assertGreater(len(out2.strip()), 50)
+        self.assertIn("2 minimum repairs", out2)
+        self.assertNotIn("Localized 1", out2)
+
+        mesh = ["holonomy-mesh", "--summary", "--locate-faults", "--edges"]
+        diamond = [[0, 1, 3], [1, 3, 7], [0, 2, 7], [2, 3, 8], [1, 2, 4]]
+        for extra, expected in [
+            ([], "tied repairs : [[1], [3]]"),
+            ([[0, 3, 15]], "unique repair: edges=[1]"),
+            ([[0, 3, 10]], "unique repair: edges=[3]"),
+        ]:
+            with self.subTest(extra=extra):
+                code, output = _run_cli(mesh + [json.dumps(diamond + extra)])
+                self.assertEqual(code, 0)
+                self.assertIn(expected, output)
+
+        # Three separate inconsistent triangles require more than two corrections.
+        edges = [edge for i in (1, 3, 5) for edge in ((0, i, 1), (i, i + 1, 1), (0, i + 1, 3))]
+        report = inspect(edges)
+        self.assertEqual(report["answer"]["minimum_repairs"], [])
+        self.assertIsNone(report["answer"]["zero_smear_potential"])
+        self.assertEqual(report["packet"]["UN_residual"], len(edges))
 
         c3, out3 = _run_cli(["report", "--showcase"])
         self.assertEqual(c3, 0)

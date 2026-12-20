@@ -218,7 +218,7 @@ def main() -> int:
     g_repair = ClosureEngine.close([(0, 1, 3), (1, 3, 7), (0, 2, 7), (2, 3, 8), (1, 2, 4)])
     _check([t["modality"] for t in g_repair["trace"]] == ["graph_holonomy", "cographic_fault_repair"], "Graph cographic repair chain failed")
     g_lbl = inspect([("NYC", "BOS", 3), ("BOS", "DC", 7), ("NYC", "DC", 15)])
-    _check(g_lbl["answer"]["fault_edge_labels"] == ["NYC->BOS"], "Labeled graph localization failed")
+    _check([h["fault_edge_labels"] for h in g_lbl["answer"]["minimum_repairs"]] == [["NYC->BOS"], ["BOS->DC"], ["NYC->DC"]], "Labeled graph localization failed")
     tbl = ClosureEngine.transition_table()
     _check(len(tbl) == 10, "ClosureEngine.transition_table should declare 10 edges")
     j_chain = inspect({"J": [[1, 0], [0, 1]]}, close=True)
@@ -228,7 +228,7 @@ def main() -> int:
     print(f"ClosureEngine.table     : {len(tbl)} declared relation edges")
     print(f"ClosureEngine.close     : rounds={chain['rounds']}, chain={[t['modality'] for t in chain['trace']]}")
     print(f"Cross-Face J chain      : {j_chain['answer']['chain_modalities']} -> {j_chain['headline']}")
-    print(f"Cographic graph repair  : {[t['modality'] for t in g_repair['trace']]} | fault_edges={g_lbl['answer']['fault_edge_labels']}")
+    print(f"Cographic graph repair  : {[t['modality'] for t in g_repair['trace']]} | triangle alternatives={[h['fault_edge_labels'] for h in g_lbl['answer']['minimum_repairs']]}")
     print(f"PRCTWhole.unfold        : rounds={unfold_res['rounds_executed']}, fixpoint={unfold_res['fixpoint_reached']}")
 
     # 10. Adaptive Domain Terminology & Cross-Domain Concept Map
