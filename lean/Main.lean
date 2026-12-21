@@ -35,6 +35,7 @@ run_cmd do
 #check PRCTOne.hInfFold_or_and_duality
 #check PRCTOne.hInfFold_complement_shift
 #check PRCTOne.hInfWindow_complement_blind_of_zero
+#check PRCTOne.hInfWindow_add_breaks_ut2_all_widths
 #check PRCTOne.shared_reference
 #check PRCTOne.junction_contrast
 

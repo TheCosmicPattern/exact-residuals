@@ -966,6 +966,10 @@ def _lean_evidence(harness: str, output: str) -> dict[str, Any]:
              "relative_parity_iff", "mixed_refinement", "shared_loss_iff",
              "replay_residual", "carry_return",
              "joint_exclusion", "transfer_collision", "transfer_obstruction",
+             "two_scene_eversion_armature", "hInfFold_xor_linear",
+             "hInfFold_or_and_duality", "hInfFold_complement_shift",
+             "hInfWindow_complement_blind_of_zero",
+             "hInfWindow_add_breaks_ut2_all_widths",
              "shared_reference", "junction_contrast")
     declared = Counter(re.findall(r"^[ \t]*#check[ \t]+" + name + r"[ \t]*$", harness, re.M))
     headers = Counter(re.findall(r"^" + name + r" (?=[({])", output, re.M))

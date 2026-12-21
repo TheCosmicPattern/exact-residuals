@@ -328,7 +328,7 @@ class Correspondence(unittest.TestCase):
         self.assertCountEqual(names, listed + ["PRCTOne.release_observability",
                                                "PRCTOne.silent_return", "PRCTOne.junction_power"])
         lines = [f"'{n}' does not depend on any axioms" for n in names]
-        lines.extend(("Checked dependencies of 89 PRCTOne theorems",
+        lines.extend(("Checked dependencies of 95 PRCTOne theorems",
                       "PRCTOne.transport_negation_iff {W Y : Type}",
                       "PRCTOne.all_source_exclusions_iff {W X Y : Type}",
                       "PRCTOne.relative_parity_iff {I : Type}",
@@ -339,6 +339,12 @@ class Correspondence(unittest.TestCase):
                       "PRCTOne.joint_exclusion {W I : Type}",
                       "PRCTOne.transfer_collision (x y : Int)",
                       "PRCTOne.transfer_obstruction (x : Int)",
+                      "PRCTOne.two_scene_eversion_armature (z y' w q pow2s : Int)",
+                      "PRCTOne.hInfFold_xor_linear {r : Nat}",
+                      "PRCTOne.hInfFold_or_and_duality {r : Nat}",
+                      "PRCTOne.hInfFold_complement_shift {r n : Nat}",
+                      "PRCTOne.hInfWindow_complement_blind_of_zero {r n : Nat}",
+                      "PRCTOne.hInfWindow_add_breaks_ut2_all_widths (r n : Nat)",
                       "PRCTOne.shared_reference {I T : Type}",
                       "PRCTOne.junction_contrast (a b v d offset : Rat)"))
         typed = re.findall(r"^#check (\S+)$", harness, re.M)
@@ -371,7 +377,7 @@ class Correspondence(unittest.TestCase):
             forged[-i] = "skipped " + forged[-i]
             self.assertFalse(accepted(forged))
             self.assertFalse(accepted(lines + [lines[-i]]))
-        self.assertFalse(accepted(lines[:77]+["Checked dependencies of 88 PRCTOne theorems"]+lines[78:]))
+        self.assertFalse(accepted(lines[:77]+["Checked dependencies of 94 PRCTOne theorems"]+lines[78:]))
         for name in ("release_observability","silent_return","junction_power",
                      "shared_reference","junction_contrast","shared_loss_iff"):
             target = "PRCTOne." + name
