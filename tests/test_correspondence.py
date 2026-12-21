@@ -26,6 +26,19 @@ def counts(rows):
 
 
 class Correspondence(unittest.TestCase):
+    def test_triangle_equal_cost_repairs(self):
+        from relative_perspectives.geometry import sparse_cographic_fault_decode
+
+        edges = [(0, 1, 1), (1, 2, 0), (2, 0, 0)]
+        report = sparse_cographic_fault_decode(3, edges, max_faults=1)
+        heights = {h["potential_phi"] for h in report["hypotheses"]}
+        self.assertEqual(heights, {(0, 0, 0), (0, 1, 0), (0, 1, 1)})
+        self.assertEqual(report["fixed_edge_corrections"], (None, None, None))
+        for first, second in combinations(heights, 2):
+            equal_rises = sum(first[v] - first[u] == second[v] - second[u]
+                              for u, v, _ in edges)
+            self.assertEqual(equal_rises, 1)
+
     def test_sensor_repairs_keep_only_shared_corrections(self):
         from relative_perspectives import ClosureEngine
         from relative_perspectives.geometry import sparse_cographic_fault_decode
