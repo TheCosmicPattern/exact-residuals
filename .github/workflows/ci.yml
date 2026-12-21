@@ -58,6 +58,28 @@ jobs:
           assert json.loads(tree.read_text())["kind"] == os.environ["TREE_KIND"]
           assert json.loads(weights.read_text())["answer"]["bf16_hex"] == ["0x4040", "0x4080"]
           PY
+      - name: Reject a misspelled audit mode
+        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12'
+        id: wrong_mode
+        continue-on-error: true
+        uses: ./
+        with:
+          command: weigths
+          target: '[3,4]'
+      - name: Reject a misspelled strict setting
+        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12'
+        id: wrong_strict
+        continue-on-error: true
+        uses: ./
+        with:
+          command: weights
+          target: '[3,4]'
+          strict: 'treu'
+      - name: Require both invalid invocations to fail
+        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12'
+        run: |
+          test "${{ steps.wrong_mode.outcome }}" = failure
+          test "${{ steps.wrong_strict.outcome }}" = failure
       - name: Verify -B -O bytecode-stripped parity
         run: |
           python3 -B PRCT_TOOL_a1.py self-test --summary
