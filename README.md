@@ -28,6 +28,16 @@ cd exact-residuals
 python3 -B -O examples/catch_four_lies.py
 ```
 
+```text
+1) 2x + 4y = 1, 6y = 6  -> Q: {'x': '-3/2', 'y': '1'}  | Z: blocked by mod-2 torsion
+2) Treatment vs. dept   -> Pooled: 27/40 vs 21/40 (+3/20) | Adjusted: 11/20 vs 13/20 (-1/10) [SIMPSON'S REVERSAL]
+3) 5-edge graph (10,15) -> L2 fit: [0, 29/8, 51/8, 25/2]  | Exact repairs: [0, 3, 7, 15] or [0, 3, 7, 10]
+4) BF16 step across 2.0 -> 15 bits flip (0x3FFF -> 0x4000) | Wind13: 32B -> 27B (bit-exact=True)
+   Interval 1.001 ± 0.01 vs 1 -> TRUNCATION TRAP: true value spans [991/1000, 1011/1000]
+```
+
+*(Full runnable script: [`examples/catch_four_lies.py`](examples/catch_four_lies.py) · Historical Berkeley 1973 & Charig 1986 audits: [`benchmarks/real_world_audit.py`](benchmarks/real_world_audit.py) · Proofs: [`docs/PROOFS_AND_PLAYBOOKS.md`](docs/PROOFS_AND_PLAYBOOKS.md).)*
+
 Each example prints the input, standard output, exact obstruction, and failing twin — exposing four distinct mechanisms (not one numerical tweak applied everywhere):
 
 1. **Integer parity vs. rational division (`solve`):** `2x + 4y` is always even while the right-hand side is `1`. Rational elimination hides that obstruction behind `x = -3/2`; integral Smith Normal Form surfaces the `mod-2` insolubility certificate directly (the same lattice structure scaling to elliptic-curve descent in [`bsd`](https://github.com/TheCosmicPattern/bsd)).
