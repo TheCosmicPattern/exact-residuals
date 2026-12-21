@@ -1,12 +1,12 @@
 # Exact Residuals — Recover the Evidence Lost in a Calculation
 
-> **Location:** [`TheCosmicPattern`](https://github.com/TheCosmicPattern/TheCosmicPattern) › Scale II (Data, Graph & Signal) › **`exact-residuals`** · **Resolution:** Zero-Dep Python & Lean 4 Workbench · **Mode:** Build & Audit · **Peers:** [`kernels`](https://github.com/TheCosmicPattern/kernels) (C99 checkpoints) · [`dossiers`](https://github.com/TheCosmicPattern/dossiers) (`19` demonstrators) · [`axioms`](https://github.com/TheCosmicPattern/axioms) (base-free grammar) · [`relational-distinction`](https://github.com/TheCosmicPattern/relational-distinction) (`147` Lean 4 theorems)
+> **Navigation:** [`TheCosmicPattern`](https://github.com/TheCosmicPattern/TheCosmicPattern) › [Scene Atlas: Unknown source, certifiable target](https://github.com/TheCosmicPattern/TheCosmicPattern/blob/main/ATLAS.md#what-can-be-certified-when-the-source-remains-unknown) › **`exact-residuals`** · [Proofs & Playbooks](docs/PROOFS_AND_PLAYBOOKS.md) · [Specification](docs/SPECIFICATION.md) · Peers: [`kernels`](https://github.com/TheCosmicPattern/kernels) · [`dossiers`](https://github.com/TheCosmicPattern/dossiers) · [`axioms`](https://github.com/TheCosmicPattern/axioms) · [`relational-distinction`](https://github.com/TheCosmicPattern/relational-distinction)
 
-**Every summary, solver, or rounding step discards an exact remainder — and `exact-residuals` returns that obstruction beside the answer.** As Scale II's everyday diagnostics engine inside [`TheCosmicPattern`](https://github.com/TheCosmicPattern/TheCosmicPattern), this zero-dependency Python `3.9+` + Lean 4 package (`import exact_residuals`, also `relative_perspectives`; `101` non-strippable verification suites) turns the formal laws of [`relational-distinction`](https://github.com/TheCosmicPattern/relational-distinction) and [`axioms`](https://github.com/TheCosmicPattern/axioms) into exact `int`/`Fraction` audits for tables, sensor graphs, integer lattices, intervals, and sharded neural weights.
+**A treatment comparison flips from `−4.57` to `+5.37` percentage points when stone-size groups are retained; a broken graph link isolates with `0` smearing on healthy vertices; a rational solution ships beside an exact certificate that no integer solution exists.** This zero-dependency Python `3.9+` + Lean 4 workbench (`import exact_residuals`, also `relative_perspectives`; `101` non-strippable verification suites) returns not only an answer, but the exact information needed to test, reconstruct, or revise it in the next calculation. **These are different residuals with explicit maps, not one numerical correction applied to every domain.**
 
 ---
 
-## Headline Findings
+## Outstanding Findings
 
 Every check below runs in exact Python `int`/`Fraction` arithmetic with zero third-party packages and explicit failing controls:
 
@@ -61,7 +61,7 @@ Whenever a diagnostic supplies an additive or XOR decomposition, its report reta
 estimate + offset + remainder == whole
 ```
 
-Each tool retains its own mathematical predicate: for an additive group section $s$ of $q$, $x - s(q(x)) \in \ker q$; for `2x + 4y = 1`, the balance yields an integer insolubility certificate rather than a real correction; table, graph, and interval modules keep their respective proofs. Add `--domain {plain,ml,data,signal,systems,physics,prct}` on any CLI command (or `.in_domain(...)` in Python) to translate status labels into your field's terminology **without changing a single computed number**, or view the full alignment table via `python3 -m exact_residuals report --map`.
+Each tool retains its own mathematical predicate: for an additive group section $s$ of $q$, $x - s(q(x)) \in \ker q$; for `2x + 4y = 1`, the stronger reading is an integer insolubility certificate rather than a real-valued correction; table, graph, and interval modules keep their own derivations. Domain-specific labels are translations of the reported values, not identification of the underlying mechanisms. Add `--domain {plain,ml,data,signal,systems,physics,prct}` on any CLI command (or `.in_domain(...)` in Python) to translate status labels into your field's terminology **without changing a single computed number**, or view the full alignment table via `python3 -m exact_residuals report --map`.
 
 ```python
 import exact_residuals as er  # `import relative_perspectives` also works identically
@@ -133,9 +133,9 @@ python3 -B -O -m exact_residuals verify --lean            # verify named Lean 4.
 
 ---
 
-## Workshop Synergy, Documentation & License
+## Peer Repositories, Documentation & License
 
-- **Synergy across [`TheCosmicPattern`](https://github.com/TheCosmicPattern):** Implements Scale II diagnostics directly from [`axioms`](https://github.com/TheCosmicPattern/axioms) (base-free grammar) and [`relational-distinction`](https://github.com/TheCosmicPattern/relational-distinction) (`147` Lean 4 theorems), sharing zero-smear graph theory with [`dossiers`](https://github.com/TheCosmicPattern/dossiers) & [`notes`](https://github.com/TheCosmicPattern/notes) (`E3`), BF16 hardware measurements with [`kernels`](https://github.com/TheCosmicPattern/kernels), `[7,4,3]` chart checks with [`Rubicon`](https://github.com/TheCosmicPattern/Rubicon), and finite algebraic witnesses with [`collatz`](https://github.com/TheCosmicPattern/collatz) & [`bsd`](https://github.com/TheCosmicPattern/bsd).
+- **Peers across [`TheCosmicPattern`](https://github.com/TheCosmicPattern):** Pairs with [`relational-distinction`](https://github.com/TheCosmicPattern/relational-distinction) (`147`-theorem Lean 4 monograph) and [`axioms`](https://github.com/TheCosmicPattern/axioms) (base-free relational grammar), sharing zero-smear graph cut theory with [`dossiers`](https://github.com/TheCosmicPattern/dossiers) & [`notes`](https://github.com/TheCosmicPattern/notes) (`E3`), real-checkpoint BF16 measurements with [`kernels`](https://github.com/TheCosmicPattern/kernels), `[7,4,3]` chart checks with [`Rubicon`](https://github.com/TheCosmicPattern/Rubicon), and finite algebraic witnesses with [`collatz`](https://github.com/TheCosmicPattern/collatz) & [`bsd`](https://github.com/TheCosmicPattern/bsd).
 - **Documentation & compatibility:** [`ARCHITECTURE.md`](ARCHITECTURE.md) · [`llms.txt`](llms.txt) · [`docs/SPECIFICATION.md`](docs/SPECIFICATION.md) · [`docs/PROOFS_AND_PLAYBOOKS.md`](docs/PROOFS_AND_PLAYBOOKS.md) · [`docs/COLLATZ_OPERATORS_DISSOLVED.md`](docs/COLLATZ_OPERATORS_DISSOLVED.md) · [`PRCT_TOOL_a1.py`](PRCT_TOOL_a1.py) (100% backward-compatible imports).
 - **License & governance:** [Apache-2.0](LICENSE) · [`NOTICE`](NOTICE) · [`CITATION.cff`](CITATION.cff) · [`AI_USE.md`](AI_USE.md) · [`CONTRIBUTING.md`](CONTRIBUTING.md) · [`SECURITY.md`](SECURITY.md) · [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md).
 
