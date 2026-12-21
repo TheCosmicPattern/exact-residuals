@@ -328,7 +328,7 @@ class Correspondence(unittest.TestCase):
         self.assertCountEqual(names, listed + ["PRCTOne.release_observability",
                                                "PRCTOne.silent_return", "PRCTOne.junction_power"])
         lines = [f"'{n}' does not depend on any axioms" for n in names]
-        lines.extend(("Checked dependencies of 89 PRCTOne theorems",
+        lines.extend(("Checked dependencies of 94 PRCTOne theorems",
                       "PRCTOne.transport_negation_iff {W Y : Type}",
                       "PRCTOne.all_source_exclusions_iff {W X Y : Type}",
                       "PRCTOne.relative_parity_iff {I : Type}",
@@ -340,7 +340,12 @@ class Correspondence(unittest.TestCase):
                       "PRCTOne.transfer_collision (x y : Int)",
                       "PRCTOne.transfer_obstruction (x : Int)",
                       "PRCTOne.shared_reference {I T : Type}",
-                      "PRCTOne.junction_contrast (a b v d offset : Rat)"))
+                      "PRCTOne.junction_contrast (a b v d offset : Rat)",
+                      "PRCTOne.hInfFold_xor_linear {r : Nat}",
+                      "PRCTOne.hInfFold_or_and_duality {r : Nat}",
+                      "PRCTOne.hInfFold_complement_shift {r n : Nat}",
+                      "PRCTOne.hInfWindow_complement_blind_of_zero {r n : Nat}",
+                      "PRCTOne.two_scene_eversion_armature (z y' w q pow2s : Int)"))
         typed = re.findall(r"^#check (\S+)$", harness, re.M)
         inventory = "Audited top-level theorems: "
         lines.append(inventory + " ".join(names + typed))
