@@ -33,7 +33,7 @@ outputs:
     description: 'Detected artifact or dataset kind'
     value: ${{ steps.audit.outputs.kind }}
   persistence:
-    description: 'Exact persistence verdict (CLOSED, REPAIRABLE, DISPLACEABLE, or INCOMPATIBLE)'
+    description: 'Persistence verdict (UNVERIFIED, CLOSED, REPAIRABLE, DISPLACEABLE, or INCOMPATIBLE)'
     value: ${{ steps.audit.outputs.persistence }}
   errors:
     description: 'Number of errors flagged during directory or index verification'
@@ -72,10 +72,18 @@ runs:
 
         target = os.environ.get("INPUT_TARGET", ".").strip() or "."
         command = os.environ.get("INPUT_COMMAND", "inspect").strip().lower() or "inspect"
+        if command not in ("inspect", "weights"):
+            sys.exit(f"Unknown command {command!r}; choose inspect or weights")
         target_col = os.environ.get("INPUT_TARGET_COL", "").strip() or None
         domain = os.environ.get("INPUT_DOMAIN", "auto").strip() or "auto"
-        strict = os.environ.get("INPUT_STRICT", "true").strip().lower() == "true"
-        emit_json = os.environ.get("INPUT_JSON", "false").strip().lower() == "true"
+        def boolean_input(name, default):
+            value = os.environ.get("INPUT_" + name.upper(), default).strip().lower()
+            if value not in ("true", "false"):
+                sys.exit(f"Invalid {name} input {value!r}; choose true or false")
+            return value == "true"
+
+        strict = boolean_input("strict", "true")
+        emit_json = boolean_input("json", "false")
 
         p = Path(target)
         try:
