@@ -82,15 +82,19 @@ Audit your repository tree—stream-checking `.csv`/`.tsv`/`.jsonl` tables, veri
 python3 -B -O -m exact_residuals inspect .
 ```
 
-Add [`action.yml`](action.yml) in any GitHub Actions workflow:
+To audit the checked-out repository, add these steps to a GitHub Actions job:
 
 ```yaml
-- uses: TheCosmicPattern/exact-residuals@v2.2.0
+- uses: actions/checkout@v4
+- uses: TheCosmicPattern/exact-residuals@9921f095f7a07c01f3abf1ddf67da27f144a277d
+  id: audit
   with:
     target: .   # directory, data.csv, model.safetensors, or weights.safetensors.index.json
 ```
 
-Or add [`pre-commit`](https://pre-commit.com/) hooks ([`.pre-commit-hooks.yaml`](.pre-commit-hooks.yaml)) in `.pre-commit-config.yaml`:
+The [audit action](action.yml) writes a separate report for each invocation. This step's JSON path is `${{ steps.audit.outputs.report-json }}`. The default command is `inspect`. Use `weights` to request a weight audit. Both `strict` and `json` accept `true` or `false`. A misspelling fails the step.
+
+For local commits, add the [hooks](.pre-commit-hooks.yaml) to `.pre-commit-config.yaml`:
 
 ```yaml
 repos:
