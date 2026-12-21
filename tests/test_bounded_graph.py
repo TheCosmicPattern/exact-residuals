@@ -12,6 +12,26 @@ DIAMOND = [(0, 1, 3), (1, 3, 7), (0, 2, 7), (2, 3, 8), (1, 2, 4)]
 
 
 class BoundedGraphTests(unittest.TestCase):
+    def test_signed_denominators_in_graph_and_table_readings(self):
+        from relative_perspectives.tables import load_any_dataset
+
+        for literal, expected in (("7/-2", F(-7, 2)), ("-7/-2", F(7, 2)),
+                                  ("7/+2", F(7, 2)), ("0/-2", F(0))):
+            edge = [(0, 1, literal)]
+            self.assertEqual(er.hodge_helmholtz_graph_solve(2, edge)["potential_phi"], (0, expected))
+            case, = er.bounded_graph_faults(2, edge, noise=0, max_faults=0)["cases"]
+            self.assertEqual(case["relative_to_zero"][1], (expected, expected))
+            columns, rows = load_any_dataset(f"rise\n{literal}\n", fmt="csv")
+            self.assertEqual((columns, rows), (("rise",), [(expected,)]))
+        for bad in ("7/0", "7/+0", "7/-0"):
+            edge = [(0, 1, bad)]
+            with self.assertRaisesRegex(er.PRCTInputError, "zero denominator"):
+                er.hodge_helmholtz_graph_solve(2, edge)
+            with self.assertRaisesRegex(er.PRCTInputError, "zero denominator"):
+                er.bounded_graph_faults(2, edge, noise=0)
+            with self.assertRaisesRegex(er.PRCTInputError, "zero denominator"):
+                load_any_dataset(f"rise\n{bad}\n", fmt="csv")
+
     def test_sixth_measurement_at_the_fitted_height(self):
         def diagnose(edges):
             return er.sparse_cographic_fault_decode(4, edges, max_faults=1)
