@@ -164,6 +164,18 @@ class BoundedGraphTests(unittest.TestCase):
         # Vertices 1,2,3 have no bounded connection to vertex zero. The third
         # reading still sharpens the first two when all are imposed together.
         checks = [(1, 2, 7, 2), (2, 3, 4, 1), (1, 3, 8, 0)]
+        command = [sys.executable, "-B", "-m", "exact_residuals", "holonomy-mesh",
+                   "--num-vertices", "3", "--summary", "--trusted"]
+        for measurements, difference, unbounded in (
+            ([[0, 1, 0, 0]], "trusted difference [0, 1]: [0, 0]", "[2]"),
+            ([[1, 2, 8, 0]], "trusted difference [1, 2]: [8, 8]", "[1, 2]"),
+        ):
+            report = subprocess.check_output(command + [json.dumps(measurements)], text=True)
+            self.assertIn(difference, report)
+            self.assertIn(f"vertices unbounded relative to vertex 0: {unbounded}", report)
+        conflict = subprocess.check_output(command + ["[[0,1,0,0],[0,1,1,0]]"], text=True)
+        self.assertIn("no repair fits", conflict)
+        self.assertNotIn("vertices unbounded", conflict)
         for flags in (["--edge-bounds", "0"], ["--locate-faults"]):
             request = [sys.executable, "-B", "-m", "exact_residuals", "holonomy-mesh",
                        "--trusted", json.dumps(checks), *flags]
