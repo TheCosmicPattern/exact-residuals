@@ -1,5 +1,7 @@
 # Architecture of Exact Residuals (`exact_residuals` / `relative_perspectives`)
 
+> **Navigation:** [`TheCosmicPattern`](https://github.com/TheCosmicPattern/TheCosmicPattern) › [`exact-residuals`](README.md) › **`ARCHITECTURE.md`** · [Specification](docs/SPECIFICATION.md) · [Proofs & Playbooks](docs/PROOFS_AND_PLAYBOOKS.md)
+
 `exact-residuals` (`import exact_residuals` or `import relative_perspectives`) unifies exact integer/rational ($\mathbb{Z}/\mathbb{Q}$) relational mathematics, AXIOMS completion/torsion/causal bridges, BF16 coding and bounded-context engines, and a zero-`sorry` Lean 4 proof kernel inside a single zero-dependency Python 3.9+ standard-library package.
 
 ---

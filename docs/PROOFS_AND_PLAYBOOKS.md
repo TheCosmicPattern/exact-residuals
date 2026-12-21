@@ -1,5 +1,7 @@
 # Exact Residuals — Complete Proofs & Practitioner's Handbook
 
+> **Navigation:** [`TheCosmicPattern`](https://github.com/TheCosmicPattern/TheCosmicPattern) › [`exact-residuals`](../README.md) › **`docs/PROOFS_AND_PLAYBOOKS.md`** · [Specification](SPECIFICATION.md) · [Architecture](../ARCHITECTURE.md)
+
 This handbook is a complete, self-contained mathematical proof reference and operational manual for **`exact-residuals`** (`python3 -m exact_residuals` / `import exact_residuals`, backed by [`relative_perspectives/`](../relative_perspectives/__init__.py) with [`PRCT_TOOL_a1.py`](../PRCT_TOOL_a1.py) preserved as a backward-compatible shim). For the concise architectural specification and cross-field vocabulary, see [SPECIFICATION.md](SPECIFICATION.md) and [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 
 Start with [worked arithmetic](#walkthroughs); consult the proofs by scene: [relational](#relational-scenes), [discrete](#discrete-scenes), [geometry, timing and networks](#geometry-timing-networks), or [closure and calibration](#closure-calibration). The [extension suites](#extension-suites), [Lean verification](#formal-verification) and [practical playbooks](#practical-playbooks) serve different purposes. Compare each claim's hypotheses with a change that breaks its conclusion; the [moving string](#can-the-return-distinguish-motion) shows why algebraic inversion still needs a physical observation law.
@@ -86,21 +88,21 @@ Then $\Sigma_x(K)$ is not generally closed under symmetric difference $\oplus$, 
 
 #### Select the next linear measurement by its actual returned residual
 
-Keep the SPD covariance C and full-rank observation matrix P of I.3, and write
+Keep the SPD covariance $C$ and full-rank observation matrix $P$ of Theorem I.3, and write
 
-    K = C − CP^T(PCP^T)^(-1)PC.
+$$K = C - C P^\top (P C P^\top)^{-1} P C.$$
 
-K is the positive semidefinite residual covariance, with PK=0. For a candidate additional row a^T, put d=a^T K a. If d=0 the row is redundant in this exact covariance scene (because K≥0 implies Ka=0). Otherwise the new retained covariance is
+$K$ is the positive semidefinite residual covariance, with $P K = 0$. For a candidate additional row $a^\top$, put $d = a^\top K a$. If $d = 0$ the row is redundant in this exact covariance scene (because $K \succeq 0$ implies $K a = 0$). Otherwise the new retained covariance is
 
-    K_new = K − (Ka)(Ka)^T/d.
+$$K_{\mathrm{new}} = K - \frac{(K a)(K a)^\top}{d}.$$
 
-Proof: substitute the stacked observation matrix with rows P,a^T into the original formula, and eliminate the existing observation block by its Schur complement d. Equivalently write C=C^(1/2)C^(1/2), use the row space of PC^(1/2), and subtract the orthogonal projector onto the residualized row C^(1/2)a in its orthogonal complement. Multiply the resulting projector on both sides by C^(1/2). The formula is valid even if K is singular, and K_new≥0. In rational data the computation uses only the displayed rational matrices and division by a certified positive d.
+**Proof.** Substitute the stacked observation matrix with rows $P, a^\top$ into the original formula, and eliminate the existing observation block by its Schur complement $d$. Equivalently write $C = C^{1/2} C^{1/2}$, use the row space of $P C^{1/2}$, and subtract the orthogonal projector onto the residualized row $C^{1/2} a$ in its orthogonal complement. Multiply the resulting projector on both sides by $C^{1/2}$. The formula is valid even if $K$ is singular, and $K_{\mathrm{new}} \succeq 0$. In rational data the computation uses only the displayed rational matrices and division by a certified positive $d$. $\blacksquare$
 
-For a target row t^T the exact decrease of its residual variance is
+For a target row $t^\top$ the exact decrease of its residual variance is
 
-    t^T K t − t^T K_new t = (t^T K a)²/d.
+$$t^\top K t - t^\top K_{\mathrm{new}} t = \frac{(t^\top K a)^2}{d}.$$
 
-The target, not just the total trace, thus selects the next sensor. For K=diag(0,1,9), t=e₂, the row a=e₃ removes nine units of trace but no target uncertainty; row a=e₂ removes only one unit of trace and closes the target exactly. For any scalar candidate, Cauchy–Schwarz gives the upper bound t^T K t, and equality means the residualized target and sensor are proportional (or the target was already fixed). With noisy new observations the denominator must include their actual noise covariance; this is the exact row-reading scene, not a noise-independent guarantee.
+The target, not just the total trace, thus selects the next sensor. For $K = \operatorname{diag}(0, 1, 9)$ and $t = e_2$, the row $a = e_3$ removes nine units of trace but no target uncertainty; row $a = e_2$ removes only one unit of trace and closes the target exactly. For any scalar candidate, Cauchy–Schwarz gives the upper bound $t^\top K t$, and equality means the residualized target and sensor are proportional (or the target was already fixed). With noisy new observations the denominator must include their actual noise covariance; this is the exact row-reading scene, not a noise-independent guarantee.
 
 This is an exact linear-covariance companion of the [finite fault-graph side-reading theorem](https://github.com/TheCosmicPattern/axioms/blob/main/axioms/residual_closure.md#recompute-rival-explanations-before-closing-their-ambiguity). A continuous quadratic residual decreases by a Schur amount, whereas the finite conflict scene gains by removing connecting edges. One intervention can be valuable in either, but they do not share a numerical loss measure without an explicit map.
 

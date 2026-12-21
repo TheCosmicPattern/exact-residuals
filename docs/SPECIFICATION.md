@@ -1,5 +1,7 @@
 # Exact Residuals (`relative_perspectives`) — Mathematical Specification
 
+> **Navigation:** [`TheCosmicPattern`](https://github.com/TheCosmicPattern/TheCosmicPattern) › [`exact-residuals`](../README.md) › **`docs/SPECIFICATION.md`** · [Proofs & Playbooks](PROOFS_AND_PLAYBOOKS.md) · [Architecture](../ARCHITECTURE.md)
+
 > **Why this specification exists:** Every check in [`exact-residuals`](../README.md) (`python3 -m exact_residuals`) enforces one cross-reading conservation law (`estimate + offset + remainder == whole`) so averages, $L^2$ fits, rational solvers, and lossy encodings cannot silently contradict the whole. This document gives the complete four-face mathematical specification over exact integers and rationals ($\mathbb{Z}/\mathbb{Q}$), pairing plain-language structural names with exact equations, `18` structural safeguards, and paired **failing-twin controls** that separate valid statements from near-miss violations. Cross-field equivalents are listed in Sections 1 and 3.
 > **License:** Apache-2.0.
 
