@@ -30,6 +30,11 @@ run_cmd do
 #check PRCTOne.joint_exclusion
 #check PRCTOne.transfer_collision
 #check PRCTOne.transfer_obstruction
+#check PRCTOne.two_scene_eversion_armature
+#check PRCTOne.hInfFold_xor_linear
+#check PRCTOne.hInfFold_or_and_duality
+#check PRCTOne.hInfFold_complement_shift
+#check PRCTOne.hInfWindow_complement_blind_of_zero
 #check PRCTOne.shared_reference
 #check PRCTOne.junction_contrast
 

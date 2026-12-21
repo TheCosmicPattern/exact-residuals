@@ -118,6 +118,24 @@ theorem transfer_obstruction (x : Int) :
   repeat' split
   all_goals omega
 
+/-- Residual-kept two-scene eversion armature: keeping the exact anchor residual `q(2^s - 1)`
+    across `z - 2^s w = q` (Scene A → B) and `y' - w = q` (Scene B → A) forces both
+    `z - y' = (2^s - 1) * w` and `2^s * y' - z = q * (2^s - 1)` with no rounding loss. -/
+theorem two_scene_eversion_armature (z y' w q pow2s : Int)
+    (hAB : z - pow2s * w = q)
+    (hBA : y' - w = q) :
+    (z - y' = (pow2s - 1) * w) ∧
+    (pow2s * y' - z = q * (pow2s - 1)) := by
+  constructor
+  · have hz : z = pow2s * w + q := by omega
+    have hy : y' = w + q := by omega
+    rw [hz, hy, Int.sub_mul, Int.one_mul]
+    omega
+  · have hz : z = pow2s * w + q := by omega
+    have hy : y' = w + q := by omega
+    rw [hz, hy, Int.mul_add, Int.mul_sub, Int.mul_one, Int.mul_comm q pow2s]
+    omega
+
 /-- W can be a whole joint configuration including the choice of correspondence.
     The target need share no participants or indexing with the original situation. -/
 def possibleAt {W Y : Type} (admitted : W → Y → Prop) (p : W → Prop) (y : Y) :=
@@ -251,86 +269,121 @@ theorem ut4_dynamic_self_feedback_telescoping {X : Type} (h : X → Int) :
           have hrest := ih (star x0 (phi x0))
           omega
 
-/-- 7-bit terminal cylinder of the rank-free chart `H_inf` (`columns = binary(1..7)`, UT6.4). -/
-def hInfWindow7 (v : BitVec 7) : BitVec 3 :=
-  (if v[0] then 1#3 else 0#3) ^^^
-  (if v[1] then 2#3 else 0#3) ^^^
-  (if v[2] then 3#3 else 0#3) ^^^
-  (if v[3] then 4#3 else 0#3) ^^^
-  (if v[4] then 5#3 else 0#3) ^^^
-  (if v[5] then 6#3 else 0#3) ^^^
-  (if v[6] then 7#3 else 0#3)
+/-- Rank-free, arbitrary-width recursive terminal cylinder of `H_inf` for any column map
+    `col : Nat → BitVec r` (subsumes all manual width-7 / width-10 numeral pinnings). -/
+def hInfFold {r : Nat} (col : Nat → BitVec r) : (n : Nat) → BitVec n → BitVec r
+  | 0, _ => 0#r
+  | n + 1, v =>
+      hInfFold col n (v.truncate n) ^^^ (if v[n] then col n else 0#r)
 
-/-- 10-bit terminal cylinder of `H_inf` (`columns = binary(1..10)`) for exact ADD carry witnessing. -/
-def hInfWindow10 (v : BitVec 10) : BitVec 4 :=
-  (if v[0] then 1#4 else 0#4) ^^^
-  (if v[1] then 2#4 else 0#4) ^^^
-  (if v[2] then 3#4 else 0#4) ^^^
-  (if v[3] then 4#4 else 0#4) ^^^
-  (if v[4] then 5#4 else 0#4) ^^^
-  (if v[5] then 6#4 else 0#4) ^^^
-  (if v[6] then 7#4 else 0#4) ^^^
-  (if v[7] then 8#4 else 0#4) ^^^
-  (if v[8] then 9#4 else 0#4) ^^^
-  (if v[9] then 10#4 else 0#4)
+/-- Standard binary-column `H_inf` cylinder (`col k = k + 1`) at arbitrary width `n` and rank `r`. -/
+def hInfWindow (r n : Nat) (v : BitVec n) : BitVec r :=
+  hInfFold (fun k => BitVec.ofNat r (k + 1)) n v
 
-/-- UT6.3 on 7-bit terminal cylinder: `H_inf(NOT w) = H_inf(w)` across all 128 words. -/
-theorem ut6_window7_complement_blind :
-    ∀ w : BitVec 7, hInfWindow7 (w ^^^ 0x7F#7) = hInfWindow7 w := by
-  decide
+/-- 7-bit terminal cylinder of `H_inf` (`columns = binary(1..7)`), as a 1-line specialization of `hInfWindow`. -/
+def hInfWindow7 (v : BitVec 7) : BitVec 3 := hInfWindow 3 7 v
 
-private theorem bitvec3_xor_step (a b : Bool) (c : BitVec 3) :
-    (if (a ^^ b) then c else 0#3) = (if a then c else 0#3) ^^^ (if b then c else 0#3) := by
+/-- 10-bit terminal cylinder of `H_inf` (`columns = binary(1..10)`), as a 1-line specialization of `hInfWindow`. -/
+def hInfWindow10 (v : BitVec 10) : BitVec 4 := hInfWindow 4 10 v
+
+private theorem bv_xor_step {r : Nat} (a b : Bool) (c : BitVec r) :
+    (if (a ^^ b) then c else 0#r) = (if a then c else 0#r) ^^^ (if b then c else 0#r) := by
   cases a <;> cases b <;> simp
 
-private theorem bitvec3_or_and_step (a b : Bool) (c : BitVec 3) :
-    (if (a || b) then c else 0#3) ^^^ (if (a && b) then c else 0#3) =
-      (if a then c else 0#3) ^^^ (if b then c else 0#3) := by
+private theorem bv_or_and_step {r : Nat} (a b : Bool) (c : BitVec r) :
+    (if (a || b) then c else 0#r) ^^^ (if (a && b) then c else 0#r) =
+      (if a then c else 0#r) ^^^ (if b then c else 0#r) := by
   cases a <;> cases b <;> simp
 
-private theorem xor_swap4 (a b c d : BitVec 3) :
+private theorem bv_xor_swap4 {r : Nat} (a b c d : BitVec r) :
     (a ^^^ b) ^^^ (c ^^^ d) = (a ^^^ c) ^^^ (b ^^^ d) := by
   ext i hi
   simp only [BitVec.getElem_xor]
   cases a[i] <;> cases b[i] <;> cases c[i] <;> cases d[i] <;> rfl
 
-private theorem xor_rearrange7 (a0 a1 a2 a3 a4 a5 a6 b0 b1 b2 b3 b4 b5 b6 : BitVec 3) :
-    (a0 ^^^ b0) ^^^ (a1 ^^^ b1) ^^^ (a2 ^^^ b2) ^^^ (a3 ^^^ b3) ^^^ (a4 ^^^ b4) ^^^ (a5 ^^^ b5) ^^^ (a6 ^^^ b6) =
-    (a0 ^^^ a1 ^^^ a2 ^^^ a3 ^^^ a4 ^^^ a5 ^^^ a6) ^^^ (b0 ^^^ b1 ^^^ b2 ^^^ b3 ^^^ b4 ^^^ b5 ^^^ b6) := by
-  rw [xor_swap4 a0 b0 a1 b1]
-  rw [xor_swap4 (a0 ^^^ a1) (b0 ^^^ b1) a2 b2]
-  rw [xor_swap4 (a0 ^^^ a1 ^^^ a2) (b0 ^^^ b1 ^^^ b2) a3 b3]
-  rw [xor_swap4 (a0 ^^^ a1 ^^^ a2 ^^^ a3) (b0 ^^^ b1 ^^^ b2 ^^^ b3) a4 b4]
-  rw [xor_swap4 (a0 ^^^ a1 ^^^ a2 ^^^ a3 ^^^ a4) (b0 ^^^ b1 ^^^ b2 ^^^ b3 ^^^ b4) a5 b5]
-  rw [xor_swap4 (a0 ^^^ a1 ^^^ a2 ^^^ a3 ^^^ a4 ^^^ a5) (b0 ^^^ b1 ^^^ b2 ^^^ b3 ^^^ b4 ^^^ b5) a6 b6]
+private theorem bv_truncate_xor {n : Nat} (x y : BitVec (n + 1)) :
+    (x ^^^ y).truncate n = x.truncate n ^^^ y.truncate n := by
+  ext i hi
+  simp
 
-/-- UT6.2 on 7-bit terminal cylinder: `H_inf` is strictly XOR-linear across all 16,384 pairs. -/
-theorem ut6_window7_xor_linear :
-    ∀ x y : BitVec 7, hInfWindow7 (x ^^^ y) = hInfWindow7 x ^^^ hInfWindow7 y := by
-  intro x y
-  simp only [hInfWindow7, BitVec.getElem_xor, bitvec3_xor_step]
-  exact xor_rearrange7 _ _ _ _ _ _ _ _ _ _ _ _ _ _
+private theorem bv_truncate_or {n : Nat} (x y : BitVec (n + 1)) :
+    (x ||| y).truncate n = x.truncate n ||| y.truncate n := by
+  ext i hi
+  simp
 
-/-- UT7 OR/AND duality on 7-bit terminal cylinder: `delta_OR(x,y) ^^^ delta_AND(x,y) = H_inf(x) ^^^ H_inf(y)`. -/
-theorem ut7_or_and_duality_window7 :
-    ∀ x y : BitVec 7,
-      (hInfWindow7 (x ||| y) ^^^ hInfWindow7 x ^^^ hInfWindow7 y) ^^^
-      (hInfWindow7 (x &&& y) ^^^ hInfWindow7 x ^^^ hInfWindow7 y) =
-      hInfWindow7 x ^^^ hInfWindow7 y := by
-  intro x y
-  have h_oa : hInfWindow7 (x ||| y) ^^^ hInfWindow7 (x &&& y) = hInfWindow7 x ^^^ hInfWindow7 y := by
-    simp only [hInfWindow7, BitVec.getElem_or, BitVec.getElem_and]
-    rw [← xor_rearrange7]
-    simp only [bitvec3_or_and_step]
-    exact xor_rearrange7 _ _ _ _ _ _ _ _ _ _ _ _ _ _
-  have hcancel : ∀ a b c : BitVec 3, (a ^^^ c) ^^^ (b ^^^ c) = a ^^^ b := by
+private theorem bv_truncate_and {n : Nat} (x y : BitVec (n + 1)) :
+    (x &&& y).truncate n = x.truncate n &&& y.truncate n := by
+  ext i hi
+  simp
+
+/-- Arbitrary-width, arbitrary-column XOR-linearity of `H_inf` (UT6.2, zero manual numeral pinning). -/
+theorem hInfFold_xor_linear {r : Nat} (col : Nat → BitVec r) :
+    ∀ {n : Nat} (x y : BitVec n),
+      hInfFold col n (x ^^^ y) = hInfFold col n x ^^^ hInfFold col n y
+  | 0, _, _ => by simp [hInfFold]
+  | n + 1, x, y => by
+      simp only [hInfFold, bv_truncate_xor, BitVec.getElem_xor, bv_xor_step]
+      rw [hInfFold_xor_linear col (x.truncate n) (y.truncate n)]
+      exact bv_xor_swap4 _ _ _ _
+
+/-- Arbitrary-width, arbitrary-column OR/AND duality of `H_inf`:
+    `delta_OR(x, y) ^^^ delta_AND(x, y) = H(x) ^^^ H(y)` (UT7, zero manual numeral pinning). -/
+theorem hInfFold_or_and_duality {r : Nat} (col : Nat → BitVec r) :
+    ∀ {n : Nat} (x y : BitVec n),
+      (hInfFold col n (x ||| y) ^^^ hInfFold col n x ^^^ hInfFold col n y) ^^^
+      (hInfFold col n (x &&& y) ^^^ hInfFold col n x ^^^ hInfFold col n y) =
+      hInfFold col n x ^^^ hInfFold col n y := by
+  have h_oa : ∀ {n : Nat} (x y : BitVec n),
+      hInfFold col n (x ||| y) ^^^ hInfFold col n (x &&& y) =
+        hInfFold col n x ^^^ hInfFold col n y := by
+    intro n
+    induction n with
+    | zero => intro x y; simp [hInfFold]
+    | succ n ih =>
+        intro x y
+        simp only [hInfFold, bv_truncate_or, bv_truncate_and, BitVec.getElem_or, BitVec.getElem_and]
+        rw [bv_xor_swap4, ih, bv_or_and_step]
+        exact bv_xor_swap4 _ _ _ _
+  have hcancel : ∀ a b c : BitVec r, (a ^^^ c) ^^^ (b ^^^ c) = a ^^^ b := by
     intro a b c
     ext i hi
     simp only [BitVec.getElem_xor]
     cases a[i] <;> cases b[i] <;> cases c[i] <;> rfl
-  rw [BitVec.xor_assoc (hInfWindow7 (x ||| y)), BitVec.xor_assoc (hInfWindow7 (x &&& y))]
+  intro n x y
+  rw [BitVec.xor_assoc (hInfFold col n (x ||| y)), BitVec.xor_assoc (hInfFold col n (x &&& y))]
   rw [hcancel]
-  exact h_oa
+  exact h_oa x y
+
+/-- Arbitrary-width complement shift of `H_inf`: `H(w ^^^ allOnes n) = H(w) ^^^ H(allOnes n)`. -/
+theorem hInfFold_complement_shift {r n : Nat} (col : Nat → BitVec r) (w : BitVec n) :
+    hInfFold col n (w ^^^ BitVec.allOnes n) = hInfFold col n w ^^^ hInfFold col n (BitVec.allOnes n) :=
+  hInfFold_xor_linear col w (BitVec.allOnes n)
+
+/-- Whenever `H(allOnes n) = 0#r` (every full Hamming cylinder `n = 2^r - 1`, `r ≥ 2`),
+    `H_inf` is identically complement-blind (`UT6.3`, subsuming manual width-7 `decide`). -/
+theorem hInfWindow_complement_blind_of_zero {r n : Nat}
+    (h0 : hInfWindow r n (BitVec.allOnes n) = 0#r) (w : BitVec n) :
+    hInfWindow r n (w ^^^ BitVec.allOnes n) = hInfWindow r n w := by
+  unfold hInfWindow at h0 ⊢
+  rw [hInfFold_complement_shift, h0, BitVec.xor_zero]
+
+/-- UT6.3 on 7-bit terminal cylinder: 1-line specialization of `hInfWindow_complement_blind_of_zero`. -/
+theorem ut6_window7_complement_blind :
+    ∀ w : BitVec 7, hInfWindow7 (w ^^^ 0x7F#7) = hInfWindow7 w :=
+  hInfWindow_complement_blind_of_zero (r := 3) (n := 7) (by decide)
+
+/-- UT6.2 on 7-bit terminal cylinder: 1-line specialization of `hInfFold_xor_linear`. -/
+theorem ut6_window7_xor_linear :
+    ∀ x y : BitVec 7, hInfWindow7 (x ^^^ y) = hInfWindow7 x ^^^ hInfWindow7 y :=
+  fun x y => hInfFold_xor_linear (fun k => BitVec.ofNat 3 (k + 1)) x y
+
+/-- UT7 OR/AND duality on 7-bit terminal cylinder: 1-line specialization of `hInfFold_or_and_duality`. -/
+theorem ut7_or_and_duality_window7 :
+    ∀ x y : BitVec 7,
+      (hInfWindow7 (x ||| y) ^^^ hInfWindow7 x ^^^ hInfWindow7 y) ^^^
+      (hInfWindow7 (x &&& y) ^^^ hInfWindow7 x ^^^ hInfWindow7 y) =
+      hInfWindow7 x ^^^ hInfWindow7 y :=
+  fun x y => hInfFold_or_and_duality (fun k => BitVec.ofNat 3 (k + 1)) x y
 
 /-- UT7 exact UT2 counterexample on ADD: `a = 0b111` shares `H_inf = 0` with `0`, yet `ADD` separates `a + 1 = 8` (`lambda(4) = 4`) from `0 + 1 = 1` (`lambda(1) = 1`). -/
 theorem ut7_add_counterexample_ut2_fails :
