@@ -568,7 +568,7 @@ python3 -B -m exact_residuals holonomy-mesh --edges '[[0,1,3],[1,3,7],[0,2,7],[2
 
 **Can two active loops name a repair that does not exist?** On $K_4$ let links 01, 02, 03 and 23 read the identity. If links 12 and 13 both read a scale of 2, replacing 01 by 1/2 restores consistency. If 13 reads 3 instead, the same loops are active. Repairing 01 would require it to equal both 1/2 and 1/3. The single-fault report excludes that observation. On a bridge there is no loop to distinguish a healthy reading from a fault. The report lists such edges even when all loops close.
 
-*Failing twin:* Abelian vector summing cancels `[Rx(90), Ry(90), Rx(-90), Ry(-90)]` to `(0, 0, 0)`, hiding real 3D rotational curvature. (*Verified:* `cayley_so3_rational`, `nonabelian_graph_holonomy` — Suite `52`.)
+The rotation loop in part 2 has a measured Gibbs sum of zero. A loop containing the stretch $\operatorname{diag}(2,1/2,1)$ has a matrix product and determinant, but no Gibbs sum: the stretch changes lengths. A half-turn preserves lengths and orientation but lies outside this coordinate chart. The graph report retains the product in each case. Its `additive_loop_sum` is null wherever the comparison is unavailable. For affine matrices the corresponding sum uses the signed translations. (*Verified:* Suite `52` and `tests/test_bounded_graph.py`.)
 
 ---
 

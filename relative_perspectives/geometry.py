@@ -2625,6 +2625,8 @@ def cayley_so3_inverse_gibbs(rot3: Sequence[Sequence[Any]]) -> tuple[Fraction, F
     r = [[permissive_rational(v) for v in row] for row in rot3]
     if len(r) != 3 or any(len(row) != 3 for row in r):
         raise PRCTInputError("cayley_so3_inverse_gibbs requires a 3x3 matrix")
+    if mat_mul_q(_mat_transpose_q(r), r) != _mat_eye_q(3) or _det_q(r) != 1:
+        raise PRCTInputError("Gibbs coordinates require a proper rotation (RᵀR = I and det R = 1)")
     tr_plus_1 = 1 + r[0][0] + r[1][1] + r[2][2]
     if tr_plus_1 == 0:
         raise PRCTInputError("180-degree half-turn lies at Cayley chart infinity (1 + tr(R) == 0)")
@@ -2775,29 +2777,25 @@ def nonabelian_graph_holonomy(
             cyc.append((e_i, -sign_up))
         return cyc
 
-    abelian_blind = False
     for ch in chords:
-        if ch["is_flat_identity"]:
-            continue
         cyc = _tree_cycle_edges(ch["u"], ch["v"], ch["chord_edge_idx"])
+        ch["additive_loop_sum"] = None
         if k_dim == 3:
-            sum_g = [Fraction(0), Fraction(0), Fraction(0)]
-            ok_g = True
-            for e_i, sgn in cyc:
-                mat_e = edges_norm[e_i][2]
-                if 1 + mat_e[0][0] + mat_e[1][1] + mat_e[2][2] == 0:
-                    ok_g = False
-                    break
-                gx, gy, gz = cayley_so3_inverse_gibbs(mat_e)
-                sum_g[0] += sgn * gx
-                sum_g[1] += sgn * gy
-                sum_g[2] += sgn * gz
-            if ok_g and sum_g == [Fraction(0), Fraction(0), Fraction(0)]:
-                abelian_blind = True
-        elif k_dim == 2:
-            raw_shift_sum = sum((sgn * edges_norm[e_i][2][0][1] for e_i, sgn in cyc), Fraction(0))
-            if raw_shift_sum == 0:
-                abelian_blind = True
+            try:
+                vectors = [(sign, cayley_so3_inverse_gibbs(edges_norm[i][2])) for i, sign in cyc]
+            except PRCTInputError as error:
+                ch["additive_loop_unavailable"] = str(error)
+            else:
+                ch["additive_loop_sum"] = tuple(sum(sign * v[j] for sign, v in vectors) for j in range(3))
+        elif k_dim == 2 and all(edges_norm[i][2][1] == [0, 1] for i, _ in cyc):
+            ch["additive_loop_sum"] = (sum(sign * edges_norm[i][2][0][1] for i, sign in cyc),)
+        else:
+            ch["additive_loop_unavailable"] = "No supported additive comparison for these edge matrices"
+
+    abelian_blind = any(
+        not ch["is_flat_identity"] and ch["additive_loop_sum"] is not None and not any(ch["additive_loop_sum"])
+        for ch in chords
+    )
 
     fault_report: dict[str, Any] = {"status": "FLAT_ZERO_CURVATURE" if not active_chords else "NOT_LOCATED"}
     if locate_single_fault:

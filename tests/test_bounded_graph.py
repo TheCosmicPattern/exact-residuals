@@ -160,6 +160,25 @@ class BoundedGraphTests(unittest.TestCase):
         self.assertEqual(bridge["status"], "FLAT_ZERO_CURVATURE")
         self.assertEqual(bridge["undetectable_fault_edges"], (0,))
 
+    def test_loop_coordinates_have_a_domain(self):
+        def loop(matrix):
+            return er.nonabelian_graph_holonomy(1, [(0, 0, matrix)], locate_single_fault=False)
+
+        for matrix in ([[2, 0, 0], [0, F(1, 2), 0], [0, 0, 1]],
+                       [[-1, 0, 0], [0, 1, 0], [0, 0, 1]],
+                       [[-1, 0, 0], [0, -1, 0], [0, 0, 1]]):
+            with self.assertRaises(er.PRCTInputError):
+                er.cayley_so3_inverse_gibbs(matrix)
+            result = loop(matrix)
+            self.assertFalse(result["is_globally_flat"])
+            self.assertIsNone(result["chords"][0]["additive_loop_sum"])
+            self.assertFalse(result["abelian_blind_curvature_detected"])
+        self.assertIsNone(loop([[1, 0], [0, 2]])["chords"][0]["additive_loop_sum"])
+        self.assertTrue(loop([[2, 0], [0, 1]])["abelian_blind_curvature_detected"])
+        rotation = er.cayley_so3_rational(1, 2, 3)
+        self.assertEqual(loop(rotation)["chords"][0]["additive_loop_sum"], (1, 2, 3))
+        self.assertEqual(loop(er.cayley_so3_rational(0, 0, 0))["chords"][0]["additive_loop_sum"], (0, 0, 0))
+
     def test_cli_preserves_vertex_identity(self):
         command = [sys.executable, "-B", "-m", "exact_residuals", "holonomy-mesh", "--edges"]
         for flags in ([], ["--noise", "0"]):
