@@ -60,7 +60,11 @@ def main() -> int:
     print("\n3) One path totals 10 and another totals 15. Which link failed?")
     print("   Least-squares fit:", _fmt(gr["answer"]["l2_smeared_potential"]))
     for repair in gr["answer"]["minimum_repairs"]:
-        print("   Possible repair  :", list(repair["fault_edges"]), "with nodes", _fmt(repair["zero_smear_potential"]))
+        for index in repair["fault_edges"]:
+            source, target, measured = edges[index]
+            corrected = measured - repair["fault_values"][index]
+            print(f"   Possible repair  : {source} -> {target}, change {measured} to {corrected},",
+                  "with node potentials", _fmt(repair["zero_smear_potential"]))
     instrument = [(1, 3, 7, 2)]
     unbounded = bounded_graph_faults(4, edges, trusted=instrument)
     print("   Independent rise with ordinary errors unspecified:",
@@ -68,7 +72,9 @@ def main() -> int:
           "from 1 to 3;", len(unbounded["cases"]), "possible exclusion sets.")
     checked = bounded_graph_faults(4, edges, noise="1/5", trusted=instrument)
     print("   Independent rise 7 ± 2 from 1 to 3, healthy-edge error ≤ 1/5:")
-    print("   Edge requiring correction (zero-based):", list(checked["forced_faults"]))
+    for index in checked["forced_faults"]:
+        source, target, measured = edges[index]
+        print(f"   Edge requiring correction: {source} -> {target}, measured {measured}.")
 
     # 4. Naive [7,4,3] Hamming quantization breaks across BF16 power-of-two boundary
     bias = audit_carrier_bias()

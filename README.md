@@ -63,7 +63,8 @@ eq = er.solve("2x + 4y = 1; 6y = 6")
 assert eq["answer"]["solvable_over_Q"] and not eq["answer"]["solvable_over_Z"]
 
 g = er.inspect([("NYC", "BOS", 3), ("BOS", "DC", 7), ("NYC", "DC", 15)])
-print(g.in_domain("systems"))  # -> one sparse candidate; triangle redundancy cannot identify a unique fault
+repairs = g.in_domain("systems")["answer"]["minimum_repairs"]
+print([r["fault_edge_labels"] for r in repairs])  # [['NYC->BOS'], ['BOS->DC'], ['NYC->DC']]
 
 iv = er.check_interval("1001/1000", "1/100", threshold=1)
 assert iv["answer"]["truncation_misleads"]
