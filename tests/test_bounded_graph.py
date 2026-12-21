@@ -114,6 +114,17 @@ class BoundedGraphTests(unittest.TestCase):
             with self.assertRaises(er.PRCTInputError):
                 er.bounded_graph_faults(4, DIAMOND, noise=invalid)
 
+    def test_no_decision_before_repair(self):
+        first = er.ClosureEngine.close(DIAMOND)["trace"][0]["packet"]
+        self.assertFalse(first["recomposed_exact"])
+        self.assertIn("2 minimum repairs", first["minimal_discriminator"])
+        impossible = er.ClosureEngine.close([(0, 1, i) for i in range(5)])["final_packet"]
+        self.assertEqual(impossible["persistence"], er.Persistence.INCOMPATIBLE)
+        self.assertFalse(impossible["recomposed_exact"])
+        clean = er.ClosureEngine.run_step({"cographic_repair": [(0, 1, 3), (1, 2, 7), (0, 2, 10)]})
+        self.assertEqual(clean["details"]["fault_values"], {})
+        self.assertTrue(clean["packet"]["recomposed_exact"])
+
     def test_independent_readings_share_one_repair(self):
         def forced(*checks):
             return er.bounded_graph_faults(4, DIAMOND, noise="1/5", trusted=checks)["forced_faults"]
