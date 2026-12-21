@@ -464,6 +464,12 @@ Their sum is `g > 0`. A healthy link contributes at most zero, so exactly one te
 
 To see why a single rise can fail, the [running example](../examples/catch_four_lies.py) uses these three compatible vertex potentials, in quarters: `(0,17,28,55)`, `(0,17,28,50)`, `(0,17,23,50)`. The first two agree on every rise among vertices 0, 1 and 2. The last two agree on 0→3 and 1→3. The first and last agree on 2→3. This accounts for all six possible rises, even with an exact instrument. The joint reading uses the same newly observed potentials for both terms.
 
+**Where does the error enter?** The fresh instrument may receive perturbed heights. Suppose every rise in that one set of heights differs from its true value by at most δ. Suppose also that the final scalar reading has absolute error at most η. The clipped instrument distinguishes all three cases when **2δ + 4η < g**.
+
+To see the two allowances separately, subtract δ from each observed excess before clipping and use the ceiling `g − 2δ`. A healthy excess can rise to δ and still clips to zero. The one faulty excess starts at or above `g` and still reaches the ceiling. The spacing of the three outputs is now `(g − 2δ)/2`. Errors of radius η on either side first touch when that spacing equals `2η`. At tolerance 5/4, allowing δ = 5/16 at the input reduces the strict output-error limit from 5/16 to 5/32.
+
+The limit also has a geometric check at tolerance 5/4. Measure distance between two height assignments by the largest change in any rise. Each pair of the three displayed assignments is distance `g = 5/4` apart. If δ reaches `g/2`, the midpoint between two assignments is a possible input for either fault. Below that threshold each input neighborhood can move δ toward the other. For any scalar instrument whose change is bounded by this distance, the gap between the corresponding output intervals is at most `g − 2δ`, even for the two outermost intervals. Two intervening gaps each greater than `2η` can fit only if `4η < g − 2δ`. The neighborhoods have interval images because they are convex and the instrument is continuous.
+
 **Can a measured rise identify the bad link?** Suppose link 02 is unread. Supply the four observed links in order 01, 13, 23, 12:
 
 ```sh
