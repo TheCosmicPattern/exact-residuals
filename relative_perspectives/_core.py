@@ -57,6 +57,15 @@ def positive_int(value: Any, label: str = "positive integer") -> int:
     return v
 
 
+def _ratio_literal(text: str, label: str) -> Fraction:
+    """Parse a validated integer or ratio, allowing a sign on either integer."""
+    numerator, separator, denominator = text.partition("/")
+    try:
+        return Fraction(int(numerator), int(denominator) if separator else 1)
+    except ZeroDivisionError as exc:
+        raise PRCTInputError(f"{label} has zero denominator: {text!r}") from exc
+
+
 def exact_rational(value: Any, label: str = "rational") -> Fraction:
     """Coerce int, Fraction, or exact integer-ratio string into Fraction (never bool/float)."""
     if type(value) is bool:
@@ -68,10 +77,7 @@ def exact_rational(value: Any, label: str = "rational") -> Fraction:
     if isinstance(value, str):
         s = value.strip()
         if _EXACT_RATIONAL_RE.fullmatch(s):
-            try:
-                return Fraction(s)
-            except ZeroDivisionError as exc:
-                raise PRCTInputError(f"{label} has zero denominator: {s!r}") from exc
+            return _ratio_literal(s, label)
     raise PRCTInputError(f"{label} requires int, Fraction, or exact 'p/q' string, got {value!r}")
 
 
@@ -90,7 +96,7 @@ def permissive_rational(value: Any, max_den: int = 10 ** 9) -> Fraction:
     if isinstance(value, str):
         s = value.strip()
         if _EXACT_RATIONAL_RE.fullmatch(s):
-            return Fraction(s)
+            return _ratio_literal(s, "rational")
         try:
             return Fraction(s).limit_denominator(max_den)
         except (ValueError, ZeroDivisionError) as exc:
@@ -1525,7 +1531,7 @@ def _infer_scalar_value(text: str) -> Any:
     if re.fullmatch(r"[+-]?\d+", s):
         return int(s)
     if _EXACT_RATIONAL_RE.fullmatch(s):
-        return Fraction(s)
+        return _ratio_literal(s, "cell")
     try:
         val = float(s)
         if math.isfinite(val):
