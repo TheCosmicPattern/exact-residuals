@@ -450,6 +450,20 @@ print(checked["forced_faults"])  # (3,)
 
 Use integers, fractions or exact ratio strings. The Python default is one fault. On the existing CLI specify the budget explicitly (`holonomy-mesh` defaults to two).
 
+**What if every individual rise can tie?** Keep all five readings above, with at most one bad link. Raise the healthy-edge tolerance to `5/4`. A fresh observation of three vertices together can distinguish the links. The original five readings alone admit all three explanations.
+
+For healthy-edge tolerance `e` from `5/4` inclusive to `5/3` exclusive, write `g = 5 − 3e`. On the same potential define
+
+```text
+x = φ₃ − φ₁ − 7 − e       (link 1→3)
+y = 8 − φ₃ + φ₂ − e       (link 2→3)
+z = 4 − φ₂ + φ₁ − e       (link 1→2)
+```
+
+Their sum is `g > 0`. A healthy link contributes at most zero, so exactly one term is positive and it is at least `g`. Clip each of `x,y` to the interval `[0,g]` and take half their difference. The possible readings are `g/2` for link 1→3, `−g/2` for 2→3 and **zero for 1→2**. In the last case the two clipped terms vanish and the sum still requires a positive third term. At `e = 5/4` the readings are `5/8, −5/8, 0`. Output error strictly below `5/16` separates them. A reading of `5/16 ± 5/16` fits the first and third links.
+
+To see why a single rise can fail, the [running example](../examples/catch_four_lies.py) uses these three compatible vertex potentials, in quarters: `(0,17,28,55)`, `(0,17,28,50)`, `(0,17,23,50)`. The first two agree on every rise among vertices 0, 1 and 2. The last two agree on 0→3 and 1→3. The first and last agree on 2→3. This accounts for all six possible rises, even with an exact instrument. The joint reading uses the same newly observed potentials for both terms.
+
 **Can a measured rise identify the bad link?** Suppose link 02 is unread. Supply the four observed links in order 01, 13, 23, 12:
 
 ```sh

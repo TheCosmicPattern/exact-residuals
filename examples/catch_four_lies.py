@@ -7,6 +7,7 @@ Run directly from a fresh clone:
 from __future__ import annotations
 
 import sys
+from fractions import Fraction
 from pathlib import Path
 
 sys.dont_write_bytecode = True
@@ -24,6 +25,32 @@ from exact_residuals import (  # noqa: E402
     protect_weights,
     solve,
 )
+
+
+def triangle_outputs(phi, e, delta=0):
+    """Ideal outputs on the five-record example, before instrument error."""
+    if not Fraction(5, 4) <= e < Fraction(5, 3):
+        raise ValueError("Expected three possible locations for one fault")
+    gap = 5 - 3*e - 2*delta
+    if delta < 0 or gap <= 0:
+        raise ValueError("Need nonnegative input error below half the cycle gap")
+    _, p1, p2, p3 = phi
+    x, y = p3 - p1 - 7 - e, 8 - p3 + p2 - e
+
+    def clip(t):
+        return min(gap, max(Fraction(0), t-delta))
+
+    return (x-y)/2, (clip(x)-clip(y))/2
+
+
+def compatible_edges(reading, radius, e, delta=0):
+    """Keep every fault compatible with a noisy clipped output."""
+    if radius < 0 or not Fraction(5, 4) <= e < Fraction(5, 3):
+        raise ValueError("Invalid instrument radius or edge tolerance")
+    half = (5-3*e)/2 - delta
+    if delta < 0 or half <= 0:
+        raise ValueError("Need nonnegative input error below half the cycle gap")
+    return tuple(i for i, v in ((1, half), (3, -half), (4, 0)) if abs(reading-v) <= radius)
 
 
 def main() -> int:
@@ -75,6 +102,18 @@ def main() -> int:
     for index in checked["forced_faults"]:
         source, target, measured = edges[index]
         print(f"   Edge requiring correction: {source} -> {target}, measured {measured}.")
+
+    tolerance = Fraction(5, 4)
+    print("   With healthy-edge error 5/4, every single rise leaves a possible tie.")
+    for quarters in ((0, 17, 28, 55), (0, 17, 28, 50), (0, 17, 23, 50)):
+        potentials = tuple(Fraction(value, 4) for value in quarters)
+        _, reading = triangle_outputs(potentials, tolerance)
+        index, = compatible_edges(reading, 0, tolerance)
+        source, target, _ = edges[index]
+        print(f"   Joint reading {reading} identifies link {source} -> {target}.")
+    midpoint = Fraction(5, 16)
+    print("   At 5/16 ± 5/16 the possible edge indices are",
+          compatible_edges(midpoint, midpoint, tolerance))
 
     # 4. Naive [7,4,3] Hamming quantization breaks across BF16 power-of-two boundary
     bias = audit_carrier_bias()

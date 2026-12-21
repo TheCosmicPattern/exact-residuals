@@ -24,6 +24,47 @@ class BoundedGraphTests(unittest.TestCase):
             got = er.bounded_graph_faults(4, DIAMOND, noise="1/5", trusted=[(1, 3, y, r)])
             self.assertEqual(got["forced_faults"], forced)
 
+    def test_one_joint_output(self):
+        from examples.catch_four_lies import compatible_edges, triangle_outputs
+        for e in [F(5, 4), F(4, 3), F(10, 7), F(3, 2), F(19, 12)]:
+            g, h = 5-3*e, 4*e-5
+            self.assertIsNone(er.bounded_graph_faults(4, DIAMOND, noise=e)["best_probe"])
+            def witness(x, y, fault):
+                phi = (0, 3+e, 7+x+y-g, 10+2*e+x)
+                bad = [i for i, (u, v, d) in enumerate(DIAMOND) if abs(phi[v]-phi[u]-d) > e]
+                self.assertEqual(bad, [fault])
+                output = triangle_outputs(phi, e)
+                self.assertEqual(output, triangle_outputs([7+v for v in phi], e))
+                self.assertEqual(compatible_edges(output[1], 0, e), (fault,))
+                return phi, output
+            worlds = [witness(g, 0, 1), witness(0, g, 3), witness(0, 0, 4)]
+            for (p, _), (q, _) in combinations(worlds, 2):
+                diff = [a-b for a, b in zip(p, q)]
+                self.assertEqual(max(diff)-min(diff), g)
+            self.assertEqual([v for _, v in worlds], [(g/2, g/2), (-g/2, -g/2), (0, 0)])
+            self.assertEqual(compatible_edges(g/4, g/4, e), (1, 4))
+            self.assertEqual(compatible_edges(-g/4, g/4, e), (3, 4))
+            self.assertEqual(witness(-h, 0, 4)[1], (-h/2, 0))
+            self.assertEqual(witness(0, -h, 4)[1], (h/2, 0))
+            witness(0, g+e, 3)
+            witness(-2*e, g+2*e, 3)
+            delta = g/4
+            for i, (p, _) in enumerate(worlds):
+                fault = (1, 3, 4)[i]
+                for shift in product((0, delta), repeat=4):
+                    shifted = [x+z for x, z in zip(p, shift)]
+                    code = triangle_outputs(shifted, e, delta)[1]
+                    self.assertEqual(code, (g/4, -g/4, 0)[i])
+                    for noise in (-g/9, g/9):
+                        self.assertEqual(compatible_edges(code+noise, g/9, e, delta), (fault,))
+            self.assertEqual(compatible_edges(g/8, g/8, e, delta), (1, 4))
+            with self.assertRaises(ValueError):
+                triangle_outputs(worlds[0][0], e, g/2)
+            if g <= h:
+                self.assertEqual(witness(0, -g, 4)[1][0], worlds[0][1][0])
+        with self.assertRaises(ValueError):
+            compatible_edges(0, 0, F(5, 3))
+
     def test_k4_sharp_threshold(self):
         # Two worlds: phi = (0,0,0,0) and (0,4,2,2). Both explain the
         # observations to within one, except for a +6 fault in the first.
