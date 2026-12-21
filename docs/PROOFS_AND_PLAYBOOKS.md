@@ -18,6 +18,7 @@ Before any formal theorem, four 30-second pen-and-paper calculations demonstrate
 Whenever a measurement $x$ is divided by a step or period $P > 0$, Euclidean division yields $x = qP + r$ ($q = \lfloor x/P \rfloor$, $0 \le r < P$). More generally, let $E$ be an additive abelian group. For any observation $a : E \to Q$ and reconstruction $b : Q \to E$, the following joint record is injective
 $$\mathrm{Hol}_{(a,b)}(x) = \bigl(a(x),\; \delta_{\mathrm{raw}}(x)\bigr), \qquad \delta_{\mathrm{raw}}(x) := b(a(x)) - x.$$
 - *Numbers:* Quantize $x = 11/5$ onto grid step $h = 1/3$ via $a(x) = \lfloor x/h \rfloor = \lfloor 33/5 \rfloor = 6$ and $b(q) = q h = 6/3 = 2$. Then $\delta_{\mathrm{raw}}(11/5) = 2 - 11/5 = -1/5$, and $b(6) - (-1/5) = 11/5$ recovers $x$ identically. Quantizing $x = -7/3$ gives $q = -7$, $\delta_{\mathrm{raw}} = 0$.
+- *Cross-workshop boundary:* Extremal summaries (`min`, `max`, `mean`, `k_r`), floating-point rounding walls, parity blanks, and signed voids are poly-epimorphic views of this same retained-remainder boundary; see the [Atlas cleave compass](https://github.com/TheCosmicPattern/TheCosmicPattern/blob/main/ATLAS.md#navigating-across-charts-chains-and-primordial-cleaves).
 
 ### Walkthrough 2 — Partition Before Metric & Non-XOR Disagreement Poset
 Keep duplicate rows verbatim and begin from each column's equivalence kernel $\ker(c) = \{(\omega, \omega') : c(\omega) = c(\omega')\}$ before imposing numeric distances.
