@@ -141,6 +141,25 @@ class BoundedGraphTests(unittest.TestCase):
         self.assertIn("excluding [0], difference [1, 2]: [11, 13]", report)
         self.assertIn("excluding [1], difference [2, 1]: [-8, -6]", report)
 
+    def test_loop_signatures_require_one_joint_transport_repair(self):
+        edges = [(0, 1), (0, 2), (0, 3), (1, 2), (1, 3), (2, 3)]
+
+        def diagnose(scales):
+            graph = [(u, v, [[s]]) for (u, v), s in zip(edges, scales)]
+            return er.nonabelian_graph_holonomy(4, graph)["single_fault_diagnosis"]
+
+        good = diagnose([1, 1, 1, 2, 2, 1])
+        self.assertEqual(good["recovered_fault_edge"], 0)
+        self.assertEqual(good["recovered_true_transport"], [[F(1, 2)]])
+        self.assertTrue(good["verified_zero_holonomy_after_repair"])
+        for readings in ([1, 1, 1, 2, 3, 1], [1, 1, 1, 2, 3, 2]):
+            self.assertEqual(diagnose(readings), {"status": "INCOMPATIBLE_WITH_SINGLE_FAULT", "implicated_edges": ()})
+        flat = diagnose([1] * 6)
+        self.assertEqual(flat["undetectable_fault_edges"], ())
+        bridge = diagnose([2])
+        self.assertEqual(bridge["status"], "FLAT_ZERO_CURVATURE")
+        self.assertEqual(bridge["undetectable_fault_edges"], (0,))
+
     def test_cli_preserves_vertex_identity(self):
         command = [sys.executable, "-B", "-m", "exact_residuals", "holonomy-mesh", "--edges"]
         for flags in ([], ["--noise", "0"]):

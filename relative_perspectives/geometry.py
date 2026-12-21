@@ -2799,102 +2799,55 @@ def nonabelian_graph_holonomy(
             if raw_shift_sum == 0:
                 abelian_blind = True
 
-    # Spanning-tree edge fundamental cut chord sets + Single-Fault Decoder
     fault_report: dict[str, Any] = {"status": "FLAT_ZERO_CURVATURE" if not active_chords else "NOT_LOCATED"}
-    if locate_single_fault and active_chords:
-        # Compute fundamental cut signature for every edge
-        cut_signatures: dict[int, tuple[int, ...]] = {}
-        # Build undirected adjacency of tree edges only
-        tree_adj: list[list[tuple[int, int]]] = [[] for _ in range(n)]
-        for te in tree_edge_set:
-            tu, tv, _t, _ti = edges_norm[te]
-            tree_adj[tu].append((tv, te))
-            tree_adj[tv].append((tu, te))
-        for e_i in range(len(edges_norm)):
-            if e_i not in tree_edge_set:
-                cut_signatures[e_i] = (e_i,)
-            else:
-                tu, tv, _t, _ti = edges_norm[e_i]
-                # Component of tv if te is removed
-                comp_v: set[int] = {tv}
-                dq: deque[int] = deque([tv])
-                while dq:
-                    c_node = dq.popleft()
-                    for nbr, n_e in tree_adj[c_node]:
-                        if n_e != e_i and nbr not in comp_v:
-                            comp_v.add(nbr)
-                            dq.append(nbr)
-                sig_c = tuple(
-                    c_i
-                    for c_i in range(len(edges_norm))
-                    if c_i not in tree_edge_set and ((edges_norm[c_i][0] in comp_v) != (edges_norm[c_i][1] in comp_v))
-                )
-                cut_signatures[e_i] = sig_c
+    if locate_single_fault:
+        signatures: list[list[int]] = [[] for _ in edges_norm]
+        for chord in chords:
+            index = chord["chord_edge_idx"]
+            for edge, _ in _tree_cycle_edges(chord["u"], chord["v"], index):
+                signatures[edge].append(index)
 
-        matches = [e_i for e_i, sg in cut_signatures.items() if sg == active_chords]
-        if matches:
-            cand_e = matches[0]
-            wit_c = active_chords[0]
-            alt_tree_edges = (set(tree_edge_set) | {wit_c}) - {cand_e}
-            alt_adj: list[list[tuple[int, int, bool]]] = [[] for _ in range(n)]
-            for ae in alt_tree_edges:
-                au, av, _t, _ti = edges_norm[ae]
-                alt_adj[au].append((av, ae, True))
-                alt_adj[av].append((au, ae, False))
-            a_u, a_v, t_obs, _t_obs_inv = edges_norm[cand_e]
-            # BFS along alt_adj from a_u to a_v tracking cumulative transport
-            vis_alt = {a_u}
-            q_alt: deque[tuple[int, list[list[Fraction]]]] = deque([(a_u, eye_k)])
-            t_true_rec: Optional[list[list[Fraction]]] = None
-            while q_alt:
-                node_cur, mat_cur = q_alt.popleft()
-                if node_cur == a_v:
-                    t_true_rec = mat_cur
-                    break
-                for nxt, ae, fwd in alt_adj[node_cur]:
-                    if nxt not in vis_alt:
-                        vis_alt.add(nxt)
-                        step_m = edges_norm[ae][2] if fwd else edges_norm[ae][3]
-                        q_alt.append((nxt, mat_mul_q(step_m, mat_cur)))
-            if t_true_rec is not None:
-                delta_fault = mat_mul_q(t_obs, mat_inv_q(t_true_rec, strict_rational=True))
-                # Rebuild gauge g_rep on repaired edges and verify ALL chord holonomies == I
-                repaired_edges = list(edges_norm)
-                repaired_edges[cand_e] = (a_u, a_v, t_true_rec, mat_inv_q(t_true_rec, strict_rational=True))
-                g_rep: list[Optional[list[list[Fraction]]]] = [None] * n
-                vis_r = [False] * n
-                for r0 in roots:
-                    vis_r[r0] = True
-                    g_rep[r0] = eye_k
-                    qr: deque[int] = deque([r0])
-                    while qr:
-                        cn = qr.popleft()
-                        gc = g_rep[cn]
-                        if gc is None:
-                            raise RuntimeError("repaired BFS node missing gauge frame")
-                        for nxt, e_i, fwd in adj[cn]:
-                            if e_i in tree_edge_set and not vis_r[nxt]:
-                                vis_r[nxt] = True
-                                sm = repaired_edges[e_i][2] if fwd else repaired_edges[e_i][3]
-                                g_rep[nxt] = mat_mul_q(sm, gc)
-                                qr.append(nxt)
-                zero_after = True
-                for e_i, (u, v, tm, _ti) in enumerate(repaired_edges):
-                    if e_i in tree_edge_set:
-                        continue
-                    hc_rep = mat_mul_q(mat_mul_q(mat_inv_q(g_rep[v], strict_rational=True), tm), g_rep[u])  # type: ignore[arg-type]
-                    if hc_rep != eye_k:
-                        zero_after = False
-                        break
+        if not active_chords:
+            fault_report["undetectable_fault_edges"] = tuple(i for i, sig in enumerate(signatures) if not sig)
+        else:
+            repairs = {}
+            witness = active_chords[0]
+            for candidate, sig in enumerate(signatures):
+                if tuple(sig) != active_chords:
+                    continue
+                # A matching tree edge lies on the witness chord's cycle.
+                # Exchanging the two preserves every component of the forest.
+                forest = (tree_edge_set - {candidate}) | ({witness} if candidate in tree_edge_set else set())
+                poses = {r: eye_k for r in roots}
+                pending = deque(roots)
+                while pending:
+                    u = pending.popleft()
+                    for v, i, forward in adj[u]:
+                        if i in forest and v not in poses:
+                            step = edges_norm[i][2 if forward else 3]
+                            poses[v] = mat_mul_q(step, poses[u])
+                            pending.append(v)
+                if all(mat_mul_q(t, poses[u]) == poses[v]
+                       for i, (u, v, t, _) in enumerate(edges_norm) if i != candidate):
+                    u, v, observed, _ = edges_norm[candidate]
+                    actual = mat_mul_q(poses[v], mat_inv_q(poses[u], strict_rational=True))
+                    delta = mat_mul_q(observed, mat_inv_q(actual, strict_rational=True))
+                    repairs[candidate] = (actual, delta)
+
+            if repairs:
+                # Preserve the representative repair and list all equivalent edges.
+                edge, (actual, delta) = next(iter(repairs.items()))
                 fault_report = {
-                    "status": "UNIQUE_SINGLE_FAULT_RECOVERED" if len(matches) == 1 else "COGRAPHIC_EQUIVALENT_SINGLE_FAULT_CLASS",
-                    "implicated_edges": tuple(matches),
-                    "witness_chord_edge": wit_c,
-                    "recovered_fault_edge": cand_e,
-                    "recovered_true_transport": t_true_rec,
-                    "recovered_left_fault_matrix_Delta": delta_fault,
-                    "verified_zero_holonomy_after_repair": zero_after,
+                    "status": "UNIQUE_SINGLE_FAULT_RECOVERED" if len(repairs) == 1 else "COGRAPHIC_EQUIVALENT_SINGLE_FAULT_CLASS",
+                    "implicated_edges": tuple(repairs),
+                    "witness_chord_edge": witness,
+                    "recovered_fault_edge": edge,
+                    "recovered_true_transport": actual,
+                    "recovered_left_fault_matrix_Delta": delta,
+                    "verified_zero_holonomy_after_repair": True,
                 }
+            else:
+                fault_report = {"status": "INCOMPATIBLE_WITH_SINGLE_FAULT", "implicated_edges": ()}
 
     return {
         "num_vertices": n,

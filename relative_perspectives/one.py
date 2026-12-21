@@ -1609,6 +1609,8 @@ class PRCTSwissMultitool:
             detail = nonabelian_graph_holonomy(n_v, e_list, locate_single_fault=True)
             kept = {"active_nonzero_chords": detail["active_nonzero_chords"], "single_fault_status": detail["single_fault_diagnosis"]["status"]}
             left = {"implicated_edges": detail["single_fault_diagnosis"].get("implicated_edges"), "abelian_blind": detail["abelian_blind_curvature_detected"]}
+            if detail["single_fault_diagnosis"].get("undetectable_fault_edges"):
+                left["undetectable_fault_edges"] = detail["single_fault_diagnosis"]["undetectable_fault_edges"]
             gone = {"recovered_left_fault_Delta": detail["single_fault_diagnosis"].get("recovered_left_fault_matrix_Delta")}
 
         elif name == "unfreeze":
@@ -3632,15 +3634,18 @@ class ClosureEngine:
         f_diag = res.get("single_fault_diagnosis") or {}
         rep_ok = bool(f_diag.get("verified_zero_holonomy_after_repair", False))
         pers = Persistence.CLOSED if n_trip == 0 else (Persistence.REPAIRABLE if rep_ok else Persistence.DISPLACEABLE)
+        explanation = f"{n_trip} of {n_ch} fundamental loops have nonidentity holonomy."
+        if f_diag.get("undetectable_fault_edges"):
+            explanation += f" A single fault on bridge edges {list(f_diag['undetectable_fault_edges'])} is undetectable."
+        elif f_diag.get("status") == "INCOMPATIBLE_WITH_SINGLE_FAULT":
+            explanation += " No single-edge repair fits all retained readings."
+        elif rep_ok:
+            explanation += f" Compatible single-edge repair locations: {list(f_diag['implicated_edges'])}."
         pkt = ObservationPacket(
             whole=n_ch, view_for=n_ch - n_trip, lift_aft=n_trip, residual_un=0,
             carrier_kind=carrier_hint or CarrierKind.MIXED, persistence=pers,
             recomposed_exact=(n_trip == 0 or rep_ok),
-            minimal_discriminator=(
-                f"Non-abelian holonomy tripped {n_trip}/{n_ch} chord(s); alternate spanning forest repaired={rep_ok}"
-                if n_trip > 0
-                else f"All {n_ch} non-abelian Wilson loop holonomies equal identity"
-            ),
+            minimal_discriminator=explanation,
             provenance="geometry.nonabelian_graph_holonomy",
             algebra_law="additive",
             unit="chords",
