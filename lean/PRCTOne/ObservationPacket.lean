@@ -17,8 +17,9 @@ theorem packet_xor_recompose {n : Nat} (whole view_for lift_aft : BitVec n) :
   simp only [BitVec.getElem_xor]
   cases view_for[i] <;> cases lift_aft[i] <;> cases whole[i] <;> rfl
 
-/-- Generalized `[8,4,4]` lens theorem: section shift `k` cancels identically across `AFT` and `UN`. -/
-theorem lens844_section_shift_recompose (whole delta leader k : BitVec 8) :
+/-- Arbitrary-width lens section-shift theorem: for EVERY bit-width `n`,
+    section shift `k` cancels identically across `AFT` and `UN`. -/
+theorem lens_section_shift_recompose {n : Nat} (whole delta leader k : BitVec n) :
     let aft := leader ^^^ k
     let un := delta ^^^ aft
     let fwd := whole ^^^ delta
@@ -26,6 +27,14 @@ theorem lens844_section_shift_recompose (whole delta leader k : BitVec 8) :
   ext i h
   simp only [BitVec.getElem_xor]
   cases whole[i] <;> cases delta[i] <;> cases leader[i] <;> cases k[i] <;> rfl
+
+/-- `[8,4,4]` width-8 specialization of `lens_section_shift_recompose`. -/
+theorem lens844_section_shift_recompose (whole delta leader k : BitVec 8) :
+    let aft := leader ^^^ k
+    let un := delta ^^^ aft
+    let fwd := whole ^^^ delta
+    (fwd ^^^ aft) ^^^ un = whole :=
+  lens_section_shift_recompose whole delta leader k
 
 /-- Two-step composable closure conservation (`next_cut` handoff retains total mass). -/
 theorem packet_chain_two_step (whole view0 lift0 view1 lift1 : Int) :

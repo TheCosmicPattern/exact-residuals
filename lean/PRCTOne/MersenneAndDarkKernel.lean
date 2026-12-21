@@ -62,18 +62,29 @@ theorem rotateLeft_xor_distrib {w : Nat} (a b : BitVec w) (s : Nat) :
   simp only [BitVec.getElem_rotateLeft, BitVec.getElem_xor]
   split <;> rfl
 
-/-- Zero-syndrome reset recurrence for `EpochInverse` `[8,4,4]` streams (Theorem II.7). -/
-def epochNextState (y_prev : BitVec 8) : BitVec 8 :=
-  if syndrome8 y_prev = 0#4 then 0#8 else y_prev
+/-- Arbitrary-width zero-syndrome reset recurrence for `EpochInverse` streams (Theorem II.7). -/
+def epochNextStateGen {w : Nat} (isZeroSyn : BitVec w → Bool) (y_prev : BitVec w) : BitVec w :=
+  if isZeroSyn y_prev then 0#w else y_prev
 
-/-- Exact `O(1)` two-byte random-access recovery: byte `b_t` depends strictly on `(y_{t-1}, y_t)` alone. -/
-theorem epoch844_two_byte_random_access (y_prev b_t : BitVec 8) :
-    let y_t := epochNextState y_prev ^^^ b_t
-    y_t ^^^ epochNextState y_prev = b_t := by
+/-- Arbitrary-width `O(1)` two-word random-access recovery: for ANY word width `w` and ANY
+    zero-syndrome predicate `isZeroSyn`, word `b_t` depends strictly on `(y_{t-1}, y_t)` alone. -/
+theorem epoch_two_word_random_access {w : Nat} (isZeroSyn : BitVec w → Bool) (y_prev b_t : BitVec w) :
+    let y_t := epochNextStateGen isZeroSyn y_prev ^^^ b_t
+    y_t ^^^ epochNextStateGen isZeroSyn y_prev = b_t := by
   dsimp
   ext i hi
   simp only [BitVec.getElem_xor]
-  cases (epochNextState y_prev)[i] <;> cases b_t[i] <;> rfl
+  cases (epochNextStateGen isZeroSyn y_prev)[i] <;> cases b_t[i] <;> rfl
+
+/-- Zero-syndrome reset recurrence for `EpochInverse` `[8,4,4]` streams (width-8 specialization). -/
+def epochNextState (y_prev : BitVec 8) : BitVec 8 :=
+  epochNextStateGen (fun y => syndrome8 y == 0#4) y_prev
+
+/-- Exact `O(1)` two-byte random-access recovery (`[8,4,4]` specialization of `epoch_two_word_random_access`). -/
+theorem epoch844_two_byte_random_access (y_prev b_t : BitVec 8) :
+    let y_t := epochNextState y_prev ^^^ b_t
+    y_t ^^^ epochNextState y_prev = b_t :=
+  epoch_two_word_random_access (fun y => syndrome8 y == 0#4) y_prev b_t
 
 /-- Puncturing extended `[8,4,4]` byte `w` at pin seat `q in 0..7` via XOR address `j = q ^^^ (k + 1)`. -/
 def punc8 (w : BitVec 8) (q : BitVec 3) : BitVec 7 :=
