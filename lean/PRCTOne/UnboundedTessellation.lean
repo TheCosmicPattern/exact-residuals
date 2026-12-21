@@ -385,11 +385,102 @@ theorem ut7_or_and_duality_window7 :
       hInfWindow7 x ^^^ hInfWindow7 y :=
   fun x y => hInfFold_or_and_duality (fun k => BitVec.ofNat 3 (k + 1)) x y
 
-/-- UT7 exact UT2 counterexample on ADD: `a = 0b111` shares `H_inf = 0` with `0`, yet `ADD` separates `a + 1 = 8` (`lambda(4) = 4`) from `0 + 1 = 1` (`lambda(1) = 1`). -/
+private theorem hInfFold_zero {r : Nat} (col : Nat → BitVec r) :
+    ∀ n : Nat, hInfFold col n 0#n = 0#r
+  | 0 => rfl
+  | n + 1 => by
+      simp only [hInfFold]
+      have ht : (0#(n + 1)).truncate n = 0#n := by ext i hi; simp
+      have hb : (0#(n + 1))[n] = false := by simp
+      rw [ht, hb, hInfFold_zero col n]
+      simp
+
+private theorem testBit_eq_false_of_lt {m k : Nat} (h : m < 2 ^ k) : m.testBit k = false := by
+  rw [Nat.testBit, Nat.shiftRight_eq_div_pow, Nat.div_eq_of_lt h]
+  rfl
+
+private theorem hInfFold_ofNat_lt {r : Nat} (col : Nat → BitVec r)
+    (m n : Nat) (hm : m < 2 ^ n) :
+    ∀ k : Nat, hInfFold col (n + k) (BitVec.ofNat (n + k) m) = hInfFold col n (BitVec.ofNat n m)
+  | 0 => rfl
+  | k + 1 => by
+      have hlt : m < 2 ^ (n + k) :=
+        Nat.lt_of_lt_of_le hm (Nat.pow_le_pow_right (by omega) (Nat.le_add_right n k))
+      have hlt1 : m < 2 ^ (n + k + 1) :=
+        Nat.lt_of_lt_of_le hlt (Nat.pow_le_pow_right (by omega) (Nat.le_succ _))
+      have hb : (BitVec.ofNat (n + k + 1) m)[n + k] = false := by
+        rw [BitVec.getElem_eq_testBit_toNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlt1]
+        exact testBit_eq_false_of_lt hlt
+      have ht : (BitVec.ofNat (n + k + 1) m).truncate (n + k) = BitVec.ofNat (n + k) m := by
+        apply BitVec.eq_of_toNat_eq
+        simp [Nat.mod_eq_of_lt hlt]
+      change hInfFold col (n + k) ((BitVec.ofNat (n + k + 1) m).truncate (n + k)) ^^^
+          (if (BitVec.ofNat (n + k + 1) m)[n + k] then col (n + k) else 0#r) =
+          hInfFold col n (BitVec.ofNat n m)
+      rw [ht, hb]
+      simp only [Bool.false_eq_true, ↓reduceIte, BitVec.xor_zero]
+      exact hInfFold_ofNat_lt col m n hm k
+
+private theorem hInfWindow_ofNat_4 {r : Nat} (m n : Nat) (hn : 4 ≤ n) (hm : m < 16) :
+    hInfWindow r n (BitVec.ofNat n m) = hInfWindow r 4 (BitVec.ofNat 4 m) := by
+  obtain ⟨k, rfl⟩ : ∃ k, n = 4 + k := ⟨n - 4, by omega⟩
+  exact hInfFold_ofNat_lt (fun j => BitVec.ofNat r (j + 1)) m 4 (by omega) k
+
+/-- Arbitrary-width UT7/UT2 carry-break theorem (zero manual 10-bit pinning):
+    for EVERY rank `r ≥ 3` and EVERY width `n ≥ 4`, `7` and `0` collide under `hInfWindow r n`,
+    yet `ADD` separates `7 + 1 = 8` (`col 3 = 4`) from `0 + 1 = 1` (`col 0 = 1`). -/
+theorem hInfWindow_add_breaks_ut2_all_widths (r n : Nat) (hr : 3 ≤ r) (hn : 4 ≤ n) :
+    hInfWindow r n (BitVec.ofNat n 7) = hInfWindow r n 0#n ∧
+    hInfWindow r n (BitVec.ofNat n 7 + BitVec.ofNat n 1) ≠
+      hInfWindow r n (0#n + BitVec.ofNat n 1) := by
+  have hpow4 : 16 ≤ 2 ^ n := by
+    calc 16 = 2 ^ 4 := by decide
+      _ ≤ 2 ^ n := Nat.pow_le_pow_right (by omega) hn
+  have hpow3 : 8 ≤ 2 ^ r := by
+    calc 8 = 2 ^ 3 := by decide
+      _ ≤ 2 ^ r := Nat.pow_le_pow_right (by omega) hr
+  have h7 : hInfWindow r n (BitVec.ofNat n 7) = hInfWindow r 4 7#4 :=
+    hInfWindow_ofNat_4 7 n hn (by omega)
+  have h0 : hInfWindow r n 0#n = 0#r := hInfFold_zero _ n
+  have h7_eval : hInfWindow r 4 7#4 = 0#r := by
+    have heval : hInfWindow r 4 7#4 = (BitVec.ofNat r 1 ^^^ BitVec.ofNat r 2) ^^^ BitVec.ofNat r 3 := by
+      simp [hInfWindow, hInfFold]
+    rw [heval]
+    apply BitVec.eq_of_toNat_eq
+    simp only [BitVec.toNat_xor, BitVec.toNat_ofNat, Nat.zero_mod,
+      Nat.mod_eq_of_lt (by omega : 1 < 2 ^ r),
+      Nat.mod_eq_of_lt (by omega : 2 < 2 ^ r),
+      Nat.mod_eq_of_lt (by omega : 3 < 2 ^ r)]
+    decide
+  have hadd7 : BitVec.ofNat n 7 + BitVec.ofNat n 1 = BitVec.ofNat n 8 := by
+    apply BitVec.eq_of_toNat_eq
+    simp [BitVec.toNat_add, BitVec.toNat_ofNat,
+      Nat.mod_eq_of_lt (by omega : 7 < 2 ^ n),
+      Nat.mod_eq_of_lt (by omega : 1 < 2 ^ n),
+      Nat.mod_eq_of_lt (by omega : 8 < 2 ^ n)]
+  have hadd0 : (0#n : BitVec n) + BitVec.ofNat n 1 = BitVec.ofNat n 1 := by
+    apply BitVec.eq_of_toNat_eq
+    simp [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega : 1 < 2 ^ n)]
+  have h8 : hInfWindow r n (BitVec.ofNat n 8) = BitVec.ofNat r 4 := by
+    rw [hInfWindow_ofNat_4 8 n hn (by omega)]
+    simp [hInfWindow, hInfFold]
+  have h1 : hInfWindow r n (BitVec.ofNat n 1) = BitVec.ofNat r 1 := by
+    rw [hInfWindow_ofNat_4 1 n hn (by omega)]
+    simp [hInfWindow, hInfFold]
+  refine ⟨by rw [h7, h7_eval, h0], ?_⟩
+  rw [hadd7, hadd0, h8, h1]
+  intro heq
+  have hnat := congrArg BitVec.toNat heq
+  simp only [BitVec.toNat_ofNat,
+    Nat.mod_eq_of_lt (by omega : 4 < 2 ^ r),
+    Nat.mod_eq_of_lt (by omega : 1 < 2 ^ r)] at hnat
+  omega
+
+/-- UT7 exact UT2 counterexample on ADD: 1-line specialization of `hInfWindow_add_breaks_ut2_all_widths` at `(r = 4, n = 10)`. -/
 theorem ut7_add_counterexample_ut2_fails :
     hInfWindow10 7#10 = hInfWindow10 0#10 ∧
-    hInfWindow10 (7#10 + 1#10) ≠ hInfWindow10 (0#10 + 1#10) := by
-  decide
+    hInfWindow10 (7#10 + 1#10) ≠ hInfWindow10 (0#10 + 1#10) :=
+  hInfWindow_add_breaks_ut2_all_widths 4 10 (by omega) (by omega)
 
 /-- Indicator `0/1` integer conversion for binary window contacts. -/
 def bitInt (b : Bool) : Int := if b then 1 else 0

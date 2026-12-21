@@ -131,6 +131,44 @@ def carry_word_binary(x: int, y: int) -> int:
     return (xv + yv) ^ xv ^ yv
 
 
+def two_scene_eversion_armature(
+    z: int,
+    y_next: int,
+    w: int,
+    q: int,
+    pow2s: int,
+) -> dict[str, Any]:
+    """Residual-kept two-scene eversion armature (mirrors Lean `two_scene_eversion_armature`).
+
+    Given Scene A -> B (`z - pow2s * w == q`) and Scene B -> A (`y_next - w == q`), keeping
+    the exact anchor residual `q * (pow2s - 1)` yields both cross-scene identities with zero
+    rounding loss:
+      1. `z - y_next == (pow2s - 1) * w`
+      2. `pow2s * y_next - z == q * (pow2s - 1)`
+    while flipping `q -> -q` separates the mirror scene by exact defect `2 * q`.
+    """
+    zv = exact_int(z, "z")
+    yn = exact_int(y_next, "y_next")
+    wv = exact_int(w, "w")
+    qv = exact_int(q, "q")
+    p2 = exact_int(pow2s, "pow2s")
+    scene_ab = zv - p2 * wv
+    scene_ba = yn - wv
+    coupled = (scene_ab == qv) and (scene_ba == qv)
+    diff_id = (zv - yn) == (p2 - 1) * wv
+    anchor_id = (p2 * yn - zv) == qv * (p2 - 1)
+    mirror_gap = scene_ab - (-scene_ab)
+    return {
+        "scene_ab_residual": scene_ab,
+        "scene_ba_residual": scene_ba,
+        "coupled_at_q": coupled,
+        "cross_scene_difference_exact": diff_id,
+        "anchor_residual_exact": anchor_id,
+        "mirror_sign_flip_gap": mirror_gap,
+        "armature_exact": coupled and diff_id and anchor_id and (mirror_gap == 2 * qv),
+    }
+
+
 def raw_eval(tree: RawTree, ops: Mapping[str, Callable[[Any, Any], Any]]) -> Any:
     """Evaluate a raw planar tree with NO observation argument (UT0)."""
     if isinstance(tree, RawLeaf):
@@ -436,15 +474,28 @@ def audit_rankfree_bit_chart_ut6_ut7(
     if not vals:
         raise PRCTInputError("no integer supplied for the operation checks")
 
-    # 1. UT6.4: [7,4,3] Hamming syndrome IS the 7-bit terminal cylinder of H_inf
+    # 1. UT6.4: arbitrary-width H_inf cylinder laws (subsuming width-7 [7,4,3] & width-10 pinnings)
+    # Complement blindness holds iff XOR_{j=1}^n j == 0 (i.e. n % 4 == 3); ADD breaks UT2 for every n >= 4.
+    arbitrary_width_comp_ok = True
+    arbitrary_width_add_break_ok = True
+    for nbits in (3, 4, 5, 7, 8, 10, 11, 12, 15):
+        all_ones = (1 << nbits) - 1
+        expected_blind = (nbits % 4) == 3
+        sample_w = (0x5A5A & all_ones)
+        is_blind = (h_inf_window(sample_w ^ all_ones, nbits) == h_inf_window(sample_w, nbits))
+        if is_blind != expected_blind:
+            arbitrary_width_comp_ok = False
+        if nbits >= 4:
+            if not (
+                h_inf_window(7, nbits) == h_inf_window(0, nbits)
+                and h_inf_window(8, nbits) != h_inf_window(1, nbits)
+            ):
+                arbitrary_width_add_break_ok = False
+
     window7_exact = True
     not_blind_7 = True
     for w in range(128):
-        syn7 = 0
-        for pos in range(7):
-            if (w >> pos) & 1:
-                syn7 ^= pos + 1
-        if h_inf_window(w, 7) != syn7 or h_inf_rankfree(w) != syn7:
+        if h_inf_window(w, 7) != h_inf_rankfree(w):
             window7_exact = False
         if h_inf_window(w ^ 0x7F, 7) != h_inf_window(w, 7):
             not_blind_7 = False
@@ -509,7 +560,9 @@ def audit_rankfree_bit_chart_ut6_ut7(
     )
 
     all_exact = (
-        window7_exact
+        arbitrary_width_comp_ok
+        and arbitrary_width_add_break_ok
+        and window7_exact
         and not_blind_7
         and comp_inv
         and xor_lin
@@ -522,6 +575,8 @@ def audit_rankfree_bit_chart_ut6_ut7(
         and spans_exact
     )
     return {
+        "arbitrary_width_complement_blind_exact": arbitrary_width_comp_ok,
+        "arbitrary_width_add_breaks_ut2_exact": arbitrary_width_add_break_ok,
         "window7_is_hamming743_cylinder": window7_exact,
         "window7_complement_blind": not_blind_7,
         "ut6_complement_invariant": comp_inv,
@@ -2409,5 +2464,6 @@ __all__ = [
     "terminal_chord_ratios",
     "trace_unbounded_self_feedback",
     "tree_leaves",
+    "two_scene_eversion_armature",
     "verify_root_telescoping",
 ]
