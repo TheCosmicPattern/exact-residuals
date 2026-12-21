@@ -2788,7 +2788,12 @@ def nonabelian_graph_holonomy(
             else:
                 ch["additive_loop_sum"] = tuple(sum(sign * v[j] for sign, v in vectors) for j in range(3))
         elif k_dim == 2 and all(edges_norm[i][2][1] == [0, 1] for i, _ in cyc):
+            # The original diagnostic signs the translations as stored. The
+            # path comparison reads the translation of each traversed map.
             ch["additive_loop_sum"] = (sum(sign * edges_norm[i][2][0][1] for i, sign in cyc),)
+            ch["affine_path_translation_sum"] = sum(
+                edges_norm[i][2 if sign == 1 else 3][0][1] for i, sign in cyc
+            )
         else:
             ch["additive_loop_unavailable"] = "No supported additive comparison for these edge matrices"
 

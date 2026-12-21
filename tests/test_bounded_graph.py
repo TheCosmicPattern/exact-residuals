@@ -179,6 +179,21 @@ class BoundedGraphTests(unittest.TestCase):
         self.assertEqual(loop(rotation)["chords"][0]["additive_loop_sum"], (1, 2, 3))
         self.assertEqual(loop(er.cayley_so3_rational(0, 0, 0))["chords"][0]["additive_loop_sum"], (0, 0, 0))
 
+    def test_affine_translations_along_the_same_path(self):
+        for scale, shift in product((1, 3), (-2, 1)):
+            for stored_backwards in (False, True):
+                edge = ((1, 0, [[F(1, 2), -1], [0, 1]]) if stored_backwards
+                        else (0, 1, [[2, 2], [0, 1]]))
+                edges = [edge, (1, 2, [[scale, shift], [0, 1]]), (0, 2, [[1, 0], [0, 1]])]
+                report = er.nonabelian_graph_holonomy(3, edges, locate_single_fault=False)
+                chord, = report["chords"]
+                # Follow 1 -> 2 -> 0 -> 1. The last map on that walk is 2x+2.
+                self.assertEqual(chord["affine_path_translation_sum"], shift + 2)
+                self.assertEqual(chord["holonomy_H_c"], [[2*scale, shift + 2*scale], [0, 1]])
+                stored_sum = shift + (1 if stored_backwards else 2)
+                self.assertEqual(chord["additive_loop_sum"], (stored_sum,))
+                self.assertEqual(report["abelian_blind_curvature_detected"], stored_sum == 0)
+
     def test_cli_preserves_vertex_identity(self):
         command = [sys.executable, "-B", "-m", "exact_residuals", "holonomy-mesh", "--edges"]
         for flags in ([], ["--noise", "0"]):
