@@ -3137,7 +3137,7 @@ def visual_spatial_qec_scene(
     without excluding the scene:
       - `Disparity`, `Convergence`, `Stereopsis`, `Parallax`, `Accommodation`,
         `Occlusion`, `Perspective`, `Saccade`, `Divergence`, `Diplopia`.
-      - With `K >= 4` non-coincident cameras (`rank(H_spatial) = K - 2 >= 2`, `d_min = 3`),
+      - With `K >= 4` visible non-coincident cameras (`rank(H_spatial) = K - 2`, `d_min = K - 1`),
         any single-eye horizontal fault `e_c != 0` is located and removed with ZERO `L^2` smearing.
       - Occluded binocular views are rescued by multi-pointal cameras.
       - Epipolar diplopia ghosts (`U = 2` phantom depths in 2 eyes) collapse to `U = 0` in 3+ eyes.
@@ -3164,7 +3164,8 @@ def visual_spatial_qec_scene(
     if not pts:
         raise PRCTInputError("points_3d must be nonempty")
 
-    occ_set = {(exact_int(pi, "pt_idx"), exact_int(ci, "cam_idx")) for (pi, ci) in (occluded_views or [(1, 1)])}
+    occlusions = [(1, 1)] if occluded_views is None else occluded_views
+    occ_set = {(exact_int(pi, "pt_idx"), exact_int(ci, "cam_idx")) for pi, ci in occlusions}
     fault_spec: Optional[tuple[int, int, Fraction]] = None
     if single_eye_fault is not None:
         fault_spec = (
@@ -3242,7 +3243,12 @@ def visual_spatial_qec_scene(
         clean_readings = list(readings)
 
         if not nonzero_triples:
-            qec_status = "CLEAN_ZERO_SYNDROME" if len(visible) >= 2 else "INSUFFICIENT_VISIBLE_EYES"
+            if triples:
+                qec_status = "CLEAN_ZERO_SYNDROME"
+            elif len(visible) == 2:
+                qec_status = "TWO_VIEWS_NO_TRIPLE_CHECK"
+            else:
+                qec_status = "INSUFFICIENT_VISIBLE_EYES"
         elif len(visible) >= 4:
             # Test each candidate single faulty eye c: all triples NOT containing c must vanish!
             candidates: list[tuple[int, Fraction]] = []
@@ -3276,7 +3282,9 @@ def visual_spatial_qec_scene(
         mp_xyz = None
         mp_disp = None
         mp_conv = "INSUFFICIENT_EYES"
-        if len(clean_vis) >= 2:
+        if nonzero_triples and repaired_cam is None:
+            mp_conv = "INCONSISTENT_VIEWS"
+        elif len(clean_vis) >= 2:
             c0, c1 = clean_vis[0], clean_vis[1]
             u_a, v_a = clean_readings[c0]
             u_b, _ = clean_readings[c1]
@@ -3347,14 +3355,15 @@ def visual_spatial_qec_scene(
     acc_scale_ok = (f_acc * (X0 - bs[0]) / Z0 == 2 * (f * (X0 - bs[0]) / Z0))
     dX_s, dZ_s = permissive_rational(saccade_shift[0]), permissive_rational(saccade_shift[1])
     Z0_sac = Z0 + dZ_s
-    if Z0_sac == 0:
-        Z0_sac = Z0 + 1
-    u_sac = tuple(f * ((X0 + dX_s) - B) / Z0_sac for B in bs)
-    sac_syndrome_zero = all(
-        epipolar_syndrome(0, 1, c, u_sac[0], u_sac[1], u_sac[c]) == 0
-        for c in range(2, k_cams)
-    )
-    sac_z_recovered = f * (bs[1] - bs[0]) / (u_sac[0] - u_sac[1])
+    sac_syndrome_zero = sac_depth_exact = None
+    if Z0_sac != 0:
+        u_sac = tuple(f * ((X0 + dX_s) - B) / Z0_sac for B in bs)
+        sac_syndrome_zero = all(
+            epipolar_syndrome(0, 1, c, u_sac[0], u_sac[1], u_sac[c]) == 0
+            for c in range(2, k_cams)
+        )
+        sac_z_recovered = f * (bs[1] - bs[0]) / (u_sac[0] - u_sac[1])
+        sac_depth_exact = sac_z_recovered == Z0_sac
 
     return {
         "scene_invariant": "NEVER_EXCLUDE_THE_SCENE",
@@ -3382,7 +3391,8 @@ def visual_spatial_qec_scene(
             "accommodation_focal_2x_exact": acc_scale_ok,
             "saccade_shift_dXdZ": (dX_s, dZ_s),
             "saccade_epipolar_syndrome_zero": sac_syndrome_zero,
-            "saccade_depth_exact": (sac_z_recovered == Z0_sac),
+            "saccade_projection_defined": Z0_sac != 0,
+            "saccade_depth_exact": sac_depth_exact,
         },
     }
 

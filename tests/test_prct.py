@@ -33,6 +33,29 @@ from relative_perspectives import (  # noqa: E402
 class TestRelativePerspectivesUnified(unittest.TestCase):
     """Executable comparisons for the unified package and its public entry points."""
 
+    def test_visible_camera_evidence(self):
+        scene = rp.visual_spatial_qec_scene
+        for count in (4, 5, 6):
+            for index in range(count):
+                result = scene(baselines=range(count), occluded_views=[], single_eye_fault=(0, index, 2))
+                first = result["out_in_and_multipointal_reconstructions"][0]
+                self.assertEqual(first["repaired_camera"], index)
+                self.assertTrue(result["all_points_recovered_exact"])
+                self.assertEqual(result["in_out_projections"][1]["occluded_cameras"], ())
+        three = scene(baselines=(0, 1, 3), single_eye_fault=(0, 0, 2))
+        point = three["out_in_and_multipointal_reconstructions"][0]
+        self.assertIsNotNone(point["binocular_01_XYZ"])
+        self.assertIsNone(point["multipointal_XYZ"])
+        self.assertEqual(point["multipointal_convergence"], "INCONSISTENT_VIEWS")
+        two = scene(baselines=(0, 1, 3), occluded_views=[(0, 2)], saccade_shift=(2, -6))
+        point = two["out_in_and_multipointal_reconstructions"][0]
+        self.assertEqual(point["multipointal_qec_status"], "TWO_VIEWS_NO_TRIPLE_CHECK")
+        self.assertTrue(point["exact_match_true_XYZ"])
+        move = two["accommodation_and_saccade"]
+        self.assertFalse(move["saccade_projection_defined"])
+        self.assertIsNone(move["saccade_depth_exact"])
+        self.assertIsNone(move["saccade_epipolar_syndrome_zero"])
+
     def test_bf16_boundary_words_and_separate_repair(self):
         from relative_perspectives.silicon import _fraction_to_bf16_u16
         from relative_perspectives.workbench import audit_safetensors_weights

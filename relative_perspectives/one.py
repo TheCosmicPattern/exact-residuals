@@ -3721,12 +3721,15 @@ class ClosureEngine:
         res = visual_spatial_qec_scene(**kw)
         dip = res["diplopia_disambiguation"]
         ok = bool(res["all_points_recovered_exact"])
+        points = res["out_in_and_multipointal_reconstructions"]
+        recovered = sum(point["exact_match_true_XYZ"] for point in points)
         pkt = ObservationPacket(
             whole=len(res["baselines"]), view_for=len(res["baselines"]) - 1, lift_aft=1, residual_un=0,
             carrier_kind=carrier_hint or CarrierKind.MIXED,
-            persistence=Persistence.CLOSED if ok else Persistence.INCOMPATIBLE,
+            persistence=Persistence.CLOSED if ok else Persistence.UNVERIFIED,
             recomposed_exact=ok,
-            minimal_discriminator=f"K={len(res['baselines'])} sightlines repair faulty view with 0 L^2 smear & collapse diplopia ghosts ({dip['binocular_ghost_count_U']} -> {dip['multipointal_ghost_count_U']})",
+            minimal_discriminator=f"Exact simulated point reconstructions: {recovered} of {len(points)}. "
+                                  f"Ghost candidates with two and three views: {dip['binocular_ghost_count_U']} and {dip['multipointal_ghost_count_U']}.",
             provenance="geometry.visual_spatial_qec_scene",
             algebra_law="additive",
             unit="sightlines",
