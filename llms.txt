@@ -5,7 +5,7 @@
 ## Concrete Problems Solved Out of the Box
 - **Catch integer Z-torsion hidden by float / rational linear solvers:** `solve("2x + 4y = 1; 6y = 6")` / `exact-residuals solve "2x + 4y = 1; 6y = 6"` -> `solvable_over_Q=True`, `solvable_over_Z=False` (`mod-2` obstruction).
 - **Detect Simpson's paradox & pairwise XOR confounders in CSV/JSON data:** `causal_effect(source, treatment, outcome)` / `exact-residuals causal data.csv -t drug -o recovery`
-- **Isolate sparse network/sensor faults with zero L2 smearing:** `inspect([(0,1,3), (1,3,7), (0,2,7), (2,3,8), (1,2,4)])` -> pinpoints fault `edge [1]` (`-5`), preserving `[0, 3, 7, 15]` instead of smeared `(0, 29/8, 51/8, 25/2)`.
+- **Distinguish sensor faults.** For `edges = [(0,1,3), (1,3,7), (0,2,7), (2,3,8), (1,2,4)]`, `inspect(edges)` returns two minimum repairs. Edge 1 gives heights `[0,3,7,15]`; edge 3 gives `[0,3,7,10]`. With ordinary readings accurate to 1/5, `bounded_graph_faults(4, edges, noise="1/5")` gives the error bound for an independent measurement of the rise from 1 to 3: strictly below 11/5 distinguishes the repairs. Inspect `forced_faults` after adding that measurement.
 - **Bit-exact BF16 weight packing (`~18.6%` smaller), `16.0 bpw` partner-LSB SECDED self-healing & `[emin, emax]` `MISS` recovery + zero-`sqrt` prescreened argmax:** `protect_weights(...)`, `heal_weights(...)`, `audit_safetensors_weights(...)` / `exact-residuals weights`
 - **Stream large CSV/TSV/JSONL key collisions in bounded RAM & locate binary byte tampering:** `stream_table_audit(...)`, `compare(left, right)`
 - **Avoid truncation & rounding traps with exact rational interval certificates:** `check_interval("1001/1000", "1/100", threshold=1)`

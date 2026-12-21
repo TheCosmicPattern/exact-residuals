@@ -12,6 +12,23 @@ DIAMOND = [(0, 1, 3), (1, 3, 7), (0, 2, 7), (2, 3, 8), (1, 2, 4)]
 
 
 class BoundedGraphTests(unittest.TestCase):
+    def test_sixth_measurement_at_the_fitted_height(self):
+        def diagnose(edges):
+            return er.sparse_cographic_fault_decode(4, edges, max_faults=1)
+
+        diamond = diagnose(DIAMOND)
+        rivals = {h["potential_phi"][3]: h["fault_edges"] for h in diamond["hypotheses"]}
+        self.assertEqual(rivals, {10: (3,), 15: (1,)})
+        for height, fault in rivals.items():
+            complete = diagnose(DIAMOND + [(0, 3, height)])
+            self.assertEqual(complete["cut_distance_lambda"], 3)
+            self.assertEqual([h["fault_edges"] for h in complete["hypotheses"]], [fault])
+        fitted = diamond["l2_smeared_potential_phi"]
+        self.assertEqual(fitted, (0, F(29, 8), F(51, 8), F(25, 2)))
+        middle = diagnose(DIAMOND + [(0, 3, fitted[3])])
+        self.assertEqual(middle["l2_smeared_potential_phi"], fitted)
+        self.assertEqual(middle["status"], "exceeded_max_faults")
+
     def test_probe_and_return(self):
         report = er.bounded_graph_faults(4, DIAMOND, noise="1/5")
         self.assertEqual(report["forced_faults"], ())
