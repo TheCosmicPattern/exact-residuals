@@ -128,6 +128,19 @@ class BoundedGraphTests(unittest.TestCase):
         self.assertEqual([case["relative_to_zero"][3] for case in exact["cases"]],
                          [(F(15), F(15)), (F(10), F(10))])
 
+    def test_trusted_intervals_follow_each_exclusion(self):
+        command = [sys.executable, "-B", "-m", "exact_residuals", "holonomy-mesh",
+                   "--edges", "[[1,2,7],[1,2,12]]", "--max-faults", "1",
+                   "--noise", "1", "--trusted", "[[1,2,9,5],[2,1,-9,5]]"]
+        cases = json.loads(subprocess.check_output(command))["bounded_faults"]["cases"]
+        self.assertEqual([case["excluded"] for case in cases], [[0], [1]])
+        self.assertTrue(all(case["relative_to_zero"] == [[0, 0], None, None] for case in cases))
+        self.assertEqual([[c["interval"] for c in case["trusted_differences"]] for case in cases],
+                         [[[11, 13], [-13, -11]], [[6, 8], [-8, -6]]])
+        report = subprocess.check_output(command + ["--summary"], text=True)
+        self.assertIn("excluding [0], difference [1, 2]: [11, 13]", report)
+        self.assertIn("excluding [1], difference [2, 1]: [-8, -6]", report)
+
     def test_cli_preserves_vertex_identity(self):
         command = [sys.executable, "-B", "-m", "exact_residuals", "holonomy-mesh", "--edges"]
         for flags in ([], ["--noise", "0"]):

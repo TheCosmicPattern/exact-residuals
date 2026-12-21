@@ -482,6 +482,8 @@ The triangle 123 fails to close. Removing any one of its edges leaves a tree, so
 
 The trusted readings can also constrain one another: rises of `7 ± 2` and `4 ± 1` along a path with a measured total of exactly 8 must be 5 and 3. This still holds when the path has no bounded connection to vertex zero. The command accepts the trusted readings alone and reports their sharp difference intervals in input order.
 
+When ordinary readings also have a known error bound, the range of a trusted difference can depend on which reading is faulty. Suppose vertices 1 and 2 have no measured connection to vertex 0. Two ordinary readings of their difference are 7 and 12, each accurate to 1 when healthy. An independent instrument reads 9 with radius 5. If at most one ordinary reading is faulty, excluding the first leaves [11, 13]; excluding the second leaves [6, 8]. Values between 8 and 11 are impossible. Both vertices still have unrestricted potentials relative to 0. The report keeps the intervals with their respective exclusions.
+
 The healthy-edge bound and the independent instrument’s radius describe different measurements. Use `--noise 0` when the healthy edges are exact. With healthy-edge error `1/5`, independent readings `7 ± 2` and `12 ± 2` each fit a repair, but they fit different repairs. Supplying both for the same vertex difference leaves no compatible repair. Reversing the first reading to `−7 ± 2` from 3 to 1 leaves its conclusion unchanged.
 
 ```bash

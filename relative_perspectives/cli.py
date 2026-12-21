@@ -414,6 +414,10 @@ def _format_summary(cmd: Optional[str], data: Any) -> str:
                     free = [v for v, interval in enumerate(relative) if interval is None]
                     if free:
                         lines.append(f"  vertices unbounded relative to vertex 0: {free}")
+            else:
+                for case in bounded["cases"]:
+                    for check in case.get("trusted_differences", ()):
+                        lines.append(f"  excluding {case['excluded']}, difference {check['pair']}: {check['interval']}")
             lines.append(f"  compatible exclusions: {[case['excluded'] for case in bounded['cases']]}")
             if bounded["forced_faults"] is None:
                 lines.append("  no repair fits all readings within the stated bounds")

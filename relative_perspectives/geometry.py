@@ -393,9 +393,12 @@ def bounded_graph_faults(
         for drop in combinations(range(m), size):
             d = distances(set(drop))
             if d is not None:
-                cases.append({"excluded": drop, "relative_to_zero": tuple(
-                    interval(d, 0, v) for v in range(n)
-                )})
+                case = {"excluded": drop, "relative_to_zero": tuple(interval(d, 0, v) for v in range(n))}
+                if fixed:
+                    case["trusted_differences"] = [
+                        {"pair": (u, v), "interval": interval(d, u, v)} for u, v, _, _ in fixed
+                    ]
+                cases.append(case)
                 matrices.append(d)
 
     mandatory = None
