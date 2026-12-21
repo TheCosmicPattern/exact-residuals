@@ -2087,6 +2087,10 @@ def _dispatch_cli(parser: argparse.ArgumentParser, args: argparse.Namespace, *, 
 
     if args.cmd == "holonomy-mesh":
         out_hm: dict[str, Any] = {}
+        if args.edges is None and args.edge_bounds is not None:
+            raise PRCTInputError("--edge-bounds requires --edges")
+        if args.edges is None and args.locate_faults:
+            raise PRCTInputError("--locate-faults requires --edges")
         if args.noise is not None and args.edges is None and args.trusted is None:
             raise PRCTInputError("--noise requires --edges")
         if args.edges is not None or args.trusted is not None:

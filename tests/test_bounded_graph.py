@@ -164,6 +164,12 @@ class BoundedGraphTests(unittest.TestCase):
         # Vertices 1,2,3 have no bounded connection to vertex zero. The third
         # reading still sharpens the first two when all are imposed together.
         checks = [(1, 2, 7, 2), (2, 3, 4, 1), (1, 3, 8, 0)]
+        for flags in (["--edge-bounds", "0"], ["--locate-faults"]):
+            request = [sys.executable, "-B", "-m", "exact_residuals", "holonomy-mesh",
+                       "--trusted", json.dumps(checks), *flags]
+            result = subprocess.run(request, capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(flags[0] + " requires --edges", result.stderr)
         command = [sys.executable, "-B", "-m", "exact_residuals", "holonomy-mesh",
                    "--trusted", json.dumps(checks)]
         for flags, exclusions in [([], [[]]), (["--edges", "[[0,1,99]]"], [[], [0]])]:
