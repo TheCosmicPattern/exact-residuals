@@ -1677,7 +1677,7 @@ def turyn_triadic_golay_4096() -> dict[str, Any]:
 
 
 def run_4096_architecture_audit() -> dict[str, Any]:
-    """Execute and summarize all 4,096-state PRCT realizations from disk."""
+    """Execute and summarize all 4,096-state PRCT realizations."""
     dg_masks = {
         "CONCEPT_4096": 0xF7B,
         "GENERAL_CONT": 0xD7F,
@@ -4229,7 +4229,7 @@ def verify_modular_null_to_output_lift() -> dict[str, Any]:
 def audit_dynamic_horizon_binary_carry_and_coupled_tower(
     max_m_carry: int = 2000,
 ) -> dict[str, Any]:
-    """Certify the five bound-free integer-dynamics & dynamic-horizon laws from cross-pollination audits.
+    """Certify the five bound-free integer-dynamics and dynamic-horizon laws.
 
     Verifies strictly over Z/Q (with explicit failing twins):
       1. Dynamic signed-zero (`+0` vs `-0`) binary-weight drain swap on `3x+1` odd blocks:
@@ -4524,7 +4524,7 @@ def collatz_shortcut_ledger(x: int, q: int = 1, max_steps: int = 200) -> dict[st
 
 
 def dissolve_collatz_operators(modulus: int = 24, q_values: Sequence[int] = (1, 3, 5)) -> dict[str, Any]:
-    """Zero-dependency operator dissolution verification replacing sympy checks D1..D6 + CT.
+    """Zero-dependency operator dissolution verification for checks D1..D6 and CT.
 
     Verifies identically across arbitrary x in exact bivariate Z[x, q]:
       3 * (-1 - x) + q  -  (-1 - (3 * x + q))  ==  2 * (q - 1)

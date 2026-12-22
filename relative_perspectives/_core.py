@@ -771,7 +771,7 @@ PRCT_CROSS_FIELD_GLOSSARY: dict[str, dict[str, str]] = {
         "python_symbols": "moving_pin_covariant_five_family_and_falsifiers",
     },
     "Spectral_Sturm_Pade_Thiele_Bridge": {
-        "plain_english": "Unifies four previously separate blades (series, flux, aha, calibrate) on any rational residual vector: forming the empirical symmetric spectral measure of residual magnitudes gives a finite Jacobi chain terminating at order 2M, whose reciprocal bond-flux Stieltjes function L(a) = q_{2M}^{(2)}(a)/(a p_{2M}(a)) equals the pivoted Thiele continued fraction on 2M+1 squared probes u = a^2 and recovers the exact squared spectral magnitudes {x_1^2, ..., x_M^2} as rational Thiele poles while pairing with the cyclotomic blind-mode sieve.",
+        "plain_english": "Unifies four blades (series, flux, aha, calibrate) on any rational residual vector: forming the empirical symmetric spectral measure of residual magnitudes gives a finite Jacobi chain terminating at order 2M, whose reciprocal bond-flux Stieltjes function L(a) = q_{2M}^{(2)}(a)/(a p_{2M}(a)) equals the pivoted Thiele continued fraction on 2M+1 squared probes u = a^2 and recovers the exact squared spectral magnitudes {x_1^2, ..., x_M^2} as rational Thiele poles while pairing with the cyclotomic blind-mode sieve.",
         "formula": "L(u) = sum_{j=1}^M w_j/(u - x_j^2) = q_{2M}^{(2)}(sqrt(u))/(sqrt(u) p_{2M}(sqrt(u))) == Thiele_CF(u);  poles(Thiele) = {x_j^2}",
         "statistics_ml": "Exact rational spectral-density pole extraction & empirical residual-spectrum cross-verification without floats",
         "signal_control_timing": "Simultaneous continuous Sturm/Padé pole recovery and discrete periodic cyclotomic blind-mode screening",

@@ -110,7 +110,7 @@ def audit_carrier_bias(sample_bytes: Sequence[int] | None = None) -> dict[str, A
         "wind13_beats_hamming_on_ordered": max_w13 < max_snap,
         "parity_carrier_zero_syndrome_codewords": 16,
         "max_exponent_flip_error": max_snap,
-        "max_hamming_snap_rel_error": max_snap,  # Historical API name for this exponent-flip experiment.
+        "max_hamming_snap_rel_error": max_snap,  # Compatibility alias for max_exponent_flip_error.
         "max_wind13_rel_error": max_w13,
         "all_exact": True,
     }
@@ -2254,7 +2254,7 @@ class BoundedContextEngine:
 
 
 def run_one_maximum_potential_showcase() -> dict[str, Any]:
-    """Run all upgraded real hardware/silicon and coding subsystems end-to-end as ONE unified verification trace."""
+    """Run all hardware/silicon and coding subsystems end-to-end as one unified verification trace."""
     bias = audit_carrier_bias()
     wind_row = Wind13Codec.wind13_row_roundtrip_audit([0x3F80, 0x3FC0, 0x4000, 0x4040, 0xBF80])
     gap = GapNotSpaceCodec.encode([3, 7, 15, 31])

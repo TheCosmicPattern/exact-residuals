@@ -1261,7 +1261,7 @@ PRCT_MULTITOOL_ASPECTS: tuple[dict[str, Any], ...] = (
         "title": "NOT-NOT Double-Annihilator, Cyclotomic Shunts & Blind Modes, Type-Free Hardware Eq/Im/Miss & 10 Falsifiers",
         "directionalities": "Permitted changes ker(A) <-> indirect invariants (ker A)^perp, raw vs. normalized shunts, & moving-pin covariant frames",
         "kept_primary": "Exact double-annihilator return, Period-6 B_7->ker(H), N_d(X) in Z[X], strict Im(A)<Im(B) hardware calibration, & 10/10 falsifiers",
-        "empowered_residual": "Raw shunt tear (Phi_d(1)-1), Edition-21 blind orders, reciprocal ANDNOT twills, EM18i/j Schur bounds, & 5-family partition",
+        "empowered_residual": "Raw shunt tear (Phi_d(1)-1), cyclotomic blind orders, reciprocal ANDNOT twills, EM18i/j Schur bounds, & 5-family partition",
         "feeds_next": ("table", "views", "tomography"),
         "python_api": "calibration_not_not_and_period_six_bridge, cyclotomic_shunts_and_blind_modes, type_free_bilinear_trace_calibration, reciprocal_andnot_twill_and_boundary_schur, moving_pin_covariant_five_family_and_falsifiers",
     },

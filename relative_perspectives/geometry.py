@@ -193,7 +193,7 @@ def hodge_helmholtz_graph_solve(
             "holonomy": hol,
         })
 
-    # Upgraded core diagnostics (Moving-Pin Gauge Invariance + Domain Correction w5 Metric Guard):
+    # Additional exact rational diagnostics (Moving-Pin Gauge Invariance + Domain Correction w5 Metric Guard):
     # 1. Moving-pin gauge check: shifting component potential phi -> phi - phi[q] preserves y_grad identically
     moving_pin_ok = all(
         all((phi[v] - phi[q_v]) - (phi[u] - phi[q_v]) == y_grad[e_i] for e_i, (u, v, _) in enumerate(parsed_edges))
@@ -1275,7 +1275,7 @@ def collatz_complement_and_equipoise_check(x0: int, steps_L: int) -> dict[str, A
     def run_accelerated(start: int, n_steps: int) -> tuple[int, int, int, int]:
         x = start
         k_odd = 0
-        # Track affine invariants (W, M, C, Z) (`verify_collatz_11-18_1227AM.word_invariants`):
+        # Track affine invariants (W, M, C, Z):
         #   W_L * x_L = M_L * x_0 + C_L,   W_L * (~x_L) = M_L * (~x_0) - Z_L,   Z_L - C_L = W_L - M_L.
         M = 1
         W = 1
@@ -1761,7 +1761,7 @@ def decompose_jitter_vs_drift_and_carry(
              - `UN` (`Delta_k = q_k - k`): integer full-period slips invisible modulo `P`.
              - `N'T`: sub-period phase residual `wrapped_k in [0, P)` (distinct full-turn slips
                with identical `wrapped_k` collide onto the same modulo-`P` clock reading).
-        4. Carry-phase wander under variable vs fixed work counts `d_k` (`timing_lead_2` / `61_THE_ADDRESS`):
+        4. Carry-phase wander under variable vs fixed work counts `d_k` (twisted carry cocycle):
              Computes exact twisted carry cocycle `Phi_m(d+e) == Phi_m(d) + R^d Phi_m(e)` where
              fixed work count (`d_k mod m` constant) freezes `R^d`, whereas variable count rotates
              carry bins (`N'T` phase wander across reads).
@@ -2788,8 +2788,8 @@ def nonabelian_graph_holonomy(
             else:
                 ch["additive_loop_sum"] = tuple(sum(sign * v[j] for sign, v in vectors) for j in range(3))
         elif k_dim == 2 and all(edges_norm[i][2][1] == [0, 1] for i, _ in cyc):
-            # The original diagnostic signs the translations as stored. The
-            # path comparison reads the translation of each traversed map.
+            # additive_loop_sum signs the stored edge translations directly;
+            # affine_path_translation_sum sums the translation of each traversed map.
             ch["additive_loop_sum"] = (sum(sign * edges_norm[i][2][0][1] for i, sign in cyc),)
             ch["affine_path_translation_sum"] = sum(
                 edges_norm[i][2 if sign == 1 else 3][0][1] for i, sign in cyc
@@ -2871,7 +2871,7 @@ def trace_unfrozen_modulus_family(
     *,
     excess_sample: Optional[int] = None,
 ) -> dict[str, Any]:
-    """Trace the whole cyclotomic modulus family `b^m - 1 = prod_{d|m} Phi_d(b)` (56_DO_NOT_FREEZE_THE_MODULUS).
+    """Trace the whole cyclotomic modulus family `b^m - 1 = prod_{d|m} Phi_d(b)` across the divisor lattice.
 
     Replaces frozen `m = 7` (`127`) with the live divisor lattice:
       - Classifies Mersenne/prime-modulus levels (`1` orbit field) vs composite multi-subcycle rings.
@@ -3729,16 +3729,9 @@ def jacobi_bond_flux_sexton(
         rr_h = rref_fraction(H_mat, b=u_vec)
         sol = list(rr_h["particular"]) if rr_h["particular"] is not None else []
         direct_val = (Y ** (1 + s_tower)) * sum((u_vec[i] * sol[i] for i in range(m_h)), Fraction(0))
-        # Note: tower 0 has weight 1 in even_moms (X^0 -> matches q_{2m_h-1} when scaled by Y vs w_j=x_j^2)
-        # In prct_flux_sexton, m[k] = sum x_j^{2k}, so even_moms[k] = sum w_j x_j^{2k} = m[k+1] when w_j = x_j^2!
-        # General exact formula: for even_moms[r] = <t^{2r}, 1>, H_mat[i,j] = even_moms[i+j+s],
-        # Y^(1+s) u^T H^-1 u == a^2 * sum_{r=0}^{m_h-1} P_{2r+s}(a)^2 * ... wait:
-        # q_{2m_h-1} = sum_{k=0}^{2m_h-2} (-1)^k a^2 P_k^2? No: q_n = sum_{k=1}^n f_k = a^2 sum_{r=0}^{...}
-        # Specifically: q_{2*m_h - 1} = Y * sum_{j=0}^{m_h-1} P_{2j}(a)^2 = Y * u^T H_0^{-1} u,
-        # and q_{2*m_h} = q_{2*m_h - 1} + f_{2*m_h}? Wait: f_{2r-1} + f_{2r} = a^2 P_{2r-1}^2 (odd sites)
-        # while f_1 = a^2 P_0^2? No! f_1 = a beta_1 P_1 P_0 = a^2 P_0^2 = Y / h_0!
-        # And f_{2r} + f_{2r+1} = Y P_{2r}^2! So q_{2m_h-1} = f_1 + (f_2+f_3) + ... + (f_{2m_h-2}+f_{2m_h-1}) = Y * sum_{r=0}^{m_h-1} P_{2r}(a)^2 = Y * u^T H_0^{-1} u!
-        # And q_{2m_h} = (f_1+f_2) + (f_3+f_4) + ... + (f_{2m_h-1}+f_{2m_h}) = Y * sum_{r=0}^{m_h-1} P_{2r+1}(a)^2 = Y^2 * u^T H_1^{-1} u!
+        # Exact Hankel quadratic-form correspondence:
+        #   s_tower = 0: q_{2*m_h - 1} = Y * sum_{r=0}^{m_h-1} P_{2r}(a)^2 = Y * u^T H_0^{-1} u
+        #   s_tower = 1: q_{2*m_h}     = Y * sum_{r=0}^{m_h-1} P_{2r+1}(a)^2 = Y^2 * u^T H_1^{-1} u
         idx_q = 2 * m_h - 1 + s_tower
         hankel_matches[f"tower_{s_tower}_order_{idx_q}"] = (q_stair[idx_q] == direct_val)
 
@@ -4042,7 +4035,7 @@ def purify_direct_contacts_and_non_curvature(
                     s_h += gamma_phi_cancel
                 if s_h != 0:
                     dc_sum_zero = False
-    # Explicit failing twin caught by Collatz Track G: dropping -kappa_m(u, v) at (m=3, u=2, v=5) sums to m = 3 != 0!
+    # Explicit failing twin: dropping -kappa_m(u, v) at (m=3, u=2, v=5) sums to m = 3 != 0.
     ft_unshifted_sum = sum(
         ((2 + h) // 3 - 2 // 3 - h // 3)
         + ((5 + h) // 3 - 5 // 3 - h // 3)
@@ -4363,13 +4356,9 @@ def verify_nine_harmonic_perspective_laws() -> dict[str, Any]:
     c07_ok = drift_shift_exact and (ker_dim_anc == 2 * 5 - 2 - 2 * 2) and (len(db_anc) == 2)
 
     # 8. Zooming out & boundary-drawing majority reversal (2-1 vs 1-2 on invariant 4/9 global share)
-    grid9 = (1, 1, 0, 1, 1, 0, 0, 0, 0)  # 4 ones out of 9
-    # Grouping Z1 (rows): [1,1,0]->1, [1,1,0]->1, [0,0,0]->0 => majority = 2-1 for 1!
-    z1_wins = sum(1 for r in range(3) if sum(grid9[3 * r: 3 * r + 3]) >= 2)
-    # Grouping Z2 (cols): [1,1,0]->1, [1,1,0]->1? Use staggered grid so rows give 2-1 while cols give 1-2!
-    # Wait: grid [[1,1,0],[1,1,0],[0,0,0]] has cols [1,1,0]->1, [1,1,0]->1 too. Use [[1,1,0],[1,0,1],[0,0,0]]:
-    # Rows: (1,1,0)=2->W, (1,0,1)=2->W, (0,0,0)=0->L => 2-1!
-    # Cols: (1,1,0)=2->W, (1,0,0)=1->L, (0,1,0)=1->L => 1-2! Global share = 4/9!
+    # Grid [[1,1,0],[1,0,1],[0,0,0]] has global share 4/9:
+    #   Rows: (1,1,0)=2->W, (1,0,1)=2->W, (0,0,0)=0->L => 2-1.
+    #   Cols: (1,1,0)=2->W, (1,0,0)=1->L, (0,1,0)=1->L => 1-2.
     grid_rev = (1, 1, 0, 1, 0, 1, 0, 0, 0)
     z1_row_wins = sum(1 for r in range(3) if sum(grid_rev[3 * r: 3 * r + 3]) >= 2)
     z2_col_wins = sum(1 for c in range(3) if sum(grid_rev[c + 3 * r] for r in range(3)) >= 2)
