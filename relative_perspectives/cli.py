@@ -1059,7 +1059,7 @@ _CLI_EPILOG = """Specialist Solvers & Engines (directly runnable with `<cmd> --h
     cowork             Closed-loop multi-subsystem auto-routing pipeline
     reveal             Sequential exclusion-to-fixpoint payload unfolding
     showcase           End-to-end showcase across all 4 Faces, AXIOMS bridges & Collatz
-    silicon            Run upgraded Wind13, 16.0 bpw SECDED, GF(16), Jewel GEMV & BCE
+    silicon            Run Wind13, 16.0 bpw SECDED, GF(16), Jewel GEMV & BCE
     vision / appose    Multi-eye spatial QEC / Collatz 10-operator scene & apposed remainders
     engines            Spectral flux, 3-modulus reciprocity, Fano extension & calibration
     ecosystem          Discover & cross-verify optional companion repos (AXIOMS, kernels, cards, prism, assemble)
@@ -1199,7 +1199,7 @@ def build_parser(*, show_all: bool = False) -> argparse.ArgumentParser:
     s_an.add_argument("--close", action="store_true", help="Run iterative ClosureEngine.close() fixpoint chain")
     s_an.add_argument("--json", action="store_true", default=True)
 
-    s_si = _lsub("silicon", "Run all upgraded hardware/silicon zero-dependency engines + Carrier-Bias Gate")
+    s_si = _lsub("silicon", "Run all hardware/silicon zero-dependency engines + Carrier-Bias Gate")
     s_si.add_argument("--b16-bytes", default=None, help="Optional comma-separated high bytes (hex/int) for Carrier-Bias audit")
     s_si.add_argument("--json", action="store_true", default=True)
 
@@ -1299,7 +1299,7 @@ def build_parser(*, show_all: bool = False) -> argparse.ArgumentParser:
     s_au.add_argument("--json", action="store_true", default=True)
 
     s_4k = _lsub("automaton-4096", "4,096-state (2^12) phase space, inode router & Golay [24,12,8]")
-    s_4k.add_argument("--audit-all", action="store_true", help="Run all on-disk 4096 theorem checks")
+    s_4k.add_argument("--audit-all", action="store_true", help="Run all 4096 theorem checks")
     s_4k.add_argument("--text", default=None, help="Fold UTF-8 text into 4096-byte bit-selective Arena4096BitRouter")
     s_4k.add_argument("--epoch-codec", action="store_true", help="Also run 1.000x EpochInverse O(1) random-access check")
     s_4k.add_argument("--golay-msg", type=lambda s: int(s, 0), default=None, help="12-bit state (0..4095) to encode/decode")

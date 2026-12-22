@@ -2133,7 +2133,7 @@ def run_self_test() -> dict[str, Any]:
                 and nn["b7_mod2_image_equals_ker_H"],
                 f"NOT-NOT / Period-6 B_7 bridge failed at base={bv}",
             )
-        # 2. Cyclotomic divided-difference shunts (N_d vs R_d) & Edition-21 blind-mode sieve
+        # 2. Cyclotomic divided-difference shunts (N_d vs R_d) & cyclotomic blind-mode sieve
         for mv in (6, 10, 12):
             sh = cyclotomic_shunts_and_blind_modes(m=mv, base=10, seq=[1, 2] * (mv // 2))
             require(
@@ -2185,9 +2185,9 @@ def run_self_test() -> dict[str, Any]:
 
     run_suite("58_not_not_shunts_blind_modes_hardware_twill_and_10_falsifiers", s58)
 
-    # 59. Upgraded Core Engines, Original Collaborator AHA!s (Theorems 34-36) & Zero-Silo PRCTCarrier Synthesis
+    # 59. Core Engines, Cross-Blade Theorems 34-36 & Unified PRCTCarrier Synthesis
     def s59() -> None:
-        # 1. PreparedScene upgrades: NOT-NOT exact rational conservation laws & reciprocal ANDNOT twill audit
+        # 1. PreparedScene diagnostics: NOT-NOT exact rational conservation laws & reciprocal ANDNOT twill audit
         sc_nn = PreparedScene(
             rows=[
                 (1, 2, 3, 1, 0),
@@ -2277,7 +2277,7 @@ def run_self_test() -> dict[str, Any]:
             seen_rel_carries.add(sc35["seked_carry_coboundary"]["relative_carry_kappa_M_minus_W"])
         require(seen_rel_carries == {-1, 0, 1}, f"Expected all three relative carry values {{-1,0,+1}}, got {seen_rel_carries}")
 
-        # 6. Upgraded cowork_auto_pipeline across new & enriched modes
+        # 6. cowork_auto_pipeline across all supported modes
         cw_res = cowork_auto_pipeline([1, -2, 3, 1, -2, 3, 1])
         cw_sek = cowork_auto_pipeline({"n": 23, "W": 7, "M": 3, "trits": (1, 2, 0, 1)})
         cw_flx = cowork_auto_pipeline({"atoms": [(Fraction(3), Fraction(9)), (Fraction(1), Fraction(1))], "probe_a": Fraction(2)})
@@ -3186,7 +3186,7 @@ def run_self_test() -> dict[str, Any]:
             "ClosureEngine.close scope_enlargement chain failed",
         )
 
-        # Unified analyze() across all upgraded AXIOMS & Hardware/Silicon modalities
+        # Unified analyze() across all AXIOMS and Hardware/Silicon modalities
         eb_demo, ep_demo = BF16SecdedInplace.encode_pair(
             [(0x3F80 + i * 0x10) & 0xFFFF for i in range(16)],
             [(0x4000 + i * 0x10) & 0xFFFF for i in range(16)],
@@ -3728,7 +3728,7 @@ def run_self_test() -> dict[str, Any]:
             "PRCT_TRACE_INIT" in html_ui and "renderTrace" in html_ui
             and "toggleRelationTable" in html_ui and "runLiveApi" in html_ui
             and "updateShearCleave" in html_ui,
-            "Step 5 interactive trace HTML markers missing",
+            "Interactive trace HTML markers missing",
         )
         srv = make_report_httpd(source="collatz", port=0)
         port = srv.server_address[1]

@@ -2269,10 +2269,10 @@ def analyze_arbitrary_residuals(
                 nodes_for_r[: p_d + q_d + 1], zv[: p_d + q_d + 1], p_d, q_d
             )
 
-    # Upgraded core diagnostics from Sections 11E (strictly additive, exact rational):
+    # Additional exact rational diagnostics:
     # 1. Overlapping real-H 7-window global lossless return & all-7-pin V18 pressure check
     overlapping_h = overlapping_real_h_window_calibration(zv) if n >= 7 else None
-    # 2. Edition-21 cyclotomic blind-mode sieve on integerized residual stream (2 <= n <= 24)
+    # 2. Cyclotomic blind-mode sieve on integerized residual stream (2 <= n <= 24)
     blind_sieve = (
         cyclotomic_shunts_and_blind_modes(m=n, base=10, seq=int_v)["blind_mode_sieve"]
         if 2 <= n <= 24
