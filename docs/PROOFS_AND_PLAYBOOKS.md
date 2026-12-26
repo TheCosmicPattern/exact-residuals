@@ -510,6 +510,12 @@ The general linear probe bound becomes particularly sharp over the rationals. Gi
 
 For a collection of probes the exact criterion is that every cut into two connected parts with at least two crossing edges has nonzero net demand on one side in at least one probe. Indeed forests with two components span exactly the demands balancing separately on their components. Two distinct ways to reconnect them supply the tied trees if the condition fails. Conversely two tied trees share a forest supporting all the probe solutions. Delete a nonshared edge from the first tree. The common forest stays, the second tree must cross the new cut elsewhere, and every probe balances on both sides. Compare [fault correction with a known graph](https://github.com/TheCosmicPattern/notes#which-cut-matters).
 
+**One demand with incomplete or faulty edge readings.** Use the same rational demand. Observe a fixed set $S$ of edges. The minimum distance between distinct tree reports equals the minimum of $|S\cap C|$ over simple cycles $C$, counting parallel pairs as cycles. A graph with a unique tree needs no observations.
+
+The difference of two flows is a circulation. It is nonzero because each support is exactly its tree. Any edge in its support lies on a cycle there, since a bridge would have zero flow by summing divergences on one side. Conversely extend a cycle minus one edge to a spanning tree. Restore the omitted edge and drop another cycle edge. The union has just that cycle and the two flows differ, so the difference occupies the entire cycle and nothing else. This proves sharpness with one demand, strengthening the [spanning-probe argument](https://github.com/TheCosmicPattern/dossiers/blob/main/RESIDUAL_TRANSPORT_AND_FIELD_OF_FIELDS_BRIDGE.md#which-parts-of-a-response-must-survive).
+
+Consequently recovery survives $t$ wrong readings and $e$ known erasures exactly when every cycle meets $S$ more than $2t+e$ times. With no faults the hidden edges may form any forest. Observing just the complement of a spanning tree suffices, and $|E|-|V|+1$ readings are necessary. Compare [the cut distance for heights](https://github.com/TheCosmicPattern/notes#which-cut-matters).
+
 ### Theorem III.4 — Unit-Disk Coprime Full Rank, `142857` Reciprocal Deconvolution & Unimodular Suffix Inversion
 **Statement.**
 1. A length-$m$ circulant filter with symbol $P_q(z) = \sum_{j=0}^{m-1} q_j z^j$ is invertible over $\mathbb{Q}$ iff no cyclotomic polynomial $\Phi_d(z)$ ($d \mid m$) divides $P_q(z)$.
