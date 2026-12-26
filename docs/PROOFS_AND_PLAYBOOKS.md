@@ -502,6 +502,14 @@ python3 -B -m exact_residuals holonomy-mesh --edges '[[0,1,3],[1,3,7],[0,2,7],[2
 
 ---
 
+### Which tree carried the correction?
+
+Orient a finite connected loopless graph and remove one row of its incidence matrix $B$ to form $H$. A spanning tree gives a basis of columns. A cycle is dependent by signed summation, and successively removing leaves solves every balanced demand uniquely on a tree. Thus the [comparison of two recomputation rules](https://github.com/TheCosmicPattern/dossiers/blob/main/RESIDUAL_TRANSPORT_AND_FIELD_OF_FIELDS_BRIDGE.md#which-coordinates-were-computed) gives a circulation supported on the union of the trees. Every circulation there occurs as a difference, since the union has cycle rank $|T_1\setminus T_2|$.
+
+The general linear probe bound becomes particularly sharp over the rationals. Give every nonroot vertex one unit of demand, balanced at the root. Removing any tree edge leaves a nonroot component of size $k>0$. Summing divergences on it forces flow $\pm k$ on the edge. Thus **one observed flow reveals the entire unknown tree** by its support. Zero demands cannot distinguish trees. Over a field of characteristic $p$ this same probe can lose an edge when $p\mid k$. On the three-vertex path rooted at one end over the binary field the root edge carries zero. The direction of the inference depends on the coefficient system.
+
+For a collection of probes the exact criterion is that every cut into two connected parts with at least two crossing edges has nonzero net demand on one side in at least one probe. Indeed forests with two components span exactly the demands balancing separately on their components. Two distinct ways to reconnect them supply the tied trees if the condition fails. Conversely two tied trees share a forest supporting all the probe solutions. Delete a nonshared edge from the first tree. The common forest stays, the second tree must cross the new cut elsewhere, and every probe balances on both sides. Compare [fault correction with a known graph](https://github.com/TheCosmicPattern/notes#which-cut-matters).
+
 ### Theorem III.4 — Unit-Disk Coprime Full Rank, `142857` Reciprocal Deconvolution & Unimodular Suffix Inversion
 **Statement.**
 1. A length-$m$ circulant filter with symbol $P_q(z) = \sum_{j=0}^{m-1} q_j z^j$ is invertible over $\mathbb{Q}$ iff no cyclotomic polynomial $\Phi_d(z)$ ($d \mid m$) divides $P_q(z)$.
