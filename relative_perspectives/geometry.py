@@ -27,6 +27,7 @@ from ._core import (
     VISUAL_SPATIAL_QEC_OPERATORS,
     _EXACT_RATIONAL_RE,
     _cf_to_poly_pair_q,
+    _clock_quantity,
     _cyclotomic_poly_int,
     _det_q,
     _eval_poly_q,
@@ -1362,6 +1363,70 @@ def stationary_lyapunov_mutual_availability(
     }
 
 
+def rank_one_order(
+    C: Sequence[Sequence[Any]], u: Sequence[Any], v: Sequence[Any], *,
+    between: Optional[Sequence[Sequence[Any]]] = None,
+) -> dict[str, Any]:
+    """Compare X B Y with Y B X for X=(C+uuᵀ)⁻¹, Y=(C+vvᵀ)⁻¹ over Q.
+
+    Use the identity by default, C for covariance composition or a directed
+    operator (for example a lag derivative) for B. A witness is a pair of
+    zero-based indices (output, input), or a vector for a matched probe.
+    Pair vectors p,q from skew_complement to obtain all invisible changes
+    pqᵀ−qpᵀ to B's skew part, even with every matched probe available.
+    """
+    n = len(C)
+
+    def vector(row, name):
+        if len(row) != n:
+            raise PRCTInputError(f"{name} needs {n} entries")
+        return [exact_rational(x, name) for x in row]
+
+    def square(matrix, name):
+        if len(matrix) != n:
+            raise PRCTInputError(f"{name} needs {n} rows")
+        return [vector(row, name) for row in matrix]
+
+    c = square(C, "C")
+    if not n or c != _mat_transpose_q(c) or any(
+        _det_q([row[:i] for row in c[:i]]) <= 0 for i in range(1, n + 1)
+    ):
+        raise PRCTInputError("C must be symmetric positive definite")
+    middle = _mat_eye_q(n) if between is None else square(between, "between")
+
+    def updated(z):
+        return mat_inv_q([[x + a * b for x, b in zip(row, z)] for row, a in zip(c, z)])
+
+    left, right = vector(u, "u"), vector(v, "v")
+    X, Y = updated(left), updated(right)
+    F = mat_mul_q(mat_mul_q(X, middle), Y)
+    R = mat_mul_q(mat_mul_q(Y, middle), X)
+    D = [[f - r for f, r in zip(fs, rs)] for fs, rs in zip(F, R)]
+    directed = next(((i, j) for i, row in enumerate(D) for j, z in enumerate(row) if z), None)
+    # Even all wᵀDw can miss a directed difference. Diagonals and sums
+    # of two basis vectors test exactly the symmetric part, by polarization.
+    probe = None
+    for i in range(n):
+        if D[i][i]:
+            probe = tuple(int(k == i) for k in range(n))
+            break
+    else:
+        for i, j in combinations(range(n), 2):
+            if D[i][j] + D[j][i]:
+                probe = tuple(int(k in (i, j)) for k in range(n))
+                break
+    # Xu and Yv point along C⁻¹u and C⁻¹v. With identical filters even
+    # a nonzero direction adds no restriction on the lag (try v = −u).
+    if X == Y:
+        complement = tuple(map(tuple, _mat_eye_q(n)))
+    else:
+        directions = [[sum(a * b for a, b in zip(row, z)) for row in matrix]
+                      for matrix, z in ((X, left), (Y, right))]
+        complement = rref_fraction(directions)["nullspace_basis"]
+    return {"forward": F, "reverse": R, "directed_witness": directed,
+            "matched_witness": probe, "skew_complement": complement}
+
+
 def translate8_bits(byte: int, horizon: int) -> int:
     """Apply the XOR-address involutive gauge `j -> j ^ (horizon & 7)` on an 8-bit lane mask.
 
@@ -1375,6 +1440,41 @@ def translate8_bits(byte: int, horizon: int) -> int:
         if (b >> j) & 1:
             out |= 1 << (j ^ h)
     return out
+
+
+def _lane_leader(syndrome: int, horizon: int = 0) -> int:
+    """Minimum weight representative, using the given lane to break a pair tie."""
+    # Translating every address by XOR with h adds h to the moment
+    # only for odd weight. The single lane returns to its old address.
+    moment = syndrome >> 1
+    if syndrome & 1:
+        return 1 << moment
+    return 0 if moment == 0 else (1 << horizon) | (1 << (horizon ^ moment))
+
+
+def lane_masks(syndrome: int, changes: Sequence[Optional[int]]) -> tuple[int, ...]:
+    """All masks with this four-bit syndrome and the observed lane flags.
+
+    Address i is bit i. Pass 0 for quiet, 1 for changed and None for
+    unobserved. An empty result means the observations conflict.
+    """
+    from .discrete import CODEWORDS8
+    if not 0 <= exact_int(syndrome, "syndrome") < 16:
+        raise PRCTInputError("syndrome must be in 0..15")
+    if not isinstance(changes, Sequence) or isinstance(changes, (str, bytes)) or len(changes) != 8:
+        raise PRCTInputError("supply eight lane flags, using None for a missing flag")
+    known = ones = 0
+    for i, bit in enumerate(changes):
+        if bit is None:
+            continue
+        if exact_int(bit, "lane flag") not in (0, 1):
+            raise PRCTInputError("lane flags must be 0, 1 or None")
+        known |= 1 << i
+        ones |= bit << i
+    # Every candidate differs from the leader by a zero-syndrome mask.
+    # No actual slip mask or signed error is supplied to this decoder.
+    leader = _lane_leader(syndrome)
+    return tuple(sorted(leader ^ cw for cw in CODEWORDS8 if (leader ^ cw) & known == ones))
 
 
 def retime_8lane_untime_window(
@@ -1400,15 +1500,16 @@ def retime_8lane_untime_window(
            across ALL `16 x 8 = 128` `(section, horizon)` charts (`15/15` codeword slips rescued).
       Simultaneously separates:
         - `NOT`: bitwise complement `0xFF ^ slip` (the quiet unaffected channels inside the 8-lane frame)
-        - `N'T`: the `15` other non-zero bitmasks `slip ^ cw` sharing the same local 4-bit syndrome
+        - `N'T`: the 15 other masks with the same syndrome. Zero is an alternative
+          precisely when the actual mask is a nonzero codeword.
         - `UN` : hidden codeword carry in `CODEWORDS8` plus integer period-wrap counts (`periods`).
     """
-    from .discrete import CODEWORDS8, CODEWORDS8_SET, h8_syndrome
+    from .discrete import CODEWORDS8, CODEWORDS8_SET, ext844_syndrome4
     aff = exact_int(affected, "affected")
     exp = exact_int(expected, "expected")
     if not (0 <= aff < 256) or not (0 <= exp < 256):
         raise PRCTInputError("affected and expected must be 8-bit bytes in 0..255")
-    if len(periods) != 8:
+    if not isinstance(periods, Sequence) or isinstance(periods, (str, bytes)) or len(periods) != 8:
         raise PRCTInputError("periods must have length 8 (one wrap count per lane)")
     p_vec = tuple(exact_int(p, "period wrap") for p in periods)
     sec = exact_int(section, "section")
@@ -1421,22 +1522,13 @@ def retime_8lane_untime_window(
     slip_true = whole ^ for_mask
     sec_cw = CODEWORDS8[sec]
 
-    # Translate slip_true into horizon-h gauge FIRST to extract canonical weight <= 2 leader
-    d_h = translate8_bits(slip_true, hor)
-    p_h, m_h = h8_syndrome(d_h)
-    syn4_h = ((m_h & 7) << 1) | p_h
-    lead0 = 0 if syn4_h == 0 else ((1 << m_h) if p_h == 1 else (1 | (1 << m_h)))
-    lead_h = translate8_bits(lead0, hor)
+    syn4_loc = ext844_syndrome4(slip_true)
+    lead_h = _lane_leader(syn4_loc, hor)
 
     # Exact universal 128-chart split: FOR ^ AFT ^ UN == WHOLE, returned_slip == AFT ^ UN == slip_true
     aft = lead_h ^ sec_cw
     un_slip = slip_true ^ aft
     returned_slip = aft ^ un_slip
-
-    # Compare naive local syndrome-only recovery (assumes UN == 0 and horizon == 0)
-    p_loc, m_loc = h8_syndrome(slip_true)
-    syn4_loc = ((m_loc & 7) << 1) | p_loc
-    syndrome_only_recovered = 0 if syn4_loc == 0 else ((1 << m_loc) if p_loc == 1 else (1 | (1 << m_loc)))
 
     # Chiral linear-cost FOR^AFT balance & Sylvester Frobenius complement 53 - (|cost| % 54)
     signed_un_cost = sum(((-p_vec[j]) if ((for_mask >> j) & 1) else p_vec[j]) for j in range(8))
@@ -1453,7 +1545,7 @@ def retime_8lane_untime_window(
         "slip_true": slip_true,
         "slip_syndrome4": syn4_loc,
         "syndrome_only_blind_to_slip": (slip_true in CODEWORDS8_SET and slip_true != 0),
-        "syndrome_only_guess": syndrome_only_recovered,
+        "syndrome_only_guess": _lane_leader(syn4_loc),
         "aft_decoded": lead_h,
         "aft_xor_decoded_in_codewords": (aft ^ lead_h) in CODEWORDS8_SET,
         "un_in_codewords8": un_slip in CODEWORDS8_SET,
@@ -1468,6 +1560,41 @@ def retime_8lane_untime_window(
         "un_period_wraps": p_vec,
         "signed_un_cost": signed_un_cost,
         "frobenius_complement_54": 53 - (abs(signed_un_cost) % 54),
+    }
+
+
+def _epoch_check(current: Optional[int], previous: Optional[int]) -> dict[str, Any]:
+    """Report the comparison separately from any arithmetic on the tick data."""
+    if current is not None:
+        exact_int(current, "epoch_id")
+    if previous is not None:
+        exact_int(previous, "last_epoch_id")
+    # A matching update can be a replay. A single identifier cannot settle it.
+    checked = current is not None and previous is not None
+    return {"epoch_id": current, "last_epoch_id": previous, "replay_checked": checked,
+            "replay_rejected": current <= previous if checked else None}
+
+
+def _mod10_audit(channels: Sequence[Optional[int]]) -> dict[str, Any]:
+    """Keep the original lane and integer even when their residues coincide."""
+    if not isinstance(channels, Sequence) or isinstance(channels, (bytes, str)):
+        raise PRCTInputError("mod10_channels needs an ordered list of integers or None")
+    states = []
+    for lane, value in enumerate(channels):
+        r = None if value is None else exact_int(value, "mod10 channel") % 10
+        status = {None: "NULL", 0: "VOID", 9: "BOUNDARY_9"}.get(r, "ACTIVE_ARE")
+        # The established 'raw' field is already reduced. Keep 0, 10 and
+        # a missing observation distinguishable at the receiving end.
+        states.append({"lane": lane, "input": value, "status": status, "raw": r,
+                       "complement": None if r in (None, 0) else 9 - r})
+    counts = Counter(s["status"] for s in states)
+    return {
+        "lanes": tuple(states),
+        "null_count": counts["NULL"],
+        "void_count": counts["VOID"],
+        "null_distinct_from_void": all((s["input"] is None) == (s["status"] == "NULL") for s in states),
+        "active_complement_sum_9_exact": all(s["raw"] + s["complement"] == 9
+                                              for s in states if s["status"] == "ACTIVE_ARE"),
     }
 
 
@@ -1490,76 +1617,53 @@ def observe_8lane_integer_ticks(
         1. Compute exact integer offsets `r_i = arrivals[i] - expected[i]` and active lane bitmask
            `affected` (`bit i = 1` iff `r_i != 0`).
         2. Decompose `affected` into `(AFT, UN, returned = AFT ^ UN)` via `[8,4,4]` section + horizon.
-        3. Compare three next-epoch schedulers against ground truth `arrivals[i] + periods[i]`:
+        3. Compare three updates with the schedule that retains each signed error.
+           Its `true_next` is the arrival plus the spacing. An actual later arrival
+           can differ by the change of error on that lane.
              - `frozen_nominal_next`: ignores `r_i` completely (`expected + periods`), failing on
                ALL `255/255` non-zero slip masks;
              - `syndrome_only_next`: applies only the minimum-weight local syndrome leader `lead_h`,
                missing all `15/15` non-zero `[8,4,4]` codeword slip masks;
              - `untime_next`: updates `expected[i] + r_i * ((returned >> i) & 1) + periods[i]`,
                synchronizing cleanly across ALL `256` slip masks and all `128` charts.
-        4. Enforce causal replay monotonicity (`epoch_id > last_epoch_id` when both supplied) and,
+        4. Check identifier increase (`epoch_id > last_epoch_id` when both supplied) and,
            when `mod10_channels` is given, separate silent `NULL` (`None`) channels from `VOID`
            boundary residues (`val % 10 == 0`) while pairing `1..8` with `NOT` complement `9 - r`.
     """
-    if len(arrivals) != 8 or len(expected) != 8 or len(periods) != 8:
+    if any(not isinstance(row, Sequence) or isinstance(row, (str, bytes)) or len(row) != 8
+           for row in (arrivals, expected, periods)):
         raise PRCTInputError("arrivals, expected, and periods must all have length 8")
     arr_t = tuple(exact_int(a, "arrival") for a in arrivals)
     exp_t = tuple(exact_int(e, "expected") for e in expected)
     per_t = tuple(positive_int(p, "period") for p in periods)
 
     residuals = tuple(a - e for a, e in zip(arr_t, exp_t))
-    affected = 0
-    for i, r_val in enumerate(residuals):
-        if r_val != 0:
-            affected |= 1 << i
+    # Pinning at j makes every lane with the same error quiet. Keep
+    # the signed values too. Negating them leaves all eight masks intact.
+    def changed_from(reference):
+        return sum(1 << i for i, r in enumerate(residuals) if r != reference)
+
+    affected = changed_from(0)
 
     rw = retime_8lane_untime_window(affected, 0, per_t, section=section, horizon=horizon)
     lead_h = rw["lead_h"]
     returned = rw["returned_slip"]
+    # An identical mask at every pin can conceal a reversal of all
+    # signed errors. Use the measured arrivals as the scheduler's anchor.
     true_next = tuple(a + p for a, p in zip(arr_t, per_t))
     frozen_next = tuple(e + p for e, p in zip(exp_t, per_t))
     syn_only_next = tuple(e + (r if ((lead_h >> i) & 1) else 0) + p for i, (e, r, p) in enumerate(zip(exp_t, residuals, per_t)))
     untime_next = tuple(e + (r if ((returned >> i) & 1) else 0) + p for i, (e, r, p) in enumerate(zip(exp_t, residuals, per_t)))
 
-    replay_rejected = False
-    if epoch_id is not None and last_epoch_id is not None:
-        ep_new = exact_int(epoch_id, "epoch_id")
-        ep_old = exact_int(last_epoch_id, "last_epoch_id")
-        replay_rejected = ep_new <= ep_old
-
-    mod10_audit: Optional[dict[str, Any]] = None
-    if mod10_channels is not None:
-        states: list[dict[str, Any]] = []
-        complement_ok = True
-        null_count = 0
-        void_count = 0
-        for idx, ch in enumerate(mod10_channels):
-            if ch is None:
-                null_count += 1
-                states.append({"lane": idx, "status": "NULL", "raw": None, "complement": None})
-            else:
-                v = exact_int(ch, "mod10 channel") % 10
-                if v == 0:
-                    void_count += 1
-                    states.append({"lane": idx, "status": "VOID", "raw": v, "complement": None})
-                elif v == 9:
-                    states.append({"lane": idx, "status": "BOUNDARY_9", "raw": 9, "complement": 0})
-                else:
-                    comp = 9 - v
-                    if (v + comp) != 9:
-                        complement_ok = False
-                    states.append({"lane": idx, "status": "ACTIVE_ARE", "raw": v, "complement": comp})
-        mod10_audit = {
-            "lanes": tuple(states),
-            "null_count": null_count,
-            "void_count": void_count,
-            "null_distinct_from_void": True,
-            "active_complement_sum_9_exact": complement_ok,
-        }
-
     return {
         "residuals": residuals,
+        "periods": per_t,
+        "section": section,
+        "horizon": horizon,
+        "syndrome_leader": lead_h,
+        "slip_syndrome4": rw["slip_syndrome4"],
         "affected_mask": affected,
+        "pin_masks": tuple(map(changed_from, residuals)),
         "AFT": rw["AFT"],
         "UN": rw["UN"],
         "returned_mask": returned,
@@ -1571,10 +1675,8 @@ def observe_8lane_integer_ticks(
         "untime_next": untime_next,
         "untime_exact_lock": untime_next == true_next,
         "law4_codeword_slip": rw["syndrome_only_blind_to_slip"],
-        "epoch_id": epoch_id,
-        "last_epoch_id": last_epoch_id,
-        "replay_rejected": replay_rejected,
-        "mod10_audit": mod10_audit,
+        **_epoch_check(epoch_id, last_epoch_id),
+        "mod10_audit": None if mod10_channels is None else _mod10_audit(mod10_channels),
     }
 
 
@@ -1591,7 +1693,7 @@ def audit_continuous_lag_and_chiral_jitter(
     """Audit continuous-time `N'T` crossing/skew-lag blindness, singular Schur range compatibility,
     scale-before-floor timing commutator, and chiral `FOR^AFT` `<7,10>` Frobenius `NOT` load balancing.
 
-    Five cross-domain timing & lag laws computed without approximation:
+    Rational comparisons with a floating-point evaluation of the crossing time:
       1. **Dynamic Crossing-Time & Static-Schur Unblinding**: Matrices `K_2 = [[3,-1],[-1,2]]`
          and `K_8 = [[9/2,-4],[-4,8]]` share identical Schur complement `E = 5/2`, identical
          conditional mean weight `1/2`, and cross at `t* = ln(16)/6` (`k_2(t*) == k_8(t*)`),
@@ -1624,22 +1726,30 @@ def audit_continuous_lag_and_chiral_jitter(
     beta2, beta8 = -k2[0][1] / k2[1][1], -k8[0][1] / k8[1][1]
     nu2, nu8 = Fraction(1) / k2[1][1], Fraction(1) / k8[1][1]
     log_rate2, log_rate8 = -k2[1][1], -k8[1][1]
-    t_star = math.log(16.0) / 6.0
-    k2_at_tstar = math.exp(-2.0 * t_star)
-    k8_at_tstar = 16.0 * math.exp(-8.0 * t_star)
+    # Interior elimination with unit mobility gives C² exp(-Dt).
+    # Equal amplitudes would put the crossing at zero.
+    amp2, amp8 = k2[0][1] ** 2, k8[0][1] ** 2
+    t_star = math.log(amp8 / amp2) / (log_rate2 - log_rate8)
+    k2_at_tstar = amp2 * math.exp(log_rate2 * t_star)
+    k8_at_tstar = amp8 * math.exp(log_rate8 * t_star)
 
     # 2. Zero-power skew gyrator lag differential on C_* = I_2, Q = 2 I_2
     s_lag = ((Fraction(-1), omega), (-omega, Fraction(-1)))
-    q_rec = [[-(s_lag[i][j] + s_lag[j][i]) for j in range(2)] for i in range(2)]
-    j_rec = [[(s_lag[i][j] - s_lag[j][i]) / 2 for j in range(2)] for i in range(2)]
-    a_rec = [[j_rec[i][j] - q_rec[i][j] / 2 for j in range(2)] for i in range(2)]
+    cov = _mat_eye_q(2)
+    lag = stationary_lyapunov_mutual_availability(cov, s_lag)
+    q_rec, j_rec, a_rec = lag["Q"], lag["J"], lag["A"]
+    # Keep both filters fixed. Reversing a directed lag as well as the
+    # filters would transpose the whole product and erase the difference.
+    filtered = rank_one_order(cov, (1, 0), (0, 1), between=s_lag)
+    slopes = tuple(sum(map(sum, filtered[key])) for key in ("forward", "reverse"))
 
     # 3. Jitter-free singular Schur conditioning (zero Tikhonov epsilon*I noise)
-    # C_AA = [[1,1],[1,1]] has active pivot basis {0} with pseudo-inverse support map [1, 1]^T
+    # The orthogonal projection averages the two entries. Copying the
+    # first also detects disagreement, but gives a different residual.
     v_ok = (Fraction(3), Fraction(3))
     v_bad = (Fraction(3), Fraction(4))
-    proj_ok = (v_ok[0], v_ok[0])
-    proj_bad = (v_bad[0], v_bad[0])
+    proj_ok = (sum(v_ok) / 2,) * 2
+    proj_bad = (sum(v_bad) / 2,) * 2
     r_range_ok = tuple(v_ok[i] - proj_ok[i] for i in range(2))
     r_range_bad = tuple(v_bad[i] - proj_bad[i] for i in range(2))
     # Joint covariance [[1,1,1],[1,1,1],[1,1,2]] gives cond mean y_F = 1*v_0 = 3 and var 2 - 1 = 1
@@ -1698,6 +1808,7 @@ def audit_continuous_lag_and_chiral_jitter(
             "static_conditional_mean_match": (beta2 == beta8 == Fraction(1, 2)),
             "interior_variance_nu2_nu8": (nu2, nu8),
             "log_derivative_rates": (log_rate2, log_rate8),
+            "kernel_amplitudes": (amp2, amp8),
             "crossing_time_t_star": t_star,
             "crossing_gap_abs": abs(k2_at_tstar - k8_at_tstar),
             "unblinded_ratio_nu2_over_nu8": nu2 / nu8,
@@ -1708,6 +1819,8 @@ def audit_continuous_lag_and_chiral_jitter(
             "recovered_J": tuple(tuple(r) for r in j_rec),
             "recovered_A": tuple(tuple(r) for r in a_rec),
             "skew_omega_recovered": (j_rec[0][1] == omega) and (j_rec[1][0] == -omega),
+            "slopes_at_matching_ones": slopes,
+            "omega_from_slopes": (slopes[1] - slopes[0]) * Fraction(2, 3),
         },
         "jitter_free_singular_schur": {
             "tikhonov_jitter_added": Fraction(0),
@@ -1738,11 +1851,411 @@ def audit_continuous_lag_and_chiral_jitter(
     }
 
 
+def _appointments(size: int, numbers: Optional[Sequence[int]]) -> tuple[int, ...]:
+    if size < 2:
+        raise PRCTInputError("ticks must contain at least 2 arrival timestamps")
+    if numbers is None:
+        return tuple(range(size))
+    if not isinstance(numbers, Sequence) or len(numbers) != size:
+        raise PRCTInputError("need one appointment number per arrival")
+    result = tuple(exact_int(v, "appointment number") for v in numbers)
+    if any(b <= a for a, b in zip(result, result[1:])):
+        raise PRCTInputError("appointment numbers must increase strictly")
+    return result
+
+
+def _arrival_reference(ticks: Sequence[Any], period: Optional[Any], numbers: Sequence[int]) -> tuple[Fraction, str]:
+    if isinstance(ticks, (str, bytes)):
+        raise PRCTInputError("ticks must contain arrival timestamps")
+    if period is not None:
+        return _clock_quantity(period), "supplied"
+    # A gap can span several appointments. Charging it as one changes
+    # every offset, even when the endpoints still give zero total drift.
+    mean = (_clock_quantity(ticks[-1]) - _clock_quantity(ticks[0])) / (numbers[-1] - numbers[0])
+    return (mean, "endpoint_mean") if mean > 0 else (Fraction(1), "fallback_one")
+
+
+def _append_vertex(hull, j, slope):
+    # Keep the actual endpoints of a straight segment. Every interior
+    # contact, including a tied one, is still available in the input.
+    while len(hull) > 1 and slope(hull[-2], hull[-1]) >= slope(hull[-1], j):
+        hull.pop()
+    hull.append(j)
+
+
+def _strip_slope(times: Sequence[Fraction], numbers: Sequence[int]) -> Fraction:
+    """Slope of the narrowest vertical strip, before enforcing positivity."""
+    def slope(i, j):
+        return (times[j] - times[i]) / (numbers[j] - numbers[i])
+
+    # Every chord and intermediate time constrain the width independently
+    # of origin and period. The largest separation occurs on a hull edge.
+    width, period = Fraction(0), slope(0, -1)
+    for sign in (1, -1):
+        hull: list[int] = []
+        for j in range(len(times)):
+            _append_vertex(hull, j, lambda i, k: sign * slope(i, k))
+        for i, k in zip(hull, hull[1:]):
+            p = slope(i, k)
+            for j in range(i + 1, k):
+                gap = sign * (times[j] - times[i] - p * (numbers[j] - numbers[i]))
+                if gap > width:
+                    width, period = gap, p
+    return period
+
+
+def clock_from_contacts(ticks: Sequence[Any], appointments: Optional[Sequence[int]] = None,
+                        *, shared_errors: Iterable[Sequence[int]] = ()) -> dict[str, Any]:
+    """Least possible absolute error bound over positive affine clocks.
+
+    Appointment numbers increase strictly, by default from zero in steps of
+    one. Each group in shared_errors gives observation indices required to
+    have the same total error. The next appointment has a free error within
+    the attained bound. No constraint here asserts a physical clock.
+    """
+    if not isinstance(ticks, Sequence) or isinstance(ticks, (str, bytes)):
+        raise PRCTInputError("ticks must contain arrival timestamps")
+    numbers = _appointments(len(ticks), appointments)
+    times = tuple(map(_clock_quantity, ticks))
+    required = []
+    if isinstance(shared_errors, (str, bytes, Mapping)) or not isinstance(shared_errors, Iterable):
+        raise PRCTInputError("shared_errors needs groups of observation indices")
+    for group in shared_errors:
+        if not isinstance(group, Sequence) or isinstance(group, (str, bytes)) or len(group) < 2:
+            raise PRCTInputError("each shared error needs at least two observation indices")
+        for i in group:
+            if not 0 <= exact_int(i, "observation index") < len(times):
+                raise PRCTInputError("shared error index outside the observations")
+        i = group[0]
+        for k in group[1:]:
+            if k != i:
+                required.append((i, k, (times[k] - times[i]) / (numbers[k] - numbers[i])))
+
+    result = {"period": None, "origin": None, "infimum": None, "low_events": (),
+              "high_events": (), "next_arrival_interval": (), "requirements": tuple(required)}
+    if required:
+        period = required[0][2]
+        if period <= 0 or any(p != period for _, _, p in required):
+            return result
+    else:
+        period = max(Fraction(0), _strip_slope(times, numbers))
+
+    offsets = [t - n * period for t, n in zip(times, numbers)]
+    lo, hi = min(offsets), max(offsets)
+    low = tuple(i for i, z in enumerate(offsets) if z == lo)
+    high = tuple(i for i, z in enumerate(offsets) if z == hi)
+    # A high preceding a low makes any increase of P worse. A low
+    # preceding a high rules out a decrease. At zero only the former
+    # is needed, and a limiting width supplies no positive schedule.
+    if not required and (high[0] >= low[-1] or (period and low[0] >= high[-1])):
+        raise ArithmeticError("clock lacks opposing extreme contacts")
+    result.update(infimum=(hi - lo) / 2, low_events=low, high_events=high)
+    if period:
+        base = (numbers[-1] + 1) * period
+        result.update(period=period, origin=(lo + hi) / 2, next_arrival_interval=(base + lo, base + hi))
+    return result
+
+
+def _shared_clock(times, numbers, groups, reference, bound):
+    """Intersect the free calculation with the stated equalities on these very events."""
+    if groups is None:
+        return {}
+    if not isinstance(groups, Sequence) or isinstance(groups, (str, bytes)):
+        raise PRCTInputError("shared_errors needs groups of observation indices")
+    if not groups:
+        return {}
+    shared = clock_from_contacts(times, numbers, shared_errors=groups)
+    shared["groups"] = tuple(map(tuple, groups))
+    if not shared["requirements"]:
+        # A comparison with the same event requires no particular slope.
+        return {"shared_clock": {"groups": shared["groups"], "requirements": ()}}
+    # Equal total errors fix the slope even without an allowance. Keep
+    # comparisons at the chosen reference and without sharing available.
+    p = shared["period"]
+    shared["matches_reference"] = p == reference
+    shared["within_bound"] = None if bound is None else p is not None and shared["infimum"] <= bound
+    shared["next_at_bound"] = None if bound is None else ()
+    if p is not None:
+        # A future error equal to event i cancels the unknown origin.
+        # This conditional prediction survives any larger feasible bound.
+        shared["next_if_repeated"] = tuple(t + (numbers[-1] + 1 - n) * p for t, n in zip(times, numbers))
+        if shared["within_bound"]:
+            values = shared["next_if_repeated"]
+            shared["next_at_bound"] = (max(values) - 2 * bound, min(values) + 2 * bound)
+    return {"shared_clock": shared}
+
+
+def _period_requirements(times: Sequence[Fraction], numbers: Sequence[int],
+                         width: Fraction, sign: int) -> Iterable[tuple[Fraction, tuple[int, int]]]:
+    """Greatest required slope so far. Negating times gives the other bound."""
+    hull = deque([0])
+    limit = None
+
+    def slope(i: int, j: int, drop: Fraction = Fraction(0)) -> Fraction:
+        return (sign * (times[j] - times[i]) - drop) / (numbers[j] - numbers[i])
+
+    for j in range(1, len(times)):
+        # Front minimizes sign*t_i - limit*n_i. An earlier point overtaken
+        # at a larger slope can never win again as the lower bound rises.
+        if limit is None or slope(hull[0], j, width) > limit:
+            while len(hull) > 1 and slope(hull[0], hull[1]) < slope(hull[0], j, width):
+                hull.popleft()
+            limit, pair = slope(hull[0], j, width), (hull[0], j)
+        yield sign * limit, pair
+
+        # Insert the actual point, not the displaced one used in the query.
+        # A point on or above a chord cannot improve either endpoint's minimum.
+        if slope(hull[0], j) <= limit:
+            hull.clear()
+        _append_vertex(hull, j, slope)
+
+
+def _schedule_family(times: Sequence[Fraction], numbers: Sequence[int],
+                     bound: Fraction) -> dict[str, Any]:
+    """All possible positive periods, the earliest rejection and the next appointment."""
+    first = None
+    lower = _period_requirements(times, numbers, 2 * bound, 1)
+    upper = _period_requirements(times, numbers, 2 * bound, -1)
+    for j, ((low, low_pair), (high, high_pair)) in enumerate(zip(lower, upper), 1):
+        if first is None and (high <= 0 or low > high):
+            first = (j, low_pair, high_pair)
+    # Retain the two actual requirements even when they cross. The pairs
+    # need not be adjacent or share an endpoint.
+    result = {
+        "lower_requirement": (low, low_pair),
+        "upper_requirement": (high, high_pair),
+        "first_conflict": first,
+        "period_interval": (),
+        "next_arrival_interval": (),
+        "lower_open": None,
+    }
+    if high > 0 and low <= high:
+        start = max(Fraction(0), low)
+        nxt = numbers[-1] + 1
+        # Two errors can agree only at their chord slope. Equal slopes
+        # share a witness. Different slopes are mutually exclusive even
+        # if every earlier event is individually a possible match.
+        matches = []
+        for i in range(len(times) - 1):
+            p = (times[-1] - times[i]) / (numbers[-1] - numbers[i])
+            if p > 0 and low <= p <= high:
+                matches.append((i, p))
+        # Both extremes increase with P. Zero can be a limit, never a period.
+        result.update(
+            period_interval=(start, high),
+            last_error_matches=tuple(matches),
+            lower_open=start == 0,
+            next_arrival_interval=(
+                max(t + (nxt - n) * start for t, n in zip(times, numbers)) - 2 * bound,
+                min(t + (nxt - n) * high for t, n in zip(times, numbers)) + 2 * bound,
+            ),
+        )
+    return result
+
+
+def _last_error(record: Mapping[str, Any]) -> Optional[dict[str, Any]]:
+    """All possible sets of earlier events matching the last error, or None if no clock works."""
+    # A chosen reference can differ from a required setting. The endpoint
+    # mean always repeats the first error, even if that period is impossible.
+    fixed = record["period"] if record["period_source"] == "supplied" else None
+    shared = record.get("shared_clock", {})
+    if shared.get("requirements"):
+        if shared["period"] is None or (fixed is not None and not shared["matches_reference"]):
+            return None
+        fixed = shared["period"]
+
+    if "schedule_family" in record:
+        family = record["schedule_family"]
+        if not family["period_interval"]:
+            return None
+        lo, hi = family["period_interval"]
+        if fixed is not None and not lo <= fixed <= hi:
+            return None
+        if lo == hi:
+            fixed = lo
+        slopes = family["last_error_matches"]
+    else:
+        # With no bound every positive slope works before imposing
+        # equalities. Relative errors suffice even without an absolute time.
+        labels, errors = record["appointments"], record["cumulative_errors"]
+        slopes = ((i, record["period"] + (errors[-1] - e) / (labels[-1] - labels[i]))
+                  for i, e in enumerate(errors[:-1]))
+    groups: dict[Fraction, list[int]] = {}
+    for i, p in slopes:
+        if p > 0 and (fixed is None or fixed == p):
+            groups.setdefault(p, []).append(i)
+    # All events at one slope match together. A nonsingleton interval
+    # always contains a period outside this finite set of coincidences.
+    return {"repeats": tuple((p, tuple(ids)) for p, ids in groups.items()),
+            "new_possible": fixed is None or not groups}
+
+
+def _turn_and_phase(x: Fraction, period: Fraction) -> tuple[int, Fraction]:
+    # Choosing the larger turn at a tie leaves the negative half period.
+    # Reversing a tied step therefore changes the turn, even at equal phase.
+    turn = _floor_q((x + period / 2) / period)
+    return turn, x - turn * period
+
+
+def _turn_events(offsets: Sequence[int]) -> dict[str, Any]:
+    # A displacement can persist for many events. Its return to zero is a
+    # change too, even though that event is back on the nominal turn.
+    affected = tuple(i for i, offset in enumerate(offsets) if offset)
+    return {
+        "un_full_turn_slips": tuple(offsets),
+        "un_cycle_slip_indices": affected,
+        "un_turn_changes": tuple((i, offsets[i] - offsets[i - 1])
+                                 for i in range(1, len(offsets)) if offsets[i] != offsets[i - 1]),
+        "has_un_period_slip": bool(affected),
+    }
+
+
+def _timing_label(inverted: bool, max_step: Fraction, mean: Fraction, fits: Optional[bool]) -> str:
+    if inverted:
+        return "out_of_order_pc14_inversion"
+    if max_step == 0:
+        return "exact_period_lock"
+    if fits is False:
+        return "incompatible_jitter_bound"
+    if fits:
+        return "pure_bounded_jitter_zero_drift" if mean == 0 else "bounded_jitter_over_period"
+    return "zero_endpoint_drift" if mean == 0 else "nonzero_endpoint_drift"
+
+
+def _checked_arrival_timing(
+    record: Mapping[str, Any], *, ticks: Optional[Sequence[Any]] = None,
+    period: Optional[Any] = None, jitter_bound: Optional[Any] = None,
+    appointments: Optional[Sequence[int]] = None,
+    shared_errors: Optional[Sequence[Sequence[int]]] = None,
+    work_counts: Optional[Sequence[int]] = None, carry_modulus: int = 8,
+) -> dict[str, Any]:
+    """Recover missing projections and reject incompatible accounts of the same events."""
+    if not isinstance(record, Mapping):
+        raise PRCTInputError("arrival timing record unavailable")
+    if ticks is not None:
+        numbers = _appointments(len(ticks), appointments)
+        p, source = _arrival_reference(ticks, period, numbers)
+        times = tuple(map(_clock_quantity, ticks))
+        steps = len(times) - 1
+        residuals = tuple(t - s - (b - a) * p
+                          for s, t, a, b in zip(times, times[1:], numbers, numbers[1:]))
+    else:
+        p = _clock_quantity(period if period is not None else record.get("period"))
+        source = record.get("period_source")
+        steps = exact_int(record.get("steps"), "steps")
+        supplied = record.get("ll19_step_residuals")
+        if not isinstance(supplied, (tuple, list)):
+            raise PRCTInputError("need arrivals or one residual per gap")
+        residuals = tuple(map(_clock_quantity, supplied))
+    if p <= 0:
+        raise PRCTInputError("period must be strictly positive")
+    if steps < 1 or len(residuals) != steps:
+        raise PRCTInputError("need one residual per gap")
+    if ticks is None:
+        numbers = _appointments(steps + 1, record.get("appointments") if appointments is None else appointments)
+
+    # Independently of direct rounding of timestamps, the signed gaps
+    # telescope from the first event. A correct endpoint can hide an excursion.
+    errors = [Fraction(0)]
+    for r in residuals:
+        errors.append(errors[-1] + r)
+    offsets = tuple((2 * error + p) // (2 * p) for error in errors)
+    wrapped = tuple(s % p for s in errors)
+    buckets: dict[str, list[int]] = {}
+    for i, phase in enumerate(wrapped):
+        buckets.setdefault(str(phase), []).append(i)
+    gaps = tuple(r + (b - a) * p for r, a, b in zip(residuals, numbers, numbers[1:]))
+    inverted = tuple(k for k, gap in enumerate(gaps, 1) if gap < 0)
+    maximum = max(map(abs, residuals))
+    mean = errors[-1] / steps
+    least = (max(errors) - min(errors)) / 2
+    if ticks is None and jitter_bound is None:
+        jitter_bound = record.get("jitter_bound")
+    bound = _clock_quantity(jitter_bound) if jitter_bound is not None else None
+    if bound is not None and bound < 0:
+        raise PRCTInputError("jitter_bound must be non-negative")
+    fits = None if bound is None else least <= bound
+    expected = {
+        "period": p, "period_source": source, "steps": steps, "ll19_step_residuals": residuals,
+        "appointments": numbers,
+        "minimum_jitter_bound": least, "jitter_bound": bound, "jitter_bound_compatible": fits,
+        "delta_times": gaps,
+        "cumulative_errors": tuple(errors), "mean_drift_per_step": mean,
+        "ll19_max_abs_step_residual": maximum,
+        "ll19_within_2J_window": None if bound is None else maximum <= 2 * bound,
+        "not_opposite_sign_flip_steps": tuple(i for i in range(1, steps)
+                                               if residuals[i - 1] * residuals[i] < 0),
+        "not_reflected_step_residuals": tuple(-r for r in residuals),
+        "pc14_inversion_steps": inverted, "pc14_order_monotonic": not inverted,
+        "un_floor_quotient_shifts": tuple(s // p for s in errors),
+        "nt_wrapped_phases_mod_P": wrapped,
+        "nt_signed_phase_offsets": tuple(s - p * d for s, d in zip(errors, offsets)),
+        "nt_same_phase_collision_groups": {key: v for key, v in buckets.items() if len(v) > 1},
+        "diagnosis": _timing_label(bool(inverted), maximum, mean, fits),
+        **_turn_events(offsets),
+    }
+    # Translation preserves each conflict, even when absolute times are lost.
+    positions = [t - n * p for t, n in zip(times, numbers)] if ticks is not None else errors
+    first = None
+    if fits is False:
+        lower = upper = 0
+        for i, x in enumerate(positions):
+            if x > positions[lower]:
+                lower = i
+            if x < positions[upper]:
+                upper = i
+            if positions[lower] - bound > positions[upper] + bound:
+                first = tuple(sorted((lower, upper)))
+                break
+    expected["first_jitter_conflict"] = first
+    if ticks is not None:
+        # Only an absolute anchor can place the origin and next arrival.
+        lo, hi = min(positions), max(positions)
+        expected["minimum_jitter_origin"] = (lo + hi) / 2
+        expected["common_origin_interval"] = None if bound is None else (
+            (hi - bound, lo + bound) if fits else ())
+        next_time = (numbers[-1] + 1) * p
+        expected["next_arrival_interval"] = None if bound is None else (
+            (hi - 2 * bound + next_time, lo + 2 * bound + next_time) if fits else ())
+        if bound is not None:
+            expected["schedule_family"] = _schedule_family(times, numbers, bound)
+        elif "schedule_family" in record:
+            raise PRCTInputError("schedule_family requires a jitter bound")
+        expected["free_clock"] = clock_from_contacts(times, numbers)
+        expected.update(_shared_clock(times, numbers, shared_errors, p, bound))
+        expected["last_error"] = _last_error(expected)
+        if "shared_clock" in record and "shared_clock" not in expected:
+            raise PRCTInputError("unexpected shared_clock")
+        expected["carry_phase_wander"] = None
+        if work_counts is not None:
+            counts = tuple(exact_int(d, "work_count") for d in work_counts)
+            if len(counts) < 2:
+                raise PRCTInputError("work_counts must contain at least 2 counts when supplied")
+            mu = positive_int(carry_modulus, "carry_modulus")
+            residues = tuple(d % mu for d in counts)
+            fixed = len(set(residues)) == 1
+            # Each coordinate is monotone and the profile sums to d. This
+            # checks the measured jumps without using the profile routine.
+            expected["carry_phase_wander"] = {
+                "modulus": mu, "work_counts": counts, "residues_mod_m": residues,
+                "fixed_epoch_aligned": fixed, "nt_carry_wander_present": not fixed,
+                "twisted_cocycle_exact": True,
+                "carry_profile_l1_jumps": tuple(abs(b - a) for a, b in zip(counts, counts[1:])),
+            }
+    for name, value in expected.items():
+        # The public return distinguishes integer turn counts from flags.
+        if name in record and (record[name] != value or typed_reading_key(record[name]) != typed_reading_key(value)):
+            raise PRCTInputError(f"inconsistent arrival timing field {name}")
+    return expected
+
+
 def decompose_jitter_vs_drift_and_carry(
     ticks: Sequence[Any],
-    period: Any,
+    period: Optional[Any] = None,
     *,
     jitter_bound: Optional[Any] = None,
+    appointments: Optional[Sequence[int]] = None,
+    shared_errors: Optional[Sequence[Sequence[int]]] = None,
     work_counts: Optional[Sequence[int]] = None,
     carry_modulus: int = 8,
 ) -> dict[str, Any]:
@@ -1752,13 +2265,17 @@ def decompose_jitter_vs_drift_and_carry(
       Given ordered or slightly reordered timestamps `t_0, t_1, ..., t_K` and nominal period `P`:
         1. Predecessor delta times `dt_k = t_k - t_{k-1}` (MIDI `dwDeltaTime` / `MT01-MT05`,
            detecting `PC14` execution-order inversions whenever `dt_k < 0`).
-        2. Clause `LL19` step-local arrival residual `r_k = t_k - (t_{k-1} + P)`:
-             If clock arrival error `epsilon_k` satisfies `|epsilon_k| <= J`, then `|r_k| <= 2*J`,
-             so opposing-sign step flips (`r_k * r_{k-1} < 0`, `NOT` reversals) oscillate with
-             ZERO net slope drift `(t_K - t_0 - K*P)/K`, while linear frequency drift pushes steps
-             persistently positive/negative.
+        2. For appointment numbers n (consecutive from zero by default),
+           the LL19 residual is the actual gap minus (n_k - n_{k-1}) P.
+             Bounded errors give |r_k| <= 2J and mean residual at most 2J/K
+             in magnitude. Exact cancellation requires equal endpoint errors.
+             At a supplied J, schedule_family also tests every positive period.
+             shared_clock separately imposes the requested equal total errors.
+             last_error gives the joint repeat possibilities after all constraints.
+             Without a supplied period, the endpoint reference is only a comparison.
         3. Anchor-referenced quotient/remainder decomposition `t_k - t_0 = q_k * P + wrapped_k`:
-             - `UN` (`Delta_k = q_k - k`): integer full-period slips invisible modulo `P`.
+             - Floor shifts use q_k - (n_k - n_0). Signed offsets use the nearest turn,
+               with exact half turns rounded toward the larger integer.
              - `N'T`: sub-period phase residual `wrapped_k in [0, P)` (distinct full-turn slips
                with identical `wrapped_k` collide onto the same modulo-`P` clock reading).
         4. Carry-phase wander under variable vs fixed work counts `d_k` (twisted carry cocycle):
@@ -1766,13 +2283,14 @@ def decompose_jitter_vs_drift_and_carry(
              fixed work count (`d_k mod m` constant) freezes `R^d`, whereas variable count rotates
              carry bins (`N'T` phase wander across reads).
     """
-    if len(ticks) < 2:
+    if isinstance(ticks, (str, bytes)) or len(ticks) < 2:
         raise PRCTInputError("ticks must contain at least 2 arrival timestamps")
-    t_vals = [permissive_rational(v) for v in ticks]
-    P = permissive_rational(period)
+    t_vals = [_clock_quantity(v) for v in ticks]
+    numbers = _appointments(len(t_vals), appointments)
+    P, source = _arrival_reference(t_vals, period, numbers)
     if P <= 0:
         raise PRCTInputError("period must be strictly positive")
-    J = permissive_rational(jitter_bound) if jitter_bound is not None else None
+    J = _clock_quantity(jitter_bound) if jitter_bound is not None else None
     if J is not None and J < 0:
         raise PRCTInputError("jitter_bound must be non-negative")
 
@@ -1780,14 +2298,15 @@ def decompose_jitter_vs_drift_and_carry(
     delta_times = [t_vals[i] - t_vals[i - 1] for i in range(1, len(t_vals))]
     pc14_inversions = [i for i, dt in enumerate(delta_times, start=1) if dt < 0]
 
-    # LL19 predecessor-anchored arrival residual r_k = arrival_k - (arrival_{k-1} + P)
-    step_residuals = [dt - P for dt in delta_times]
+    # Keep observation indices separate from the proposed appointment labels.
+    step_residuals = [dt - (numbers[i] - numbers[i - 1]) * P
+                      for i, dt in enumerate(delta_times, 1)]
     not_sign_flips = [
         i for i in range(1, len(step_residuals))
         if step_residuals[i] * step_residuals[i - 1] < 0
     ]
     max_abs_step_res = max(abs(r) for r in step_residuals)
-    mean_drift_per_step = (t_vals[-1] - t_vals[0] - k_steps * P) / k_steps
+    mean_drift_per_step = (t_vals[-1] - t_vals[0] - (numbers[-1] - numbers[0]) * P) / k_steps
 
     # Anchor-relative quotient (UN full turns) + sub-period remainder (N'T wrapped phase)
     t0 = t_vals[0]
@@ -1796,16 +2315,16 @@ def decompose_jitter_vs_drift_and_carry(
     wrapped_phases: list[Fraction] = []
     signed_phases: list[Fraction] = []
     cum_errors: list[Fraction] = []
-    half_p = P / 2
-    for k, tk in enumerate(t_vals):
+    for n, tk in zip(numbers, t_vals):
+        k = n - numbers[0]
         rel = tk - t0
         q_k = _floor_q(rel / P)
-        q_near = _floor_q((rel + half_p) / P)
+        q_near, phase = _turn_and_phase(rel, P)
         phi_k = rel - q_k * P
         un_floor_slips.append(q_k - k)
         un_nearest_slips.append(q_near - k)
         wrapped_phases.append(phi_k)
-        signed_phases.append(rel - q_near * P)
+        signed_phases.append(phase)
         cum_errors.append(rel - k * P)
 
     # Detect N'T phase aliases modulo P (distinct expected steps landing at identical wrapped phase)
@@ -1815,16 +2334,31 @@ def decompose_jitter_vs_drift_and_carry(
     nt_same_phase_steps = {str(phi): idxs for phi, idxs in phase_buckets.items() if len(idxs) > 1}
 
     within_2J_window = (max_abs_step_res <= 2 * J) if J is not None else None
-    classification = (
-        "out_of_order_pc14_inversion" if pc14_inversions
-        else (
-            "pure_bounded_jitter_zero_drift" if (mean_drift_per_step == 0 and max_abs_step_res > 0)
-            else ("exact_period_lock" if max_abs_step_res == 0 else (
-                "bounded_jitter_over_period" if (within_2J_window and abs(mean_drift_per_step) <= max_abs_step_res / k_steps)
-                else "secular_drift_or_period_slip"
-            ))
-        )
-    )
+    # One origin must work at every event. Adjacent differences may all
+    # pass the 2J bound while their successive displacements exceed it.
+    low = high = cum_errors[0]
+    low_index = high_index = 0
+    conflict = None
+    for i, error in enumerate(cum_errors):
+        if error < low:
+            low, low_index = error, i
+        if error > high:
+            high, high_index = error, i
+        if J is not None and conflict is None and high - low > 2 * J:
+            # Keep the first conflicting prefix even if later events
+            # replace both extremes. Waiting for the endpoint can hide it.
+            conflict = tuple(sorted((low_index, high_index)))
+    min_jitter = (high - low) / 2
+    fits = None if J is None else min_jitter <= J
+    anchor = t0 - numbers[0] * P
+    origins = None if J is None else ((anchor + high - J, anchor + low + J) if fits else ())
+    # Extend each possible schedule by its own allowed error at the next
+    # event. A failed prefix has no continuation under this bound.
+    next_ticks = origins
+    if fits:
+        baseline = (numbers[-1] + 1) * P
+        next_ticks = (origins[0] + baseline - J, origins[1] + baseline + J)
+    classification = _timing_label(bool(pc14_inversions), max_abs_step_res, mean_drift_per_step, fits)
 
     carry_analysis = None
     if work_counts is not None:
@@ -1858,10 +2392,21 @@ def decompose_jitter_vs_drift_and_carry(
             "carry_profile_l1_jumps": tuple(step_l1_shifts),
         }
 
-    return {
+    record = {
         "steps": k_steps,
+        "appointments": numbers,
+        "free_clock": clock_from_contacts(t_vals, numbers),
+        **_shared_clock(t_vals, numbers, shared_errors, P, J),
+        **({"schedule_family": _schedule_family(t_vals, numbers, J)} if J is not None else {}),
         "period": P,
+        "period_source": source,
         "jitter_bound": J,
+        "minimum_jitter_bound": min_jitter,
+        "minimum_jitter_origin": anchor + (low + high) / 2,
+        "first_jitter_conflict": conflict,
+        "common_origin_interval": origins,
+        "next_arrival_interval": next_ticks,
+        "jitter_bound_compatible": fits,
         "delta_times": tuple(delta_times),
         "pc14_order_monotonic": len(pc14_inversions) == 0,
         "pc14_inversion_steps": tuple(pc14_inversions),
@@ -1872,15 +2417,16 @@ def decompose_jitter_vs_drift_and_carry(
         "not_reflected_step_residuals": tuple(-r for r in step_residuals),
         "mean_drift_per_step": mean_drift_per_step,
         "cumulative_errors": tuple(cum_errors),
-        "un_full_turn_slips": tuple(un_nearest_slips),
+        **_turn_events(un_nearest_slips),
         "un_floor_quotient_shifts": tuple(un_floor_slips),
-        "has_un_period_slip": any(u != 0 for u in un_nearest_slips),
         "nt_wrapped_phases_mod_P": tuple(wrapped_phases),
         "nt_signed_phase_offsets": tuple(signed_phases),
         "nt_same_phase_collision_groups": nt_same_phase_steps,
         "diagnosis": classification,
         "carry_phase_wander": carry_analysis,
     }
+    record["last_error"] = _last_error(record)
+    return record
 
 
 def stabilize_delayed_feedback_not_flush(
@@ -1893,55 +2439,42 @@ def stabilize_delayed_feedback_not_flush(
     contract_den: int = 6,
     sylvester_sigma: int = 27,
 ) -> dict[str, Any]:
-    """Prevent delay-induced overshoot via `NOT`-polarity buffer flushing + exact rational contraction.
+    """Compare delayed feedback with a reset when a proposal reaches or crosses zero.
 
-    First-principles mechanism:
-      A feedback controller reads a stale error delayed by `tau` steps and proposes
-      `raw_next = e_t - g * e_{t - tau}`. Without intervention, stale opposite-signed terms
-      drive divergent oscillation (e.g. `tau=4, g=0.68`). Checking the `NOT` sign-flip boundary
-      `raw_next * e_t < 0` flushes stale history (`delay_buf = [next_e] * tau`) and contracts
-      by `contract_num / contract_den` (`5/6`), guaranteeing monotone convergence with zero
-      overshoot while tracking the Sylvester period-`2 * sigma` Frobenius complement `53 - (|e| % 54)`.
+    At step t use e[t-delay_tau], with the initial error before time zero.
+    A reset starts a new constant history. With positive gain, each accepted
+    update contracts by at least the fraction min(gain, 1-contraction).
+    A zero gain holds the error. Negative gain amplifies nonzero error.
+    For the earlier convention of k slots including the current error,
+    request delay_tau=k-1.
     """
-    e0 = permissive_rational(initial_error)
+    e0 = _clock_quantity(initial_error)
     n_steps = positive_int(steps, "steps")
-    tau = positive_int(delay_tau, "delay_tau")
+    tau = exact_int(delay_tau, "delay_tau")
+    if tau < 0:
+        raise PRCTInputError("delay_tau must be non-negative")
     g = Fraction(exact_int(gain_num, "gain_num"), positive_int(gain_den, "gain_den"))
     kappa = Fraction(exact_int(contract_num, "contract_num"), positive_int(contract_den, "contract_den"))
     if not (Fraction(0) < kappa < Fraction(1)):
         raise PRCTInputError("contraction factor must lie strictly in (0, 1)")
     mod_sylv = 2 * positive_int(sylvester_sigma, "sylvester_sigma")
 
-    # 1. Un-flushed naive delayed loop
-    naive_buf = [e0] * tau
+    # At step t the current error already occupies index t. Counting
+    # it as a delayed slot reads one step too early. A reset changes
+    # the available history only in the controlled run.
     naive_trace = [e0]
-    e_n = e0
-    for _ in range(n_steps):
-        delayed = naive_buf[0]
-        e_next = e_n - g * delayed
-        naive_buf = naive_buf[1:] + [e_next]
-        e_n = e_next
-        naive_trace.append(e_n)
-
-    # 2. PRCT NOT-flush stabilized loop
-    flushed_buf = [e0] * tau
     flushed_trace = [e0]
     flush_steps: list[int] = []
-    e_s = e0
-    for step_idx in range(n_steps):
-        delayed = flushed_buf[0]
-        raw_next = e_s - g * delayed
-        if e_s != 0 and raw_next * e_s <= 0:
-            # Boolean NOT polarity reversal detected before committing overshooting step:
-            # flush stale pipeline buffer and contract cleanly.
-            e_next = e_s * kappa
-            flushed_buf = [e_next] * tau
-            flush_steps.append(step_idx)
-        else:
-            e_next = raw_next
-            flushed_buf = flushed_buf[1:] + [e_next]
-        e_s = e_next
-        flushed_trace.append(e_s)
+    restart = 0
+    for t in range(n_steps):
+        naive_trace.append(naive_trace[t] - g * naive_trace[max(0, t - tau)])
+        current = flushed_trace[t]
+        proposal = current - g * flushed_trace[max(restart, t - tau)]
+        if current and proposal * current <= 0:
+            proposal = current * kappa
+            restart = t + 1
+            flush_steps.append(t)
+        flushed_trace.append(proposal)
 
     naive_peak = max(abs(v) for v in naive_trace)
     flushed_peak = max(abs(v) for v in flushed_trace)
@@ -1956,6 +2489,7 @@ def stabilize_delayed_feedback_not_flush(
         "delay_tau": tau,
         "gain": g,
         "contraction": kappa,
+        "converges_to_zero": g > 0 or e0 == 0,
         "sylvester_modulus": mod_sylv,
         "initial_frobenius_complement": (mod_sylv - 1) - (e0_abs_int % mod_sylv),
         "naive_final_error": naive_trace[-1],
@@ -1977,59 +2511,75 @@ def analyze_timing_and_jitter_differentials(
     ticks: Optional[Sequence[Any]] = None,
     period: Optional[Any] = None,
     jitter_bound: Optional[Any] = None,
+    appointments: Optional[Sequence[int]] = None,
+    shared_errors: Optional[Sequence[Sequence[int]]] = None,
     work_counts: Optional[Sequence[int]] = None,
     affected8: Optional[int] = None,
-    expected8: int = 0,
-    periods8: Sequence[int] = (0, 0, 0, 0, 0, 0, 0, 0),
+    expected8: Optional[int] = None,
+    periods8: Optional[Sequence[int]] = None,
     arrivals8_ticks: Optional[Sequence[int]] = None,
     expected8_ticks: Optional[Sequence[int]] = None,
     epoch_id: Optional[int] = None,
     last_epoch_id: Optional[int] = None,
     mod10_channels: Optional[Sequence[Optional[int]]] = None,
-    section: int = 0,
-    horizon: int = 0,
+    section: Optional[int] = None,
+    horizon: Optional[int] = None,
     delay_tau: Optional[int] = None,
-    initial_error: Any = 540,
+    initial_error: Any = None,
     include_lag_and_chiral: bool = False,
 ) -> dict[str, Any]:
     """Unified entry point unifying `(NOT, N'T, UN)` bit-lane & integer-tick recovery, continuous
     jitter vs drift, carry-phase wander, delayed `NOT`-flush stabilization, and lag/chiral checks.
     """
     out: dict[str, Any] = {}
+    if not isinstance(include_lag_and_chiral, bool):
+        raise PRCTInputError("include_lag_and_chiral must be a boolean")
+    if ticks is None and (appointments is not None or period is not None or shared_errors is not None
+                          or jitter_bound is not None or work_counts is not None):
+        raise PRCTInputError("arrival timing options require ticks")
     if ticks is not None:
-        if period is None:
-            dts = [permissive_rational(ticks[i + 1]) - permissive_rational(ticks[i]) for i in range(len(ticks) - 1)]
-            inferred_p = sum(dts, Fraction(0)) / len(dts) if dts else Fraction(1)
-            period_eff = inferred_p if inferred_p > 0 else Fraction(1)
-        else:
-            period_eff = period
         out["arrival_timing"] = decompose_jitter_vs_drift_and_carry(
-            ticks, period_eff, jitter_bound=jitter_bound, work_counts=work_counts
+            ticks, period, jitter_bound=jitter_bound, work_counts=work_counts,
+            appointments=appointments, shared_errors=shared_errors,
         )
+    if (arrivals8_ticks is None) != (expected8_ticks is None):
+        raise PRCTInputError("8-lane timing needs both arrival and expected ticks")
+    if affected8 is None and expected8 is not None:
+        raise PRCTInputError("expected8 needs an affected8 mask")
+    if affected8 is None and arrivals8_ticks is None and any(
+            v is not None for v in (periods8, section, horizon)):
+        raise PRCTInputError("lane periods or chart need a mask or eight arrival and expected ticks")
+    section = 0 if section is None else section
+    horizon = 0 if horizon is None else horizon
+    # For a mask these are signed wrap counts. For a clock they are
+    # positive spacings. A supplied zero cannot mean both zero and one.
     if affected8 is not None:
         out["lane8_untime"] = retime_8lane_untime_window(
-            affected8, expected8, periods8, section=section, horizon=horizon
+            affected8, 0 if expected8 is None else expected8,
+            (0,) * 8 if periods8 is None else periods8, section=section, horizon=horizon
         )
     if arrivals8_ticks is not None and expected8_ticks is not None:
-        eff_periods8 = tuple(periods8) if any(periods8) else (1,) * 8
         out["lane8_integer_ticks"] = observe_8lane_integer_ticks(
             arrivals8_ticks,
             expected8_ticks,
-            eff_periods8,
+            (1,) * 8 if periods8 is None else periods8,
             section=section,
             horizon=horizon,
             epoch_id=epoch_id,
             last_epoch_id=last_epoch_id,
             mod10_channels=mod10_channels,
         )
+    else:
+        if epoch_id is not None or last_epoch_id is not None:
+            out["epoch_check"] = _epoch_check(epoch_id, last_epoch_id)
+        if mod10_channels is not None:
+            out["mod10_audit"] = _mod10_audit(mod10_channels)
     if include_lag_and_chiral:
         out["lag_and_chiral_ring"] = audit_continuous_lag_and_chiral_jitter()
-    if delay_tau is not None or (
-        ticks is None and affected8 is None and arrivals8_ticks is None and not include_lag_and_chiral
-    ):
+    if delay_tau is not None or initial_error is not None or not out:
         tau_eff = delay_tau if delay_tau is not None else 4
         out["delayed_feedback"] = stabilize_delayed_feedback_not_flush(
-            initial_error=initial_error, delay_tau=tau_eff
+            initial_error=540 if initial_error is None else initial_error, delay_tau=tau_eff
         )
     return out
 
@@ -4196,7 +4746,7 @@ def verify_nine_harmonic_perspective_laws() -> dict[str, Any]:
       1. Overlapping local views & 3-way gluing (`tau_{cb} o tau_{ba} = tau_{ca}`) + loop orientation flip.
       2. Flat-view stretch tensor `M = g^-1 J^T J` proving `shape + size <=> M = I_2` (already flat).
       3. Three complementary flat views of `S^2(Q)` (dual opposite-pole, straight-path center, size-keeping wrap).
-      4. Seam-edge shortcut `(-P/2, P/2]` vs. hidden full turns `H(u) = 6u^5 - 15u^4 + 10u^3`.
+      4. Shortest step in `[-P/2, P/2)` and added turns `k H(u)` with invisible endpoint derivatives.
       5. Corner-gap balance `sum(1 - sigma_v) = V - E + F` & face/corner dual swap.
       6. Two-sightline crossing (`det[d_0, d_1] != 0`) & 3-landmark blind ring (`det[x^2+y^2, x, y, 1] = 0`).
       7. Shifting weighted-middle anchor drift & `(2N - 2 - 2d)`-dimensional unresolved weight-history kernel.
@@ -4285,10 +4835,12 @@ def verify_nine_harmonic_perspective_laws() -> dict[str, Any]:
     st_ea = _stretch_audit([[Fraction(1), Fraction(0)], [Fraction(0), Fraction(1)]], [[cos2_phi, Fraction(0)], [Fraction(0), Fraction(1) / cos2_phi]])
     c03_ok = on_sphere and dual_glue_ok and gnomonic_line_ok and gnomonic_horizon_tear and (st_ea["det_M"] == 1) and (st_ea["shape_defect"] != 0)
 
-    # 4. Seam-edge shortcut (-P/2, P/2] vs. hidden full turns H(u) = 6u^5 - 15u^4 + 10u^3
+    # 4. A shortest step preserves the wrapped position. It cannot certify
+    # winding. Even the phase at the midpoint only measures its parity.
     P_seam = Fraction(360)
     raw_jump = Fraction(355) - Fraction(5)  # 350 (torn)
-    wrapped_jump = ((raw_jump + P_seam / 2) % P_seam) - P_seam / 2  # -10 (shortest across seam!)
+    wrap, wrapped_jump = _turn_and_phase(raw_jump, P_seam)
+    halves = tuple(_turn_and_phase(s * P_seam / 2, P_seam) for s in (-1, 1))
     # Check H(u), H'(u), H''(u) at u in {0, 1} and interior witness u = 1/2
     def _h_poly(u: Fraction) -> tuple[Fraction, Fraction, Fraction]:
         """Evaluate H(u)=6u^5-15u^4+10u^3 and its exact 1st and 2nd derivatives over Q."""
@@ -4300,8 +4852,11 @@ def verify_nine_harmonic_perspective_laws() -> dict[str, Any]:
     h_at_0 = _h_poly(Fraction(0))
     h_at_1 = _h_poly(Fraction(1))
     h_at_half = _h_poly(Fraction(1, 2))
+    h_at_third = _h_poly(Fraction(1, 3))
     c04_ok = (
-        raw_jump == 350 and wrapped_jump == -10
+        raw_jump == 350 and (wrap, wrapped_jump) == (1, -10)
+        and halves == ((0, -180), (1, -180))
+        and h_at_third[0] == Fraction(17, 81)
         and h_at_0 == (0, 0, 0) and h_at_1 == (1, 0, 0) and h_at_half[0] == Fraction(1, 2) and h_at_half[1] == Fraction(15, 8)
     )
 
@@ -4377,6 +4932,7 @@ def verify_nine_harmonic_perspective_laws() -> dict[str, Any]:
         "c02_flat_view_stretch_and_shape_size_tradeoff": c02_ok,
         "c03_three_complementary_s2_views": c03_ok,
         "c04_seam_shortcut_and_hidden_full_turns": c04_ok,
+        "seam": {"half_turns": halves, "midpoint": h_at_half, "third": h_at_third},
         "c05_corner_gap_balance_and_dual_swap": c05_ok,
         "c06_sightline_crossing_and_blind_ring": c06_ok,
         "c07_shifting_anchor_and_weight_history_kernel_dim": {"exact": c07_ok, "kernel_dim": ker_dim_anc},
@@ -5305,4 +5861,4 @@ def verify_shear_zero_gamma_bridge(
     }
 
 
-__all__ = ['RECIPROCAL_DET_D_6', 'RECIPROCAL_INV_B_6', 'RECIPROCAL_READER_6', '_stoer_wagner_component_min_cut', 'affine_1d_matrix_q', 'analyze_flat_view_stretch', 'analyze_timing_and_jitter_differentials', 'audit_continuous_lag_and_chiral_jitter', 'audit_cyclic_tomography_mask', 'audit_floor_quotient_blind_trichotomy_eq74', 'audit_spectral_seam_thiele_discriminant', 'audit_strict_nonsymmetry_and_aoe', 'base_shear_circulation_and_divisor_inverse', 'cayley_so3_inverse_gibbs', 'cayley_so3_rational', 'check_three_landmark_blind_ring', 'collatz_complement_and_equipoise_check', 'collatz_visual_spatial_scene', 'compute_cauchy_binet_hankel', 'compute_moving_anchor_weight_kernel', 'compute_neighbor_gap_equipoise', 'decompose_jitter_vs_drift_and_carry', 'dirichlet_greens_carry_kernel', 'functional_carry_solve', 'hodge_helmholtz_graph_solve', 'homogeneous_power_aha', 'invert_2jet_curved_chart_and_contacts', 'invert_base_shear_eq75', 'jacobi_bond_flux_sexton', 'moments_to_jacobi_chain', 'multilinear_boolean_cube_polarization', 'nonabelian_graph_holonomy', 'noncommutative_operator_cube', 'observe_8lane_integer_ticks', 'projective_mobius_aha', 'purify_direct_contacts_and_non_curvature', 'quotient_interval_reconstruct', 'reciprocal_142857_deconvolve', 'reconstruct_pair_field_triangle_free', 'retime_8lane_untime_window', 'section_cocycle', 'sectioned_mod_return', 'bounded_graph_faults', 'sparse_cographic_fault_decode', 'spectral_sturm_pade_thiele_bridge', 'stabilize_delayed_feedback_not_flush', 'stationary_lyapunov_mutual_availability', 'suffix_sum_signed_return', 'thiele_rational_aha', 'trace_unfrozen_modulus_family', 'translate8_bits', 'translated_block_quotient_sums', 'tropical_minplus_crease_roots', 'upper_cut_interval_return', 'verify_continuous_seam_and_hankel_substance_relation', 'verify_nine_harmonic_perspective_laws', 'verify_shear_zero_gamma_bridge', 'visual_spatial_qec_scene']
+__all__ = ['RECIPROCAL_DET_D_6', 'RECIPROCAL_INV_B_6', 'RECIPROCAL_READER_6', '_stoer_wagner_component_min_cut', 'affine_1d_matrix_q', 'analyze_flat_view_stretch', 'analyze_timing_and_jitter_differentials', 'audit_continuous_lag_and_chiral_jitter', 'audit_cyclic_tomography_mask', 'audit_floor_quotient_blind_trichotomy_eq74', 'audit_spectral_seam_thiele_discriminant', 'audit_strict_nonsymmetry_and_aoe', 'base_shear_circulation_and_divisor_inverse', 'cayley_so3_inverse_gibbs', 'cayley_so3_rational', 'check_three_landmark_blind_ring', 'clock_from_contacts', 'collatz_complement_and_equipoise_check', 'collatz_visual_spatial_scene', 'compute_cauchy_binet_hankel', 'compute_moving_anchor_weight_kernel', 'compute_neighbor_gap_equipoise', 'decompose_jitter_vs_drift_and_carry', 'dirichlet_greens_carry_kernel', 'functional_carry_solve', 'hodge_helmholtz_graph_solve', 'homogeneous_power_aha', 'invert_2jet_curved_chart_and_contacts', 'invert_base_shear_eq75', 'jacobi_bond_flux_sexton', 'lane_masks', 'moments_to_jacobi_chain', 'multilinear_boolean_cube_polarization', 'nonabelian_graph_holonomy', 'noncommutative_operator_cube', 'observe_8lane_integer_ticks', 'projective_mobius_aha', 'purify_direct_contacts_and_non_curvature', 'quotient_interval_reconstruct', 'rank_one_order', 'reciprocal_142857_deconvolve', 'reconstruct_pair_field_triangle_free', 'retime_8lane_untime_window', 'section_cocycle', 'sectioned_mod_return', 'bounded_graph_faults', 'sparse_cographic_fault_decode', 'spectral_sturm_pade_thiele_bridge', 'stabilize_delayed_feedback_not_flush', 'stationary_lyapunov_mutual_availability', 'suffix_sum_signed_return', 'thiele_rational_aha', 'trace_unfrozen_modulus_family', 'translate8_bits', 'translated_block_quotient_sums', 'tropical_minplus_crease_roots', 'upper_cut_interval_return', 'verify_continuous_seam_and_hankel_substance_relation', 'verify_nine_harmonic_perspective_laws', 'verify_shear_zero_gamma_bridge', 'visual_spatial_qec_scene']

@@ -110,9 +110,28 @@ def typed_reading_key(value: Any) -> Any:
         return ("tuple", tuple(typed_reading_key(item) for item in value))
     if isinstance(value, list):
         return ("list", tuple(typed_reading_key(item) for item in value))
+    if isinstance(value, Mapping):
+        # A phase group can keep its size while event 0 is replaced by
+        # False. Check both sides of the association, in any printing order.
+        return ("mapping", frozenset((typed_reading_key(k), typed_reading_key(v))
+                                     for k, v in value.items()))
     if isinstance(value, Fraction):
         return ("Fraction", value.numerator, value.denominator)
     return (type(value).__name__, value)
+
+
+def _clock_quantity(value: Any) -> Fraction:
+    """Preserve a decimal timestamp at the precision supplied by the caller."""
+    # Even a tiny difference can put an arrival on the other side of a
+    # half period. The general denominator limit would erase that decision.
+    if isinstance(value, (str, float)):
+        if isinstance(value, str) and _EXACT_RATIONAL_RE.fullmatch(value.strip()):
+            return exact_rational(value)
+        try:
+            return Fraction(str(value).strip())
+        except (ValueError, ZeroDivisionError) as exc:
+            raise PRCTInputError(f"invalid time {value!r}") from exc
+    return exact_rational(value, "time")
 
 
 def normalize_cell_status(value: Any) -> Any:
@@ -169,7 +188,10 @@ def rref_fraction(
     if n_cols == 0 or any(not isinstance(row, (list, tuple)) or len(row) != n_cols for row in A):
         raise PRCTInputError("matrix A must be strictly rectangular with positive width")
     m_rows = len(A)
-    coerce = exact_rational if strict_rational else permissive_rational
+    def coerce(value, label):
+        # The permissive converter's second argument is a denominator
+        # bound. A field name there breaks even a decimal identity matrix.
+        return exact_rational(value, label) if strict_rational else permissive_rational(value)
     mat = [[coerce(v, f"A[{i}][{j}]") for j, v in enumerate(row)] for i, row in enumerate(A)]
     has_rhs = b is not None
     rhs: list[Fraction] = []
@@ -257,14 +279,12 @@ def mat_inv_q(A: Sequence[Sequence[Any]], *, strict_rational: bool = True) -> li
     n = len(A)
     if n == 0 or any(len(row) != n for row in A):
         raise PRCTInputError("matrix inversion requires nonempty square matrix")
-    cols: list[tuple[Fraction, ...]] = []
-    for j in range(n):
-        ej = [Fraction(1 if i == j else 0) for i in range(n)]
-        res = rref_fraction(A, ej, strict_rational=strict_rational)
-        if res["status"] != "unique" or res["particular"] is None:
-            raise PRCTInputError("matrix is singular over Q")
-        cols.append(res["particular"])
-    return [[cols[j][i] for j in range(n)] for i in range(n)]
+    res = rref_fraction(A, strict_rational=strict_rational)
+    if res["rank"] != n:
+        raise PRCTInputError("matrix is singular over Q")
+    # U A = R. At full square rank R is the identity, so one reduction
+    # already supplies all the columns, including any pivot exchanges.
+    return [list(row) for row in res["row_ops_U"]]
 
 
 def bareiss_det(M: Sequence[Sequence[int]]) -> int:
@@ -475,7 +495,7 @@ PRCT_CROSS_FIELD_GLOSSARY: dict[str, dict[str, str]] = {
     },
     "UN": {
         "plain_english": "Structural change invisible to a local parity check or modulo-P clock alone: e.g. an [8,4,4] codeword slip (syndrome = 0) or an integer multiple of full periods P.",
-        "formula": "syndrome(e) == 0 with e != 0;   returned = aft ^ un;   Delta_k = floor((t_k - t_0 + P/2)/P) - k",
+        "formula": "syndrome(e) == 0 with e != 0;   returned = aft ^ un;   Delta_k = floor((t_k - t_0 + P/2)/P) - (n_k - n_0)",
         "statistics_ml": "Unobserved latent shift / invariance kernel invisible to marginal test",
         "signal_control_timing": "Full-period cycle slip / zero-syndrome synchronous timing jump",
         "databases_systems_coding": "Silent undetected corruption in single-check parity (rescued by dual key)",
@@ -483,7 +503,7 @@ PRCT_CROSS_FIELD_GLOSSARY: dict[str, dict[str, str]] = {
         "python_symbols": "retime_8lane_untime_window, observe_8lane_integer_ticks, rx_lens8, advance_pinned_code_844",
     },
     "ARE_NULL_VOID_NotMaybes": {
-        "plain_english": "Six mutually exclusive truth states separating real presence (ARE), scoped opposite (NOT), aliased hidden cause (N'T), impossible combo (Not-Maybes), missing cell (NULL), and empty/out-of-scope domain (VOID).",
+        "plain_english": "Distinguish presence (ARE), a scoped opposite (NOT), an alias (N'T), an impossible combination (Not-Maybes), a missing cell (NULL) and an out-of-scope cell (VOID). In the mod-10 channel report VOID instead marks an observed multiple of ten.",
         "formula": "{ARE, NOT, N'T, Not-Maybes, NULL, VOID};  mod-10: NULL (None) != VOID (r % 10 == 0)",
         "statistics_ml": "Observed 1 / Observed 0 / Aliased / Zero structural probability / Missing-at-slot / Out-of-support",
         "signal_control_timing": "Locked / Inverted / Phase-aliased / Forbidden pattern / Dropped channel (NULL) / Boundary null (VOID)",
@@ -501,10 +521,10 @@ PRCT_CROSS_FIELD_GLOSSARY: dict[str, dict[str, str]] = {
         "python_symbols": "epoch_inverse_844_encode, epoch_inverse_844_decode, epoch_inverse_844_random_access, decompose_jitter_vs_drift_and_carry",
     },
     "FOR_AFT_UN": {
-        "plain_english": "Split every state or timing word into FOR (expected baseline), AFT (local check/syndrome after step), and UN (unobserved codeword/period slip); their XOR recovers WHOLE across all 128 charts, and FOR/AFT interleaving balances causal loop cost.",
+        "plain_english": "For eight lanes, FOR is the expected mask. AFT selects a representative of the observed syndrome. UN records how the actual change differs from that choice. Together they recover the observed mask in all 128 charts. The signed errors are needed to update the ticks.",
         "formula": "FOR ^ AFT ^ UN == WHOLE;  returned = aft ^ un;  head->core (FOR) balanced against tail->core (AFT)",
         "statistics_ml": "Expected baseline + check residual + unmeasured confounding / bidirectional batch balance",
-        "signal_control_timing": "Expected bitmask + parity-syndrome offset + hidden cycle-slip mask (15/15 & 255/255 rescue)",
+        "signal_control_timing": "All 15 nonempty zero-syndrome changes look quiet to the check. Keeping the difference from the representative recovers all 255 active masks.",
         "databases_systems_coding": "Expected mask + checksum syndrome + hidden bit-flip mask / two-ended work-stealing deque",
         "physics_applied_math": "Coset split separating local gauge from topological shift / two-ward chiral meet-in-the-middle",
         "python_symbols": "rx_lens8, retime_8lane_untime_window, observe_8lane_integer_ticks, audit_continuous_lag_and_chiral_jitter",
@@ -570,7 +590,7 @@ PRCT_CROSS_FIELD_GLOSSARY: dict[str, dict[str, str]] = {
         "signal_control_timing": "Kalman/Schur innovation decomposition / resolving transient pole-crossing aliases & rotational modes",
         "databases_systems_coding": "Exact Fraction projection eliminating floating-point roundoff and zero-Tikhonov singular solves",
         "physics_applied_math": "Onsager-Machlup static vs dynamical relaxation rate, Lorentz skew gyrator J, zero-jitter range compatibility",
-        "python_symbols": "schur_covariance_split, stationary_lyapunov_mutual_availability, audit_continuous_lag_and_chiral_jitter",
+        "python_symbols": "schur_covariance_split, stationary_lyapunov_mutual_availability, rank_one_order, audit_continuous_lag_and_chiral_jitter",
     },
     "Base_Shear_and_Blind_Tread": {
         "plain_english": "Integer-floor periodic histograms go blind along periods dividing b | m ('blind tread'), diagnosed without floating point via Q[z] polynomial GCD; shifting rate by b + m*h yields closed-form deconvolution without matrix inversion.",
@@ -591,20 +611,20 @@ PRCT_CROSS_FIELD_GLOSSARY: dict[str, dict[str, str]] = {
         "python_symbols": "PreparedScene.audit_restriction_monotonicity, conditional_count_audit_rows, audit_pipeline_chart_transport, chiral_associahedron_pentagon, permutation_null_falsifier, verify_six_domain_witnesses, run_gut13_mismeaning_translator",
     },
     "Timing_Jitter_vs_Drift": {
-        "plain_english": "Separates zero-drift clock bounce jitter (bounded in [-2J, +2J] with oscillating +/- flips) from monotonic clock drift, modulo-P full-turn cycle slips (UN), out-of-order execution swaps (dt < 0), and variable-work-count carry wander.",
-        "formula": "r_k = t_k - (t_{k-1}+P) in [-2J, +2J];  Phi_m(d+e) = Phi_m(d) + R^d Phi_m(e);  floor(bx/m) - b*floor(x/m) = floor(b*(x%m)/m)",
+        "plain_english": "Which periods allow one origin to put every arrival within J of its appointment? Consecutive appointments are the default. A passing record can have nonzero mean drift and can cross a half period. Signed turn offsets use the first arrival as reference. A change of offset can include a return to zero.",
+        "formula": "S_k = t_k - t_0 - (n_k - n_0)P.  Least J at P = (max S - min S)/2.  With freely varying errors, a positive period minimizes J exactly when both orders of extreme errors occur.  Turn offset = floor(S_k/P + 1/2).  Phi_m(d+e) = Phi_m(d) + R^d Phi_m(e).  floor(bx/m) - b*floor(x/m) = floor(b*(x%m)/m).",
         "statistics_ml": "Differenced MA(1) bounded measurement error vs deterministic trend slope & carry stratification",
         "signal_control_timing": "Cycle-to-cycle period jitter vs ppm clock skew, phase wander, & sequence-order swap",
         "databases_systems_coding": "Packet arrival jitter buffer vs monotonic timestamp drift & out-of-order log entries",
         "physics_applied_math": "Bounded noise vs secular drift, twisted shift multiplier R^d, & scale-floor commutator",
-        "python_symbols": "decompose_jitter_vs_drift_and_carry, analyze_timing_and_jitter_differentials, audit_continuous_lag_and_chiral_jitter",
+        "python_symbols": "clock_from_contacts, decompose_jitter_vs_drift_and_carry, analyze_timing_and_jitter_differentials, audit_continuous_lag_and_chiral_jitter",
     },
     "Scale_Floor_Commutator_and_Chiral_Ring": {
         "plain_english": "Measures exact discrepancy when scaling before vs after bucketing (floor(bx/m) - b*floor(x/m)), updates 8 parallel integer tick channels without dropping any of 255 nonzero slip patterns, and balances uneven causal batch loads from both ends via half-period mod-54 complements.",
         "formula": "floor(bx/m) - b*floor(x/m) = floor(b*(x%m)/m);  FOR->core<-AFT recycling not = 53 - (cost % 54) on (slot+3)%6",
         "statistics_ml": "Rounding-order carry bias + hierarchical two-ended stratified workload balancing",
-        "signal_control_timing": "Multi-lane hardware integer tick resynchronizer (255/255 masks) + 6-phase MIDI fractional slot accumulator",
-        "databases_systems_coding": "Replay-monotonic epoch gate + SQL NULL vs boundary VOID channel separation",
+        "signal_control_timing": "Scheduled integer ticks assuming persistent signed errors and a six-phase MIDI fractional slot accumulator",
+        "databases_systems_coding": "Replay comparison needs both epoch IDs. A missing slot and an observed zero residue have separate status.",
         "physics_applied_math": "Floor-scale non-commutativity + Sylvester <7,10> Frobenius complement ring balancing",
         "python_symbols": "observe_8lane_integer_ticks, audit_continuous_lag_and_chiral_jitter, stabilize_delayed_feedback_not_flush",
     },
@@ -756,7 +776,7 @@ PRCT_CROSS_FIELD_GLOSSARY: dict[str, dict[str, str]] = {
         "plain_english": "In real classification ontologies (such as the 1,447-node SOC) and coupled physical boundaries, scenes carve each other by mutual exclusion (reciprocal ANDNOT 2-cycles A\\B <-> B\\A forming a 4-sector Boolean twill). Static Schur projections can tie distinct interiors (EM18i: K_2 vs K_8 both give K_eff = 5/2 while dynamic variance Theta/2 vs Theta/8 separates them), and higher-arity exclusions emerge irreducibly (EM18j: all 2-way Schur complements +9/25 > 0, yet the 3-way Schur complement is -7/25 < 0).",
         "formula": "Twill(A,B) = (A\\B, B\\A, A&B=0, ~(A|B));  EM18i: K_eff=5/2;  EM18j: S_2=+9/25 > 0, S_3=-7/25 < 0",
         "statistics_ml": "Irreducible 3-way interaction obstructions (nKots) & separating statically tied graphical models dynamically",
-        "signal_control_timing": "Memory-kernel decay separation k(t) = (1/4)e^{-2t} vs (1/4)e^{-8t} under identical DC Schur gain",
+        "signal_control_timing": "With unit mobility, couplings 1 and 2 give memory kernels exp(-2t) and 4 exp(-8t). Both integrate to 1/2. The lag example uses 1 and 4, with a different integral at 8.",
         "databases_systems_coding": "Ontology Excludes-graph 2-cycle/3-cycle twill extraction & non-factorizable view-join auditing",
         "physics_applied_math": "Positive-pair / negative-triple Schur complement phase transition & static-vs-dynamic boundary duality",
         "python_symbols": "reciprocal_andnot_twill_and_boundary_schur",
@@ -2027,17 +2047,21 @@ def require(condition: bool, message: str = "PRCT invariant violation") -> None:
         raise PRCTInputError(message)
 
 
-def _parse_num_list(spec: str) -> list[Fraction]:
+def _parse_num_list(spec: str, *, clock: bool = False) -> list[Fraction]:
     """Parse comma/whitespace-separated exact integers, decimals, or `p/q` fractions from a file or string."""
     p = Path(spec)
-    if p.exists() and p.is_file():
-        txt = p.read_text(encoding="utf-8")
-        vals: list[Fraction] = []
-        for tok in re.split(r"[\s,;]+", txt.strip()):
-            if tok:
-                vals.append(permissive_rational(tok))
-        return vals
-    return [permissive_rational(tok) for tok in spec.split(",") if tok.strip()]
+    try:
+        from_file = p.is_file()
+    except OSError:
+        # A long inline sequence may exceed the length of a file name.
+        from_file = False
+    txt = p.read_text(encoding="utf-8") if from_file else spec
+    if clock:
+        # Silently dropping an empty event would renumber every later turn.
+        return [_clock_quantity(tok) for field in re.split(r"[,;]", txt)
+                for tok in (field.split() or [""])]
+    tokens = re.split(r"[\s,;]+", txt.strip()) if from_file else spec.split(",")
+    return [permissive_rational(tok) for tok in tokens if tok.strip()]
 
 
 __all__ = ['DOMAIN_ALIASES', 'PRCTInputError', 'PRCTResourceLimit', 'PRCT_CONCEPT_MAP', 'PRCT_CROSS_FIELD_GLOSSARY', 'PRCT_DISAMBIGUATIONS', 'PRCT_DOMAIN_PROFILES', 'PRCT_FOUR_FACES', 'VISUAL_SPATIAL_QEC_OPERATORS', '_EXACT_RATIONAL_RE', '_cf_to_poly_pair_q', '_cyclotomic_poly_int', '_det_q', '_eval_poly_q', '_factor_int', '_factor_int_exact', '_floor_q', '_infer_scalar_value', '_int_nth_root_exact', '_is_prime_exact', '_json_safe', '_lcm_ints', '_load_json_or_inline', '_mat_eye_q', '_mat_transpose_q', '_mult_order', '_parse_kv_pins', '_parse_num_list', '_poly_divmod_int', '_poly_eval_exact', '_poly_mul_x', '_rational_roots_of_monic_q', '_sturm_sign_changes_exact', 'ascii_prct_signature', 'bareiss_det', 'cyclotomic_poly_z', 'exact_int', 'exact_rational', 'format_balance_for_domain', 'infer_domain', 'lookup_glossary', 'map_domains', 'mat_inv_q', 'mat_mul_q', 'normalize_cell_status', 'normalize_domain_name', 'permissive_rational', 'phi_m_profile', 'poly_divmod_q', 'poly_monic_gcd_q', 'poly_trim_q', 'popcount', 'positive_int', 'require', 'rref_fraction', 'translate_label', 'typed_reading_key']

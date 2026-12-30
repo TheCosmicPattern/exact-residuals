@@ -230,6 +230,7 @@ from .geometry import (
     cayley_so3_inverse_gibbs,
     cayley_so3_rational,
     check_three_landmark_blind_ring,
+    clock_from_contacts,
     collatz_complement_and_equipoise_check,
     collatz_visual_spatial_scene,
     compute_cauchy_binet_hankel,
@@ -243,6 +244,7 @@ from .geometry import (
     invert_2jet_curved_chart_and_contacts,
     invert_base_shear_eq75,
     jacobi_bond_flux_sexton,
+    lane_masks,
     moments_to_jacobi_chain,
     multilinear_boolean_cube_polarization,
     nonabelian_graph_holonomy,
@@ -260,6 +262,7 @@ from .geometry import (
     spectral_sturm_pade_thiele_bridge,
     stabilize_delayed_feedback_not_flush,
     stationary_lyapunov_mutual_availability,
+    rank_one_order,
     suffix_sum_signed_return,
     thiele_rational_aha,
     trace_unfrozen_modulus_family,
@@ -314,10 +317,37 @@ from .workbench import (
     solve as wb_solve, stream_table_audit,
 )
 
+
+_SUITE_IDS = frozenset(f"{i:02d}" for i in range(1, 102))
+
+
+def _suite_result(completed: list[tuple[str, str, int]]) -> dict[str, Any]:
+    # The handbook promises suites 01 through 101. Deriving that promise
+    # from the surviving calls would let deletion remove its own evidence.
+    missing = set(_SUITE_IDS)
+    suites = []
+    for name, body, count in completed:
+        number = name.partition("_")[0]
+        if body != "s" + number or number not in missing:
+            raise AssertionError(f"Unexpected, repeated or mismatched suite {name}: {body}")
+        if count <= 0:
+            raise AssertionError(f"No checks ran in suite {name}")
+        missing.remove(number)
+        suites.append({"suite": name, "checks": count, "status": "PASS"})
+    if missing:
+        raise AssertionError(f"Missing suites: {', '.join(sorted(missing))}")
+    return {
+        "status": "ALL_PASS",
+        "suite_count": len(suites),
+        "total_checks": sum(s["checks"] for s in suites),
+        "suites": suites,
+    }
+
+
 def run_self_test() -> dict[str, Any]:
-    """Execute all 101 independent exact Z/Q & pure-bitwise verification suites."""
+    """Run the numbered suites and report each one's completed checks."""
     checks_passed = 0
-    suites: list[dict[str, Any]] = []
+    completed: list[tuple[str, str, int]] = []
 
     def require(cond: bool, msg: str) -> None:
         nonlocal checks_passed
@@ -328,7 +358,8 @@ def run_self_test() -> dict[str, Any]:
     def run_suite(name: str, fn: Callable[[], None]) -> None:
         before = checks_passed
         fn()
-        suites.append({"suite": name, "checks": checks_passed - before, "status": "PASS"})
+        # A registration in the source can survive an empty or skipped body.
+        completed.append((name, fn.__name__, checks_passed - before))
 
     # 01. ASCII & Type safety
     def s01() -> None:
@@ -755,7 +786,7 @@ def run_self_test() -> dict[str, Any]:
     def s22() -> None:
         true_u = 73
         constraints = [(m, h, (true_u + h) // m) for m in (7, 10, 11) for h in range(m)]
-        # Drop h=3 in m=7 and drop most rows to verify interval pinning + omitted-cell recovery
+        # Withhold h=3 at width seven. The other widths still pin the total.
         subset = [c for c in constraints if not (c[0] == 7 and c[1] == 3)]
         qr = quotient_interval_reconstruct(subset, total_u=true_u, omitted_width_m=7)
         require(qr["feasible"] and qr["singleton_u"] == 73, "Multi-modulus interval failed to pin 73")
@@ -830,6 +861,13 @@ def run_self_test() -> dict[str, Any]:
         S = mat_mul_q(A_true, C)
         ly = stationary_lyapunov_mutual_availability(C, S)
         require(ly["lyapunov_exact"] and ly["A"] == A_true, "Lyapunov recovery failed")
+        # The ordinary filters commute for this pair. Inserting their
+        # common covariance breaks that agreement at the directed entry.
+        for middle, expected in ((None, (-2, -2)), (C, (5, 13))):
+            order = rank_one_order(C, [1, 0], [-1, 2], between=middle)
+            require(tuple(161 * order[name][0][1] for name in ("forward", "reverse")) == expected,
+                    "Covariance insertion changed the wrong response")
+            require(order["matched_witness"] is None, "Symmetric middle changed a matched reading")
 
     run_suite("25_stationary_lyapunov_mutual_avail", s25)
 
@@ -1196,7 +1234,8 @@ def run_self_test() -> dict[str, Any]:
         # S3 state merge destroys target
         s3 = audit_pipeline_chart_transport(dom4, lambda x: x[0], lambda x: (x[1], x[2], x[3]))
         require(s3["s3_permanent_target_obstruction"], "Dropping x0 must trigger S3 target obstruction")
-        # S5 upper-triangular shear z_i = sum_{j>=i} x_j mod 5 shifts local coordinate probe width 1 -> 4, rescued by z_0 - z_1
+        # All chart tuples occur. Omitting either z_0 or z_1 lets x_0
+        # vary with the other three fixed. Their difference gives x_0.
         shear = lambda x: tuple(sum(x[i:]) % 5 for i in range(4))
         s5_coords = audit_pipeline_chart_transport(
             dom4, lambda x: x[0], shear,
@@ -1206,7 +1245,10 @@ def run_self_test() -> dict[str, Any]:
             dom4, lambda x: x[0], shear,
             chart_probes=[lambda z: (z[0] - z[1]) % 5, lambda z: z[0]],
         )
-        require((not s5_coords["s3_permanent_target_obstruction"]) and s5_coords["s5_chart_probe_min_width"] >= 2, "Shear increases local probe width")
+        require(not s5_coords["s3_permanent_target_obstruction"]
+                and s5_coords["s5_chart_probe_min_width"] == 2
+                and s5_coords["s5_minimal_probe_indices"] == (0, 1),
+                "Only the first two chart coordinates are needed")
         require(s5_diff["s5_chart_probe_min_width"] == 1 and s5_diff["s5_minimal_probe_indices"] == (0,), "Full-turn difference restores width 1")
 
     run_suite("41_continuous_cleave_and_r35_s3_s4_s5", s41)
@@ -1271,7 +1313,7 @@ def run_self_test() -> dict[str, Any]:
 
     run_suite("43_epoch_inverse_844_o1_random_access", s43)
 
-    # 44. Unified End-to-End Coworking Auto-Orchestrator Across All 5 Modalities
+    # 44. Five inputs to the same dispatcher. Suite 45 adds the timing stream.
     def s44() -> None:
         # 1. Table modality: continuous column colliding at step=1 -> Hol_{(a,b)} cleave -> seam split
         cw_tbl = cowork_auto_pipeline(
@@ -1349,11 +1391,14 @@ def run_self_test() -> dict[str, Any]:
         require(fixed_c["carry_phase_wander"]["twisted_cocycle_exact"] and fixed_c["carry_phase_wander"]["fixed_epoch_aligned"], "Fixed epoch alignment")
         require(var_c["carry_phase_wander"]["twisted_cocycle_exact"] and var_c["carry_phase_wander"]["nt_carry_wander_present"], "Variable carry wander")
 
-        # 4. Delayed feedback tau=4, g=17/25: naive diverges, NOT-flush contracts monotonically
+        # 4. The controlled trace repeats every two steps up to scale
+        # at any positive lag. The fifth raw update detects lag 3 here.
         fb = stabilize_delayed_feedback_not_flush(initial_error=540, steps=24, delay_tau=4)
-        require(fb["naive_diverged_past_initial"] and fb["naive_peak_abs"] > 540, "Expected naive tau=4 divergence")
+        require(fb["naive_diverged_past_initial"] and fb["naive_trace_preview"][5] == -1296,
+                "The fifth trial still uses the original error at lag four")
         require(fb["monotone_nonincreasing_abs"] and fb["zero_overshoot_sign_flips"], "NOT-flush monotonicity failed")
-        require(fb["flushed_peak_abs"] == 540 and abs(fb["flushed_final_error"]) < Fraction(1, 2), "NOT-flush convergence failed")
+        require(fb["flushed_peak_abs"] == 540 and fb["flushed_final_error"] == 540 * Fraction(4, 15)**12,
+                "Twelve identical contraction cycles required")
         require(fb["initial_frobenius_complement"] == 53, "Sylvester Frobenius complement mismatch")
 
         # 5. Cross-field glossary (47 entries + verified symbol lookup) & cowork timing modality
@@ -1386,6 +1431,18 @@ def run_self_test() -> dict[str, Any]:
         require(cw_tm["mode"] == "timing", "Cowork timing auto-detect failed")
         require(cw_tm["timing_jitter"]["lane8_untime"]["exact_rescue_when_section_matched"] is True, "Cowork 8-lane rescue")
         require(cw_tm["timing_jitter"]["arrival_timing"]["mean_drift_per_step"] == 0, "Cowork LL19 timing")
+        record = cw_tm["timing_jitter"]["arrival_timing"]
+        require(record["not_opposite_sign_flip_steps"] == (1, 2, 3, 4)
+                and record["common_origin_interval"] == (0, 1), "Reversals at one common origin")
+        shifted = cowork_auto_pipeline({"arrivals": [0, 100, 300, 400], "period": 100,
+                                        "jitter_bound": 50})["timing_jitter"]["arrival_timing"]
+        require(shifted["un_cycle_slip_indices"] == (2, 3) and shifted["un_turn_changes"] == ((2, 1),)
+                and shifted["next_arrival_interval"] == (400, 500), "One onset affects two events")
+        free = shifted["free_clock"]
+        require((free["period"], free["origin"], free["infimum"]) == (150, -25, 25)
+                and free["next_arrival_interval"] == (550, 600), "Consecutive clock from the four arrivals")
+        require(clock_from_contacts([0, 100, 300, 400], shared_errors=[(0, 1)])["infimum"] == 50,
+                "Sharing the first two errors changes the least bound")
         require(cw_tm["timing_jitter"]["delayed_feedback"]["monotone_nonincreasing_abs"], "Cowork NOT-flush")
         require(cw_tm["timing_jitter"]["lag_and_chiral_ring"]["dynamic_crossing_trap"]["unblinded_ratio_nu2_over_nu8"] == 4, "Cowork lag crossing")
 
@@ -1419,7 +1476,8 @@ def run_self_test() -> dict[str, Any]:
                 epoch_id=ep + 1, last_epoch_id=ep,
                 mod10_channels=(None, 0, 1, 2, 3, 6, 8, 9),
             )
-            require(step_obs["untime_exact_lock"] and not step_obs["replay_rejected"], f"Chained epoch {ep} failed")
+            require(step_obs["untime_exact_lock"] and step_obs["replay_rejected"] is False,
+                    f"Chained epoch {ep} failed")
             m10 = step_obs["mod10_audit"]
             require(
                 m10["null_count"] == 1
@@ -1431,6 +1489,21 @@ def run_self_test() -> dict[str, Any]:
             cur_exp = step_obs["untime_next"]
         replay = observe_8lane_integer_ticks(cur_exp, cur_exp, per0, epoch_id=5, last_epoch_id=5)
         require(replay["replay_rejected"] is True, "Duplicate epoch_id replay must be rejected")
+        single = observe_8lane_integer_ticks(cur_exp, cur_exp, per0, epoch_id=5)
+        require(single["untime_exact_lock"] and single["replay_rejected"] is None,
+                "A single identifier cannot certify an increase")
+        require(lane_masks(0, (0, 0, 0, 0, None, None, None, None)) == (0, 240)
+                and lane_masks(0, (0, 0, 0, None, 0, None, None, None)) == (0,),
+                "Fourth lane must break the zero-syndrome tie")
+        direct, reverse = [observe_8lane_integer_ticks(
+            [t + sign * z for t, z in zip(exp0, (0, 0, 0, 0, 1, 1, -1, -1))], exp0, per0)
+            for sign in (1, -1)]
+        require(direct["pin_masks"] == reverse["pin_masks"] == (240, 240, 240, 240, 207, 207, 63, 63)
+                and direct["untime_next"][4] - reverse["untime_next"][4] == 2,
+                "Every pin mask agrees but the signed updates differ")
+        channels = cowork_auto_pipeline({"mod10_channels": [None, 0, 10, -1]})["timing_jitter"]
+        require([row["input"] for row in channels["mod10_audit"]["lanes"]] == [None, 0, 10, -1],
+                "A congruence is not a channel identity")
 
         # Continuous dynamic crossing (K_2 vs K_8), skew gyrator J, zero-jitter singular Schur,
         # scale-before-floor commutator, and chiral FOR^AFT <7,10> Frobenius NOT ring
@@ -1445,6 +1518,8 @@ def run_self_test() -> dict[str, Any]:
             "K_2 vs K_8 dynamic crossing unblinding failed",
         )
         require(lc["skew_gyrator_lag"]["skew_omega_recovered"], "Skew gyrator J recovery failed")
+        require(lc["skew_gyrator_lag"]["slopes_at_matching_ones"] == (Fraction(-17, 8), Fraction(1, 8)),
+                "Keep the lag direction fixed while exchanging filters")
         jfs = lc["jitter_free_singular_schur"]
         require(
             jfs["tikhonov_jitter_added"] == 0
@@ -1558,7 +1633,7 @@ def run_self_test() -> dict[str, Any]:
 
     run_suite("48_odd_displacement_even_placement_and_universal_block", s48)
 
-    # 49. Apposed Remainders ("What's Left" vs "Gone -> NOT"), D59, Slice Lifecycle & 12-Blade Swiss Multitool
+    # 49. Apposed remainders, D59, slice lifecycle and the Swiss multitool
     def s49() -> None:
         for m_k in (2, 5, 7, 8, 9, 10, 11, 16):
             for d_k in (1, m_k // 2, m_k - 1):
@@ -3075,7 +3150,12 @@ def run_self_test() -> dict[str, Any]:
         ep = EpochInverse844()
         coords = [ep.feed(b) for b in b"RELATIONAL"]
         require(EpochInverse844.invert(coords) == b"RELATIONAL", "EpochInverse844 roundtrip failed")
-        require(all(EpochInverse844.is_codeword8(EpochInverse844.codeword8(b)) for b in range(16)), "RM(1,4) 16 codewords check failed")
+        # The first sixteen inputs reach just two codewords. On the whole
+        # byte alphabet each codeword must meet every syndrome exactly once.
+        joint = {(EpochInverse844.codeword8(b), EpochInverse844.syndrome8(b)) for b in range(256)}
+        require(joint == set(product(CODEWORDS8, range(16)))
+                and all(EpochInverse844.is_codeword8(c) for c in CODEWORDS8),
+                "Incomplete RM(1,3) codeword and syndrome assignments")
 
         # 4-polarity substrate witness + dark flip (0x7F -> 0x7E) + d=3 FRACTURE loop guard
         wit = SubstrateWitness4Polarity()
@@ -4671,7 +4751,7 @@ def run_self_test() -> dict[str, Any]:
             and sa["static_method_prose_eliminated"] is True
             and sa["broken_exports"] == ()
             and sa["host_path_leaks"] == ()
-            and sa["discovered_suite_count"] == 101
+            and sa["discovered_suite_count"] == len(_SUITE_IDS)
             and sa["closure_edges_well_typed"] is True,
             f"Live AST package self-audit failed: {sa}",
         )
@@ -4704,12 +4784,7 @@ def run_self_test() -> dict[str, Any]:
 
     run_suite("101_bitspace_playdough_emergent_mersenne_vision_crt_and_self_audit", s101)
 
-    return {
-        "status": "ALL_PASS",
-        "suite_count": len(suites),
-        "total_checks": checks_passed,
-        "suites": suites,
-    }
+    return _suite_result(completed)
 
 
 __all__ = ['run_self_test']
