@@ -37,6 +37,7 @@ from ._core import (
     translate_label,
     _EXACT_RATIONAL_RE,
     _cf_to_poly_pair_q,
+    _clock_quantity,
     _cyclotomic_poly_int,
     _det_q,
     _eval_poly_q,
@@ -308,7 +309,7 @@ def _load_legacy_cli_globals() -> None:
     from .one import (
         CarrierKind, ClosureEngine, ObservationPacket, PRCTCarrier, PRCTSwissMultitool,
         PRCTWhole, PRCT_MULTITOOL_ASPECTS, Persistence,
-        _auto_detect_cowork_mode, _rows_are_binary01,
+        _auto_detect_cowork_mode, _payload_json, _rows_are_binary01,
         analyze, cowork_auto_pipeline, reveal_from_nots_and_nts, showcase,
     )
     from .workbench import (
@@ -322,6 +323,108 @@ def _load_legacy_cli_globals() -> None:
         if k not in ("g", "k", "v"):
             g[k] = v
     _LEGACY_CLI_READY = True
+
+def _arrival_lines(data: Mapping[str, Any]) -> list[str]:
+    """Render the same indexed offsets in direct, cowork, chain and motion reports."""
+    from .one import _repeat_finding
+
+    if "period_source" not in data:
+        return []
+    lines = [
+        f"  Period {data['period']} ({data['period_source']}). Observation indices start at 0.",
+        f"  Appointments {data['appointments']}",
+        f"  Mean residual {data['mean_drift_per_step']}. Least bound at this period {data['minimum_jitter_bound']}.",
+        f"  Signed turn offsets {data['un_full_turn_slips']}",
+        f"  Phase left after those turns, in ticks {data['nt_signed_phase_offsets']}",
+        f"  Affected events {data['un_cycle_slip_indices']}",
+        f"  Changes [event, signed jump] {data['un_turn_changes']}",
+        *([f"  Origins at J={data['jitter_bound']}: {data['common_origin_interval'] or 'none'}",
+           f"  Next arrival: {data['next_arrival_interval'] or 'none'}"]
+          if data.get("jitter_bound") is not None else []),
+        *([f"  First conflict at events {data['first_jitter_conflict']}"]
+          if data.get("first_jitter_conflict") is not None else []),
+    ]
+    if "free_clock" in data:
+        free = data["free_clock"]
+        if free["period"] is None:
+            lines.append(f"  Over positive periods the bound approaches {free['infimum']} as P tends to 0. "
+                         "No minimum is attained.")
+        else:
+            lines.append(f"  Least bound over positive periods {free['infimum']} at P={free['period']}, "
+                         f"origin {free['origin']}. Next arrival at this bound {free['next_arrival_interval']}.")
+            lines.append(f"  Lowest errors at events {free['low_events']}, highest at {free['high_events']}.")
+    if "schedule_family" in data:
+        family = data["schedule_family"]
+        lo, left = family["lower_requirement"]
+        hi, right = family["upper_requirement"]
+        lines.append(f"  All positive periods: events {left} require P >= {lo}, events {right} require P <= {hi}.")
+        if family["period_interval"]:
+            bracket = "(" if family["lower_open"] else "["
+            a, b = family["period_interval"]
+            c, d = family["next_arrival_interval"]
+            lines.append(f"  Possible periods {bracket}{a}, {b}]. Next arrival over those periods {bracket}{c}, {d}].")
+        else:
+            j, left, right = family["first_conflict"]
+            lines.append(f"  No positive period works. First impossible at event {j}, with pairs {left} and {right}.")
+    if "shared_clock" in data:
+        shared = data["shared_clock"]
+        lines.append(f"  Now require equal errors within {shared['groups']}. "
+                     f"Required periods [event, event, P] {shared['requirements']}.")
+        if not shared["requirements"]:
+            lines.append("  Repeating an index adds no constraint.")
+        elif shared["period"] is None:
+            lines.append("  No positive period permits this sharing, at any bound.")
+        else:
+            lines.append(f"  With sharing P={shared['period']}, least bound {shared['infimum']}. "
+                         f"Selected period agrees: {shared['matches_reference']}.")
+            if shared["within_bound"] is not None:
+                lines.append(f"  Next with sharing at J={data['jitter_bound']}: {shared['next_at_bound'] or 'none'}.")
+            lines.append(f"  At any feasible bound, next if event i's error repeats (in index order): "
+                         f"{shared['next_if_repeated']}.")
+    lines.append("  " + _repeat_finding(data["last_error"]))
+    return lines
+
+
+def _timing_lines(data: Mapping[str, Any]) -> list[str]:
+    lines = _arrival_lines(data.get("arrival_timing", {}))
+    if "lane8_untime" in data:
+        mask = data["lane8_untime"]
+        lines.append(f"  Mask {mask['slip_true']} = {mask['AFT']} XOR {mask['UN']}. "
+                     f"Wraps {mask['un_period_wraps']}.")
+    if "lane8_integer_ticks" in data:
+        ticks = data["lane8_integer_ticks"]
+        lines.append(f"  Lane errors {ticks['residuals']}. Periods {ticks['periods']}.")
+        lines.append(f"  Changed lanes (mask) {ticks['affected_mask']}. "
+                     f"Syndrome leader {ticks['syndrome_leader']} at horizon {ticks['horizon']}.")
+        lines.append(f"  Changed lanes when each lane sets the reference (masks) {ticks['pin_masks']}.")
+        lines.append(f"  Next scheduled ticks if signed errors persist {ticks['untime_next']}.")
+    epochs = data.get("lane8_integer_ticks", data.get("epoch_check"))
+    if epochs is not None:
+        if not epochs["replay_checked"]:
+            result = "unchecked (need both IDs)"
+        else:
+            result = "rejected" if epochs["replay_rejected"] else "increasing"
+        lines.append(f"  Epochs {epochs['last_epoch_id']} -> {epochs['epoch_id']}: {result}.")
+    audit = data.get("lane8_integer_ticks", data).get("mod10_audit")
+    if audit is not None:
+        lines.append(f"  Modulo 10, {len(audit['lanes'])} channels (index, input, residue, status, complement)")
+        for row in audit["lanes"]:
+            lines.append(f"    {row['lane']}, {row['input']}, {row['raw']}, {row['status']}, {row['complement']}")
+    if "lag_and_chiral_ring" in data:
+        lag = data["lag_and_chiral_ring"]
+        crossing, skew = lag["dynamic_crossing_trap"], lag["skew_gyrator_lag"]
+        lines.append(f"  Equal responses at t = {crossing['crossing_time_t_star']:.6g}. "
+                     f"Log slopes {crossing['log_derivative_rates']}.")
+        lines.append(f"  Matched lag slopes at (1,1) in opposite filter orders "
+                     f"{skew['slopes_at_matching_ones']}. Recovered omega {skew['omega_from_slopes']}.")
+    if "delayed_feedback" in data:
+        feedback = data["delayed_feedback"]
+        lines.append(f"  Delayed feedback at lag {feedback['delay_tau']}. "
+                     f"After {feedback['steps']} steps with resets: {feedback['flushed_final_error']}.")
+        values = ", ".join(map(str, feedback["naive_trace_preview"]))
+        lines.append(f"  Without resets, starting at step 0: {values}.")
+    return lines
+
 
 def _format_summary(cmd: Optional[str], data: Any) -> str:
     """Format a compact, human-readable terminal verdict for any CLI command (`--summary`)."""
@@ -705,19 +808,46 @@ def _format_summary(cmd: Optional[str], data: Any) -> str:
         return "\n".join(lines)
 
     if cmd == "timing-jitter":
-        for key in ("arrival_jitter_and_drift", "lane8_untime_lock", "delayed_feedback_not_flush", "lag_and_chiral_audit"):
-            sub_v = data.get(key)
-            if isinstance(sub_v, dict):
-                compact = {k: v for k, v in sub_v.items() if not isinstance(v, (dict, list)) or len(v) <= 6}
-                lines.append(f"  {key}: {compact}")
+        lines.extend(_timing_lines(data))
         return "\n".join(lines)
+
+    if cmd in ("reveal", "multitool"):
+        motion = data.get("unfolded_whole", data).get("motion_commutator_ledger", {})
+        lines.extend(_timing_lines(motion.get("timing_observations", {})))
+        if "timing_period_source" in motion:
+            clock = {k[len("timing_"):]: v for k, v in motion.items() if k.startswith("timing_")}
+            clock["mean_drift_per_step"] = motion["timing_mean_drift"]
+            clock["un_cycle_slip_indices"] = motion["timing_un_slips"]
+            lines.extend(_arrival_lines(clock))
+        steps = data.get("steps")
+        for step in steps if isinstance(steps, list) else [data]:
+            if isinstance(step, dict) and step.get("blade") == "timing":
+                if "detail" in step:
+                    report = step["detail"]["timing_jitter"]
+                else:
+                    report = dict(step.get("timing_observations", {}))
+                    for key, field in (("arrival_timing", "kept_primary"), ("lag_and_chiral_ring", "what_is_left"),
+                                       ("lane8_untime", "what_is_gone_becoming_not")):
+                        if step.get(field) is not None:
+                            report[key] = step[field]
+                lines.extend(_timing_lines(report))
+        if cmd == "multitool" and len(lines) > 1:
+            if data.get("blades_executed"):
+                lines.append(f"  Executed: {', '.join(data['blades_executed'])}")
+            if data.get("rounds_executed") is not None:
+                lines.append(f"  Rounds: {data['rounds_executed']}. Fixed point: {data['fixpoint_reached']}.")
+            if not steps or all(step.get("blade") in ("timing", "arena") for step in steps):
+                return "\n".join(lines)
 
     if cmd in ("cowork", "reveal"):
         if cmd == "cowork":
+            lines.extend(_timing_lines(data.get("timing_jitter", {})))
             lines.append(f"  mode         : {data.get('mode')}")
             lines.append(f"  handoffs     : {len(data.get('cowork_handoffs', []))} -> {data.get('cowork_handoffs')}")
             for k in data:
-                if k not in ("mode", "cowork_handoffs"):
+                if k == "timing_jitter":
+                    lines.append(f"  Timing results: {', '.join(data[k])}")
+                elif k not in ("mode", "cowork_handoffs"):
                     v = data[k]
                     if isinstance(v, dict):
                         brief = {sk: sv for sk, sv in v.items() if isinstance(sv, (bool, int, str)) and len(str(sv)) < 60}
@@ -1012,6 +1142,8 @@ def _print_welcome_guide() -> None:
         "Exact Residuals — keep exact remainders alongside every estimate (zero dependencies)\n"
         "\n"
         "Try one in 5 seconds:\n"
+        "  exact-residuals timing-jitter --ticks 0,100,300,400,565 --jitter-bound 50 --summary\n"
+        "      Can the last error repeat? Try again with --period 150.\n"
         "  exact-residuals solve \"2x + 4y = 1; 6y = 6\"                         # R/Q succeeds; Z blocked at mod 2\n"
         "  exact-residuals inspect \"[[0,1,3],[1,3,7],[0,2,7],[2,3,8],[1,2,4]]\"  # two possible repairs: edge 1 or 3\n"
         "  exact-residuals weights --demo                                       # bit-exact BF16 pack + SECDED healing\n"
@@ -1311,22 +1443,25 @@ def build_parser(*, show_all: bool = False) -> argparse.ArgumentParser:
 
     s_tj = _lsub("timing-jitter", "Arrival jitter, 8-lane bit/tick slips, carry wander, lag crossing & flush stabilization")
     s_tj.add_argument("--ticks", default=None, help="Comma-separated arrival timestamps or file path")
-    s_tj.add_argument("--period", default=None, help="Nominal clock period P (exact int/fraction; default infers mean dt)")
-    s_tj.add_argument("--jitter-bound", default=None, help="Symmetric arrival jitter bound J (checks |r_k| <= 2*J)")
+    s_tj.add_argument("--period", default=None, help="Positive period P. Default uses elapsed time per appointment if positive, else 1.")
+    s_tj.add_argument("--jitter-bound", default=None, help="Also show every possible period at this bound. The least bound is computed from the arrivals.")
+    s_tj.add_argument("--appointments", help="Increasing integer labels, one per timestamp. Default: 0,1,2,...")
+    s_tj.add_argument("--shared-errors", action="append", metavar="i,j,...",
+                      help="Require equal total error at these observation indices. Repeat for another group.")
     s_tj.add_argument("--work-counts", default=None, help="Optional comma-separated integer work counts d_k for carry wander")
     s_tj.add_argument("--arrivals8", type=lambda s: int(s, 0), default=None, help="8-lane byte mask (e.g. 0x0F)")
-    s_tj.add_argument("--expected8", type=lambda s: int(s, 0), default=0, help="Expected 8-lane byte mask (default 0)")
-    s_tj.add_argument("--periods8", default=None, help="Comma-separated 8 lane periods/wrap counts (e.g. 1,1,1,1,0,0,0,0)")
+    s_tj.add_argument("--expected8", type=lambda s: int(s, 0), help="Expected byte for --arrivals8 (default 0)")
+    s_tj.add_argument("--periods8", help="Eight comma-separated positive tick spacings (default 1) or signed mask wraps (default 0)")
     s_tj.add_argument("--arrivals8-ticks", default=None, help="Comma-separated 8 integer arrival ticks for AutoTimingWindow")
     s_tj.add_argument("--expected8-ticks", default=None, help="Comma-separated 8 expected integer ticks for AutoTimingWindow")
     s_tj.add_argument("--epoch-id", type=int, default=None, help="Current monotonic epoch ID for replay guard")
     s_tj.add_argument("--last-epoch-id", type=int, default=None, help="Previous epoch ID to guard against replay")
-    s_tj.add_argument("--mod10", default=None, help="Optional comma-separated mod-10 lane values or 'None' to check NULL != VOID")
+    s_tj.add_argument("--mod10", help="Show residues and complements. Use None for an unread channel, e.g. None,0,10,-1,2")
     s_tj.add_argument("--lag-and-chiral", action="store_true", help="Include continuous K_2/K_8 crossing, gyrator J, singular Schur & ring audit")
-    s_tj.add_argument("--section", type=int, default=0, help="[8,4,4] codeword section index 0..15")
-    s_tj.add_argument("--horizon", type=int, default=0, help="[8,4,4] XOR horizon pin 0..7")
-    s_tj.add_argument("--delay-tau", type=int, default=None, help="Optional delayed feedback lag tau >= 1 for NOT-flush control")
-    s_tj.add_argument("--initial-error", default="540", help="Initial controller error for NOT-flush stability trace")
+    s_tj.add_argument("--section", type=int, help="[8,4,4] codeword section index 0..15 (default 0)")
+    s_tj.add_argument("--horizon", type=int, help="[8,4,4] XOR horizon pin 0..7 (default 0)")
+    s_tj.add_argument("--delay-tau", type=int, default=None, help="Delay in steps. Zero uses the current error.")
+    s_tj.add_argument("--initial-error", help="Run the delayed controller from this error (default 540)")
     s_tj.add_argument("--json", action="store_true", default=True)
 
     s_cw = _lsub("cowork", "Closed-loop auto-routing pipeline bridging all PRCT subsystems")
@@ -1531,7 +1666,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             "--cleave-step", "--max-faults", "--m", "--b", "--h-shear",
             "--t-block", "--y-sheared", "--y-obs", "--f-circ", "--class-totals",
             "--turn-y", "--bounds", "--edge-bounds", "--noise", "--trusted", "--multipliers", "--defects",
-            "--ticks", "--period", "--jitter-bound", "--work-counts", "--arrivals8",
+            "--ticks", "--period", "--appointments", "--shared-errors", "--jitter-bound", "--work-counts", "--arrivals8",
             "--expected8", "--periods8", "--arrivals8-ticks", "--expected8-ticks",
             "--epoch-id", "--last-epoch-id", "--mod10",
             "--section", "--horizon", "--delay-tau",
@@ -1574,6 +1709,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     ctx_tok = _EMIT_MODE_CTX.set((want_summary, eff_cmd))
     try:
         return _dispatch_cli(parser, args, want_summary=want_summary)
+    except PRCTInputError as exc:
+        if args.cmd not in ("timing-jitter", "cowork", "reveal", "multitool"):
+            raise
+        parser.error(str(exc))
     finally:
         _EMIT_MODE_CTX.reset(ctx_tok)
 
@@ -1963,8 +2102,7 @@ def _dispatch_cli(parser: argparse.ArgumentParser, args: argparse.Namespace, *, 
 
     if args.cmd == "report":
         src_r: Any = args.input
-        if isinstance(src_r, str) and not Path(src_r).exists() and src_r.strip().startswith(("[", "{")):
-            src_r = json.loads(src_r)
+        # Let inspect read the original literals, just as it does for a file.
         if args.serve:
             serve_report_http(
                 out_path=args.out,
@@ -1998,7 +2136,7 @@ def _dispatch_cli(parser: argparse.ArgumentParser, args: argparse.Namespace, *, 
     if args.cmd == "analyze":
         src_an: Any = args.input
         if isinstance(src_an, str) and src_an.strip().startswith(("[", "{")):
-            src_an = json.loads(src_an)
+            src_an = _payload_json(src_an)
         elif isinstance(src_an, str) and "," in src_an and "\n" not in src_an:
             try:
                 src_an = _parse_num_list(src_an)
@@ -2285,27 +2423,36 @@ def _dispatch_cli(parser: argparse.ArgumentParser, args: argparse.Namespace, *, 
         return 0
 
     if args.cmd == "timing-jitter":
-        t_list = _parse_num_list(args.ticks) if args.ticks else None
-        per_v = permissive_rational(args.period) if args.period is not None else None
-        jb_v = permissive_rational(args.jitter_bound) if args.jitter_bound is not None else None
-        wc_list = [int(x.strip(), 0) for x in args.work_counts.split(",") if x.strip()] if args.work_counts else None
-        per8 = (
-            tuple(int(x.strip(), 0) for x in args.periods8.split(",") if x.strip())
-            if args.periods8
-            else (0, 0, 0, 0, 0, 0, 0, 0)
-        )
-        arr8_t = [int(x.strip(), 0) for x in args.arrivals8_ticks.split(",") if x.strip()] if args.arrivals8_ticks else None
-        exp8_t = [int(x.strip(), 0) for x in args.expected8_ticks.split(",") if x.strip()] if args.expected8_ticks else None
-        m10_c = (
-            [None if x.strip().lower() in ("none", "null", "na") else int(x.strip(), 0) for x in args.mod10.split(",")]
-            if args.mod10
-            else None
-        )
+        t_list = _parse_num_list(args.ticks, clock=True) if args.ticks is not None else None
+        per_v = _clock_quantity(args.period) if args.period is not None else None
+        jb_v = _clock_quantity(args.jitter_bound) if args.jitter_bound is not None else None
+        # Losing an empty position silently reassigns the following events.
+        def integers(spec: Optional[str]) -> Optional[list[int]]:
+            if spec is None:
+                return None
+            try:
+                return [int(x.strip(), 0) for x in spec.split(",")]
+            except ValueError as exc:
+                raise PRCTInputError("need a comma-separated list of integers with no gaps") from exc
+
+        wc_list = integers(args.work_counts)
+        per8 = integers(args.periods8)
+        arr8_t = integers(args.arrivals8_ticks)
+        exp8_t = integers(args.expected8_ticks)
+        m10_c = None
+        if args.mod10 is not None:
+            try:
+                m10_c = [None if x.strip().lower() in ("none", "null", "na") else int(x.strip(), 0)
+                         for x in args.mod10.split(",")]
+            except ValueError as exc:
+                raise PRCTInputError("--mod10 needs an integer or None at every position") from exc
         _emit(
             analyze_timing_and_jitter_differentials(
                 ticks=t_list,
                 period=per_v,
                 jitter_bound=jb_v,
+                appointments=integers(args.appointments),
+                shared_errors=[integers(group) for group in args.shared_errors or ()] or None,
                 work_counts=wc_list,
                 affected8=args.arrivals8,
                 expected8=args.expected8,
@@ -2318,7 +2465,7 @@ def _dispatch_cli(parser: argparse.ArgumentParser, args: argparse.Namespace, *, 
                 section=args.section,
                 horizon=args.horizon,
                 delay_tau=args.delay_tau,
-                initial_error=permissive_rational(args.initial_error),
+                initial_error=_clock_quantity(args.initial_error) if args.initial_error is not None else None,
                 include_lag_and_chiral=args.lag_and_chiral,
             )
         )
@@ -2346,8 +2493,8 @@ def _dispatch_cli(parser: argparse.ArgumentParser, args: argparse.Namespace, *, 
                 y_sheared=ys_sh,
                 x_nodes=xn,
                 rational_pq=rpq,
-                timing_period=permissive_rational(args.period) if args.period is not None else None,
-                jitter_bound=permissive_rational(args.jitter_bound) if args.jitter_bound is not None else None,
+                timing_period=_clock_quantity(args.period) if args.period is not None else None,
+                jitter_bound=_clock_quantity(args.jitter_bound) if args.jitter_bound is not None else None,
             )
         )
         return 0
@@ -2363,8 +2510,12 @@ def _dispatch_cli(parser: argparse.ArgumentParser, args: argparse.Namespace, *, 
             _emit(PRCTSwissMultitool.converge())
             return 0
         mt_payload: Any = args.input
-        if mt_payload and isinstance(mt_payload, str) and mt_payload.strip().startswith(("[", "{")):
-            mt_payload = json.loads(mt_payload)
+        # A selected timing operation parses its own literals before the
+        # shared carrier sees them, including when selected by alias.
+        if mt_payload and (args.reveal or args.synthesize or args.blade):
+            if mt_payload.strip().startswith(("[", "{")):
+                timing = bool(args.blade and PRCTSwissMultitool.resolve_blade_name(args.blade) == "timing")
+                mt_payload = _payload_json(mt_payload, timing=timing)
         if args.reveal:
             res_mt = PRCTSwissMultitool.reveal(mt_payload if mt_payload is not None else "x + 1/7*x = 19")
         elif args.synthesize:
@@ -2539,7 +2690,7 @@ def _dispatch_cli(parser: argparse.ArgumentParser, args: argparse.Namespace, *, 
     if args.cmd == "reveal":
         rev_payload: Any = args.input
         if rev_payload and isinstance(rev_payload, str) and rev_payload.strip().startswith(("[", "{")):
-            rev_payload = json.loads(rev_payload)
+            rev_payload = _payload_json(rev_payload)
         out_rev: dict[str, Any] = {}
         run_default_audits = (rev_payload is None) and not any((
             args.galois_audit, args.purify_contacts, args.horizon_decimation, args.harmonic_perspectives

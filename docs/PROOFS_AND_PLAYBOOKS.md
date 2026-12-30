@@ -166,11 +166,55 @@ Take labels `False` and integer `0`. A swap and two loops have the same labels a
 ### Theorem I.8 — Stationary Linear-Gaussian Lag Recovery & Non-Commuting Rank-1 Memory Updates
 **Statement.** For a stationary linear-Gaussian process $dX = A X\,dt + dW$ with covariance $C = \mathbb{E}[X(0)X(0)^T] \succ 0$, noise covariance $Q = -(AC + CA^T)$, and lag covariance $R(t) = e^{tA} C$:
 1. Static covariance $C$ alone is blind to antisymmetric circulation $J := \frac{1}{2}(AC - CA^T)$, whereas short-time lag derivative $S := R'(0^+) = AC$ recovers $J = \frac{1}{2}(S - S^T)$ and $A = (J - \frac{1}{2}Q) C^{-1}$ uniquely.
-2. Sequential rank-1 Woodbury/Schur memory updates $(C + u_1 u_1^T)^{-1}$ and $(C + u_2 u_2^T)^{-1}$ fail to commute in operator order whenever $u_1, u_2$ are not orthogonal in $C^{-1}$.
+2. Let $M=C+uu^T$, $N=C+vv^T$, $X=M^{-1}$ and $Y=N^{-1}$. Then $XCY=YCX$ exactly when $u,v$ are dependent or $u^TC^{-1}v=0$. For ordinary composition $XY=YX$ exactly when $M$ commutes with $uu^T-vv^T$. Adding both terms before inversion gives the same inverse in either order.
 
-**Proof.** Differentiating $R(t) = e^{tA} C$ at $t = 0^+$ yields $S = AC$. Decomposing $S$ into symmetric part $\frac{1}{2}(S + S^T) = \frac{1}{2}(AC + CA^T) = -\frac{1}{2}Q$ and skew part $\frac{1}{2}(S - S^T) = J$ gives $AC = J - \frac{1}{2}Q$, hence $A = (J - \frac{1}{2}Q)C^{-1}$. For any rotation $J = \omega \begin{pmatrix}0&-1\\1&0\end{pmatrix}$ with $C = I_2$ and $Q = 2 I_2$, $C$ is independent of $\omega$ while $S = -I_2 + J$ exposes $\omega$ directly. $\blacksquare$
+**Proof.** Differentiate $R(t)$ at $0^+$ to obtain $S=AC$. Its symmetric part is $-Q/2$ and its skew part is $J$, giving $A=(J-Q/2)C^{-1}$. Take $J=\omega\begin{pmatrix}0&1\\-1&0\end{pmatrix}$ with $Q=2I_2$. Every real $\omega$ gives the same $C=I_2$ while $S=-I_2+J$ exposes $\omega$ directly.
 
-*Failing twin:* Static covariance $C_* = I_2$ gives zero signal for $\omega \neq 0$. (*Verified:* `stationary_lyapunov_mutual_availability`, `audit_continuous_lag_and_chiral_jitter` — Suites `25, 46`.)
+**Which comparison detects order?** Put $a=C^{-1}u$, $b=C^{-1}v$. Direct multiplication gives $X=C^{-1}-aa^T/(1+u^Ta)$ and likewise for $Y$. The linear terms cancel in the difference
+
+$$XCY-YCX=\frac{(u^TC^{-1}v)(ab^T-ba^T)}{(1+u^Ta)(1+v^Tb)}.$$
+
+The second factor vanishes precisely for dependent vectors. Inverting the ordinary products instead tests $MN=NM$, equivalently $M(M-N)=(M-N)M$. The inserted covariance matters. Under an invertible change $(C,u,v)\mapsto(GCG^T,Gu,Gv)$ the first product becomes $G^{-T}(XCY)G^{-1}$. Ordinary multiplication inserts $G^{-1}G^{-T}$ between $X$ and $Y$ inside those outer factors.
+
+Use $u=(1,0)^T$ and send the second coordinate into the first. In the first three rows take the [Suite 25](../relative_perspectives/verify.py) covariance with rows $(3,1),(1,2)$. The last uses $I_2$. Each pair gives the two orders. In dimension two this entry decides equality because both differences are skew.
+
+| $v^T$ | $u^TC^{-1}v$ | $XY,\ YX$ | $XCY,\ YCX$ |
+|---|---:|---|---|
+| $(1,1)$ | $1/5$ | $-1/7,-11/56$ | $-5/28,-11/56$ |
+| $(-1,2)$ | $-4/5$ | $-2/161,-2/161$ | $5/161,13/161$ |
+| $(1,2)$ | $0$ | $-2/21,-6/35$ | $-1/7,-1/7$ |
+| $(0,1)$ | $0$ | $0,0$ | $0,0$ |
+
+For nonzero $u,v$ orthogonal in $C^{-1}$, ordinary commutation holds exactly when both are eigenvectors of $C$. Indeed if $M,N$ commute then $MN^{-1}$ is symmetric. It sends $u$ to $(1+u^Ta)u$ and $v$ to $v/(1+v^Tb)$. The eigenvalues straddle one, forcing ordinary orthogonality. So $uu^T$ and $vv^T$ commute, and $C$ commutes with their difference. It preserves the two lines of opposite eigenvalue. Conversely the eigenvector condition makes the assumed orthogonality ordinary, so all terms commute.
+
+#### Can the same probe recover the direction?
+
+For **every** vector $w$ and symmetric middle matrix $B$, transposition gives $w^TXBYw=w^TYBXw$. Try a directed lag instead. For $B=S$, the difference is exactly $2(Xw)^TJ(Yw)$. Reversing the lag too would hide the effect again. In two dimensions with $J\ne0$, a probe succeeds precisely when the two filtered vectors are independent. If every probe fails, $Y^{-1}X$ preserves every line, so it is scalar by testing a basis and its pairwise sums.
+
+For the last row set $J_{12}=\omega$, $A=-I_2+J$. Every unfiltered reading $w^TR(t)w=e^{-t}\cos(\omega t)\|w\|^2$ loses the sign. Use $w=(1,1)^T$. The two filters halve opposite coordinates. Subtracting the responses with $B=R(t)$ gives
+
+$$-\tfrac32 e^{-t}\sin(\omega t).$$
+
+Sampling at half-turns misses the entire difference. The slopes at zero are $-1-3\omega/4$ and $-1+3\omega/4$, or $-17/8$ and $1/8$ at $\omega=3/2$. With the common term known either slope gives the signed rate. Even if the decay changes to an unknown $\lambda>0$ with $Q=2\lambda I_2$, subtracting the two slopes at the same directed lag cancels the common term $-\lambda$. Their mean recovers it. Changing the decay between measurements would break that inference.
+
+**What could every matched comparison miss?** In four dimensions take $C=I$ and halve the first and second coordinates in the two filters. Any circulation confined to the last two coordinates escapes every such slope difference. Move the second filter to the third coordinate. The old invisible motion becomes detectable, while a different plane disappears. Together the two settings recover every skew entry.
+
+In dimension $d$, keep $C$ and the lag law fixed. For each setting with $X\ne Y$, collect $C^{-1}u,C^{-1}v$. Let their joint span have dimension $r$. Exactly $\binom{d-r}{2}$ independent skew changes escape **all** the matched slope differences. They are precisely the skew matrices annihilating the span. Equal filters give no restriction, even for nonzero updates.
+
+To see this, a skew change $K$ escapes just when $XKY-YKX=0$, since this difference is symmetric. Multiply on both sides by $Y^{-1}$ to get $HK=KH^T$ with $H=Y^{-1}X-I=(vv^T-uu^T)X$. This matrix is similar to the symmetric matrix $X^{1/2}(vv^T-uu^T)X^{1/2}$. Each nonzero eigenvalue is simple. Independent updates give one of each sign, unequal collinear updates give rank one. In a diagonalization $H=P\Lambda P^{-1}$, the skew matrix $P^{-1}KP^{-T}$ therefore has entries only within the zero block. Thus $HK=0$, equivalently $K$ kills the range of $H^T$. For unequal filters that range is $X\,\mathrm{span}(u,v)=C^{-1}\mathrm{span}(u,v)$ by the inverse formula above. The converse follows by substitution.
+
+Consequently $\lceil(d-1)/2\rceil$ freely chosen settings suffice and are necessary for an unrestricted skew part if every matched probe is available. Each adds at most two directions. Pair independent basis directions until at most one remains. This counts filter settings, not individual measurements. For a basis of the orthogonal complement returned as `skew_complement`, form $pq^T-qp^T$ from each distinct pair of basis vectors. This gives every missing direction without searching over rates.
+
+```python
+from exact_residuals import geometry
+
+C = [[3, 1], [1, 2]]
+for B in (None, C):
+    response = geometry.rank_one_order(C, [1, 0], [-1, 2], between=B)
+    print(response["directed_witness"], response["matched_witness"])
+```
+
+The [calculation](../relative_perspectives/geometry.py) returns both products. A directed witness gives zero-based output and input indices. For a matched witness it tests the diagonal of the difference and then each symmetric off-diagonal sum. These determine the whole quadratic form by expansion. Try `python3 -m exact_residuals timing-jitter --lag-and-chiral --summary` for the slopes. [Tests](../tests/test_clock.py) check the filters separately from lag recovery in Suites 25 and 46.
 
 ---
 
@@ -529,21 +573,199 @@ Consequently recovery survives $t$ wrong readings and $e$ known erasures exactly
 ---
 
 ### Theorem III.5 — Predecessor-Anchored Jitter, 8-Lane Slip Lock (`255/255`), Static-Tie Unblinding & Zero-Overshoot Delayed Control
-**Statement.**
-1. On event arrival timestamps $t_0, \dots, t_K$ with nominal period $P$ and bounded jitter $\lvert \varepsilon_k \rvert \le J$, predecessor deltas $\Delta t_k = t_k - t_{k-1}$ flag out-of-order swaps iff $\Delta t_k < 0$; step residuals $r_k = \Delta t_k - P = \varepsilon_k - \varepsilon_{k-1}$ stay inside $[-2J, +2J]$ with zero drift slope $(t_K - t_0 - KP)/K = 0$ and alternating sign flips $r_k r_{k-1} < 0$, strictly separate from full-turn slips $\Delta_k = \lfloor (t_k - t_0 + P/2)/P \rfloor - k$.
-2. Across variable work counts $d_k$, carry phase twists via $\Phi_m(d + e) = \Phi_m(d) + R^d \Phi_m(e)$; aligning counts to $m \mid d_k$ freezes $R^{d_k} = I$ (a `3.2x` jitter reduction in separate companion benchmarks not reproduced inside this repository), while scaling before floor obeys exact commutator $\lfloor bx/m \rfloor - b\lfloor x/m \rfloor = \lfloor b(x \bmod m)/m \rfloor$.
-3. In 8-lane synchronous `[8,4,4]` windows, splitting active slip mask $\Delta$ into chart-translated check `AFT` plus nullspace shift `UN` (`returned = AFT ^ UN`) locks **all `255/255` nonzero slip masks across all `128` `(section, horizon)` charts** with replay guard `epoch_id > last_epoch_id`.
-4. In a delayed feedback loop $u_t = e_t - g d_t$ (lag $\tau = 4$, gain $g = 17/25$), flushing the stale lag buffer to $\kappa e_t$ ($\kappa = 5/6$) whenever raw update flips polarity ($u_t e_t \le 0$) contracts error monotonically from `540` to `< 1/2` with **`0` overshoot**.
-5. Two relaxation systems ($K_2$ at rate `-2`, $K_8$ at rate `-8`) sharing identical static equilibrium ($E = 5/2$) and instantaneous crossing $t^* = \ln(16)/6$ separate cleanly via $\frac{d}{dt}\log k(t)$ and interior variance (`1/2` vs. `1/8`), while singular conditioning checks exact rational range compatibility $R_{\mathrm{range}} = v_A - C_{AA} C_{AA}^+ v_A = 0$ with zero synthetic ridge noise.
 
-**Proof.**
-1. $\lvert \varepsilon_k - \varepsilon_{k-1} \rvert \le \lvert \varepsilon_k \rvert + \lvert \varepsilon_{k-1} \rvert \le 2J$, while telescoping $\sum_{k=1}^K r_k = (t_K - t_0 - KP)$ cancels bounded $\varepsilon_k$ as $O(J/K) \to 0$.
-2. Write $x = qm + r$ ($0 \le r < m$): $\lfloor bx/m \rfloor = bq + \lfloor br/m \rfloor = b\lfloor x/m \rfloor + \lfloor b(x\bmod m)/m \rfloor$.
-3. Every $\Delta \in \mathbb{F}_2^8 \setminus \{0\}$ decomposes uniquely as $\Delta = \mathrm{AFT} \oplus \mathrm{UN}$ with $\mathrm{UN} \in \ker H_8$, so $\mathrm{AFT} \oplus \mathrm{UN} = \Delta$ across all `255` masks and all `128` chart shifts.
-4. Flushing whenever $u_t e_t \le 0$ replaces any sign-reversing lag term with $\kappa e_t$ ($0 < \kappa < 1$), ensuring $0 < e_{t+1}/e_t \le \kappa < 1$ at every crossing and eliminating overshoot identically.
-5. Differentiating $k_r(t) = \frac{1}{4} e^{-rt}$ gives $\frac{d}{dt}\log k_r(t) = -r \in \{-2, -8\}$; a linear system $C_{AA} w = v_A$ is consistent iff $v_A \in \mathrm{im}(C_{AA}) \iff v_A - C_{AA} C_{AA}^+ v_A = 0$. $\blacksquare$
+#### Can one clock explain every arrival?
 
-*Failing twin:* Check-only parity misses all `15/15` valid-word slips; un-flushed lag-4 feedback at $g = 17/25$ diverges past `540`. (*Verified:* `retime_8lane_untime_window`, `observe_8lane_integer_ticks`, `decompose_jitter_vs_drift_and_carry`, `stabilize_delayed_feedback_not_flush`, `audit_continuous_lag_and_chiral_jitter` — Suites `45, 46`.)
+Four arrivals at `0, 100, 300, 400` all read zero on a clock that wraps at 100. Count from the first arrival. **Two events lie one turn late and there is one change of turn offset.** Did an event go missing? The same record fits four consecutive events on a schedule starting at 50, with errors $-50,-50,50,50$. Could 565 come next?
+
+```sh
+python3 -m exact_residuals timing-jitter --ticks 0,100,300,400 --period 100 --jitter-bound 50 --summary
+```
+
+**Recover the turns.** For consecutive event numbers $0,\ldots,K$, $K\ge 1$, and period $P>0$, let $r_k=t_k-t_{k-1}-P$. Add these residuals from $S_0=0$. They telescope to $S_k=t_k-t_0-kP$. Rounding $S_k/P$ to the nearest integer, taking the larger at a tie, gives the signed offset
+
+$$\Delta_k=\lfloor S_k/P+1/2\rfloor.$$
+
+The [program](../relative_perspectives/geometry.py) reports `un_full_turn_slips` at every event, `un_cycle_slip_indices` where $\Delta_k\ne 0$, and `un_turn_changes` as pairs $(k,\Delta_k-\Delta_{k-1})$ at each change, including returns to zero. Here the offsets are $(0,0,1,1)$, the affected events are 2 and 3 and the only jump is $+1$ at 2. Floor division without rounding supplies `un_floor_quotient_shifts`. A negative gap flags a decrease in the supplied order. Sorting would erase that observation.
+
+**Keep the reference with the result.** Run the command without `--period`. The positive mean gap $400/3$ gives four zero offsets and forces zero mean residual. A nonpositive mean selects the fallback period 1. The [workbench](../relative_perspectives/workbench.py) takes the most frequent positive gap of a nonconstant, nondecreasing integer sequence of at least four samples, choosing the first encountered in a tie. It selects 100 here.
+
+**What forces cancellation?** In the [six-event example](../relative_perspectives/verify.py) at $P=100$ the times $0,105,196,304,397,500$ give residuals $5,-9,8,-7,3$. Every sign reverses and the sum is exactly zero. With $J=5$, every origin from 0 through 1 works. Both effects survive this freedom.
+
+Suppose $t_k=a+kP+\varepsilon_k$ with $|\varepsilon_k|\le J$. Then $r_k=\varepsilon_k-\varepsilon_{k-1}$. On **every** subrun of $h$ gaps, the sum is the difference of the endpoint errors and has magnitude at most $2J$. Thus the mean residual tends uniformly to zero over long runs at fixed $J$, and cancels exactly on any return to the same error. Conversely, if every subrun obeys the sum bound then every pair of cumulative errors differs by at most $2J$. That is enough to construct the schedule.
+
+Each event requires $a$ within $J$ of $t_0+S_k$. Intersecting all these intervals proves that the possible origins are precisely
+
+$$[t_0+\max S-J,\ t_0+\min S+J].$$
+
+Reversed limits rule out the entire schedule. The least bound is $(\max S-\min S)/2$, attained at the midpoint of the two extreme requirements. With a supplied bound, `first_jitter_conflict` identifies a conflicting pair at the earliest failing prefix. With no bound requested, the interval is `null` in JSON. An empty array means a supplied bound failed.
+
+**Can the next gap be longer?** Write $m=\min S$, $M=\max S$ for a feasible prefix. A new cumulative error must be within $2J$ of both extremes. This condition also suffices, since it keeps the whole range at most $2J$. Thus
+
+$$M-2J\le S_{K+1}\le m+2J.$$
+
+Add $t_0+(K+1)P$ for `next_arrival_interval`. These are all possible arrivals under this model. Intersect any further ordering or instrument constraints. At the full span $M-m=2J$, the next nonzero change from either extreme must point inward. The six-event record already spans 9 by event 2. At the least bound $9/2$ any nonzero step from that low point must be positive. At $J=5$ a further decrease of 1 is possible. At period 100, arrivals $0,101,202,303$ fit $a=J=3/2$ with three successive positive residuals.
+
+Return to $0,100,300,400$. With $P=100$ and $J=50$ the next gap must lie in $[0,100]$. An arrival at 565 rules out that schedule immediately. Add `--appointments 0,1,3,4` to the original command. The four observations now match $P=100$ and $a=0$ exactly. Neither interpretation proves a missing event.
+
+For strictly increasing integer labels $n_i$, the scheduled time is $a+n_iP$. Subtract $(n_i-n_{i-1})P$ from each observed gap and use $t_0-n_0P$ as the anchor in the origin formula. The mean period uses $n_K-n_0$ appointments elapsed. Observation indices still run from zero. A prediction concerns appointment $n_K+1$.
+
+#### What can the arrivals tell us before we choose a period?
+
+Start with the four arrivals and consecutive appointment numbers. The gaps 100 and 200 both have to lie within $2J$ of the same $P$. Hence $4J\ge100$. At $J=25$ they force $P=150$ and the errors at the first three events must be $25,-25,25$. This fixes $a=-25$. The fourth error is $-25$, so the bound is attained. The next arrival lies in $[550,600]$. The program gives this calculation in `free_clock`, alongside any comparison with a chosen period.
+
+What did the numbering supply? With appointments $0,1,3,4$ the least bound falls to zero. If any increasing integer labels are allowed, a finite strictly increasing record of rational times always admits zero error. Clear denominators and divide every gap by their greatest common divisor to get the appointment gaps. Every further integer subdivision still works. Neither the finest clock nor the number of intervening appointments is determined that way.
+
+**Which errors can be the same?** Give events 0 and 1 a common total error. That forces $P=100$ and raises the least bound to 50. Give 1 and 2 a common error as well. The second requirement forces 200. No allowance reconciles them. One common *component* of error would cancel from the differences while leaving other contributions free.
+
+```python
+from relative_perspectives.geometry import clock_from_contacts
+
+t = [0, 100, 300, 400]
+print(clock_from_contacts(t)["infimum"])                                  # 25
+print(clock_from_contacts(t, [0, 1, 3, 4])["infimum"])                    # 0
+print(clock_from_contacts(t, shared_errors=[(0, 1), (1, 2)])["requirements"])    # periods 100 and 200
+```
+
+**Can 565 repeat an earlier error?** If event $k$ repeats the error of $i$, subtraction gives $P=(t_k-t_i)/(n_k-n_i)$. Conversely, at this slope the errors agree for every origin. Keep each positive slope that survives the bounds from *all* arrivals. Equal slopes can occur together. Different ones are alternatives.
+
+```sh
+python3 -m exact_residuals timing-jitter --ticks 0,100,300,400,565 --jitter-bound 50 --summary
+python3 -m exact_residuals timing-jitter --ticks 0,100,300,400 --jitter-bound 50 --shared-errors 0,1 --summary
+```
+
+At 565 the possible repeats of events 0 through 3 require periods $565/4,155,265/2,165$, respectively. Half the spread of $t_i-n_iP$ over all five events at each period gives the least allowances $235/8,65/2,135/4,95/2$. So at 50 **any one error can recur, but no two can recur together**. The last error can also be new. A whole interval of periods cannot be covered by finitely many slopes.
+
+Try the first command with `--period 150`. No earlier error matches. Reduce the allowance to 25 and leave the period free. The observations themselves now force 150, and again no error matches. The first repeat becomes possible at $235/8$. At that bound, using the endpoint mean $565/4$ as the reference makes the first and last errors equal by construction. Requiring equal errors at events 1 and 4 instead needs at least $65/2$. The `last_error` result gives the groups that can repeat together, whether a new error is possible, or `null` if no clock meets the request.
+
+The second command asks **before** 565 arrives. Requiring the first two errors to agree sets $P=100$. A free next error permits $[400,500]$ at this bound. Repeating error $i$ predicts $t_i+(n_{\rm next}-n_i)P$, giving 400, 400, 500, 500 in event order. Raising the bound widens the interval and leaves those predictions fixed.
+
+Use `--shared-errors` again for another group. In a JSON request use `"shared_errors":[[0,1],[1,2]]`. The report keeps the unrestricted `schedule_family` beside the additional `shared_clock` requirements. In `inspect --strict` a supplied period must work. A failing endpoint mean still permits another period when none was required. A calculation can finish and establish incompatibility.
+
+**How is the least bound certified?** Plot $(n_i,t_i)$. Subtracting an affine schedule preserves the vertical distance of any point from a chord spanning its appointment. Since the interpolated error on the chord is between the endpoint errors, this distance is at most $2J$.
+
+Take the lower and upper boundaries of the convex hull. Their greatest vertical separation occurs at a vertex because each boundary is piecewise linear. At a positive maximum, one boundary has a vertex strictly inside the appointment range of an edge on the other. Take that edge's slope. After subtracting it, the edge is horizontal and the opposite vertex is locally extreme, hence globally extreme by convexity or concavity. The width is exactly the separation. Half the width therefore suffices, with origin midway between the extremes. Any other slope enlarges the difference from the vertex to one end of the edge. For collinear points the endpoint slope gives width zero.
+
+The program scans each hull edge against the intervening observations. Each contact enters and leaves each hull at most once. It checks the resulting slope independently by finding a high error before a low one and a low before a high. These pairs forbid an improvement by any increase or decrease respectively. At zero width every event belongs to both sets.
+
+Only **positive** periods are admitted. Width is convex in the slope, being the maximum of the affine differences between ordered pairs. If its unrestricted minimum is at a nonpositive slope, the infimum of the required error bound over positive slopes is half the width at zero. A high before a low there proves strict increase above that limit. For example, $5,4,2,1$ permit every bound above 2 and exclude 2 itself. The reported period and origin are then absent. A contradiction among shared errors leaves even the infimum absent.
+
+#### Which periods remain possible?
+
+Try $P=4$, $J=1/2$. The records $(0,5,8,13,16)$ and $(0,5,10,13,16)$ have the same gap counts, both pass every adjacent bound and both end with zero displacement. Their cumulative errors are $(0,1,0,1,0)$ and $(0,1,2,1,0)$. The first permits exactly $a=1/2$. In the second, events 0 and 2 conflict. Even freeing the period cannot help. Comparing every lower limit with every upper limit gives exactly
+
+$$L=\max_{i<j}\frac{t_j-t_i-2J}{n_j-n_i}\ \le P\le\ \min_{i<j}\frac{t_j-t_i+2J}{n_j-n_i}=U,\qquad P>0.$$
+
+Events 0 and 2 require $P\ge9/2$ while events 2 and 4 require $P\le7/2$. With a supplied bound, `schedule_family` gives the decisive pairs and the first prefix that rules out every positive period. Test the claim by changing the middle time and leaving the gap counts intact.
+
+At a later appointment $N$, the least possible time for fixed feasible $P$ is $\max_i(t_i+(N-n_i)P)-2J$. The greatest is $\min_i(t_i+(N-n_i)P)+2J$. Both increase strictly with $P$. Thus take the first at $\max(0,L)$ and the second at $U$. When the lower period limit is zero, both lower endpoints are open. All intermediate times occur because linear interpolation between feasible schedules and their errors preserves the constraints.
+
+At $J=50$ our four arrivals allow periods $[100,500/3]$. With that freedom the next arrival can be anywhere in $[400,2000/3]$, **including 565**. Append $565,730,895$. Even at the least bound 25 all seven errors $25,-25,25,-25,-10,5,20$ fit the schedule with period 150. The alternating extremes force the signs of the first three residuals. Meanwhile the most frequent gap changes from 100 to 165. The workbench revises its offset at 400 from $+1$ to $-1$. Which reference remained fixed?
+
+**Can two possible arrivals follow together?** At $J=50$ try 430 at appointment 4 and 646 at appointment 5. Each alone allows $P=115$ with the original four. The first requires origin 20. The second permits origins 21 through 35. Try each line before reading the joint answer.
+
+```sh
+python3 -m exact_residuals timing-jitter --ticks 0,100,300,400,430 --period 115 --jitter-bound 50 --summary
+python3 -m exact_residuals timing-jitter --ticks 0,100,300,400,646 --appointments 0,1,2,3,5 --period 115 --jitter-bound 50 --summary
+python3 -m exact_residuals timing-jitter --ticks 0,100,300,400,430,646 --period 115 --jitter-bound 50 --summary
+```
+
+Together they require $P\ge116$ from appointments 4 and 5, yet $P\le115$ from 2 and 4. Move 646 back to 645. Exactly one clock survives.
+
+The boundary is sharp even when **both** future times move. Substitute $430+r,645+s$, with $|r|,|s|\le1$. The same pairs require
+
+$$115+s-r\le P\le115+r/2.$$
+
+These bounds suffice. For $113\le P\le116$, the smallest $t_i-iP$ is at 4 and the largest at 2 or 5, by substitution. Their spread is at most 100 precisely under the displayed inequalities. Hence a schedule exists exactly when $2s\le3r$. With $r=0$ even $s=10^{-120}$ breaks the last tie. Moving both by that amount restores a whole interval. Rounding before testing can miss both changes.
+
+**Which change would the contrast miss?** The chord from event 2 to 5 places event 4 two thirds of the way across. Thus
+
+$$t_2-3t_4+2t_5=300-3r+2s\le6J.$$
+
+Equality forces errors $+J,-J,+J$ at 2, 4 and 5. Solving gives $P=115+s/3$, $a=20+r/2-s$ and $J=50+(2s-3r)/6$. The other errors are $-20-r/2+s,-35-r/2+2s/3,35-r/2$. They stay strictly inside the limits throughout the stated range, so this is the least bound. A contribution shared by all three extreme contacts has coefficient $1-3+2=0$. If that is the entire error, no period works.
+
+Try $(r,s)=(0,0)$ and $(2/3,1)$. The contrast, its three witnesses and the least bound 50 all agree. The possible next arrivals at that bound move from $[660,760]$ to $[1984/3,2284/3]$. **Can 661 come next?**
+
+```sh
+python3 -m exact_residuals timing-jitter --ticks 0,100,300,400,430,645,661 --jitter-bound 50 --summary
+python3 -m exact_residuals timing-jitter --ticks 0,100,300,400,1292/3,646,661 --jitter-bound 50 --summary
+```
+
+Both runs reject the endpoint mean $661/6$. Even the signed offsets agree there. Read on to the bounds over **all** periods. The first still allows 115. The error at 661 must be $661-(20+6\cdot115)=-49$, distinct from every earlier error. An empty `last_error_matches` proves this. In the second, the last two gaps require $P\ge346/3$ and $P\le115$. No period works, so there is no such list. Its least allowance has risen to $601/12$, forced by the middle of the last three arrivals sitting $601/6$ above their chord.
+
+**Can we keep only today's best period?** Try minimizing the number of distinct offsets $t_i-iP$ instead. A coincidence requires a pair slope. Checking those slopes on $0,100,300,400,430,645$ gives four offsets at both 100 and 150. Append 745, 860 and 975 successively. The minima are four at 100, five at 100 and 115, then five at 115 alone. All three new observations reuse event 3's offset at 115.
+
+In fact, let any $P>0$ have $m$ different offsets. If future contacts are unrestricted, append $m+1$ consecutive appointments at that period using the largest existing offset. They occur strictly after the last arrival. At any other period $Q$, their offsets form a progression of nonzero step $P-Q$. That alone requires at least $m+1$ values. **Every positive period can become the unique winner.** Keeping the numbered observations permits reconsideration without maintaining a list of candidate clocks.
+
+**How can a single pass check all pairs at a given bound?** Keep the greatest lower bound so far. A new point tightens it exactly when $t_j-2J-n_j L$ exceeds the least earlier $t_i-n_i L$. Only the lower convex hull of the earlier points $(n_i,t_i)$ can lower this minimum. A point on or above a chord has value at least the lesser of the two endpoints for every trial slope.
+
+Start the hull with the first point. The second supplies the initial bound. In increasing appointment order the hull slopes increase. When a new point tightens the bound, take the slope from the current minimizing vertex to $(n_j,t_j-2J)$. If it exceeds the next hull slope, the next vertex gives a strictly larger requirement by the weighted average of the two segment slopes. Advance until no increase is possible. A passed vertex can never regain the minimum at a larger bound. Insert $(n_j,t_j)$ at its actual height, removing interior vertices on or above the new chord. If this latest point already minimizes at the new bound, it dominates all predecessors at every larger slope. Keep the earlier witness for a tie in a bound already attained.
+
+Negate the times for the upper bound and reverse the sign of the result. Each point enters and leaves each hull at most once. The number of exact arithmetic operations grows at most linearly with the number of arrivals. The [tests](../tests/test_clock.py) independently enumerate every pair, including ties, signed times, nonconsecutive appointments and the first failed prefix.
+
+**What a tie can hide.** Keep $0,100,t,300$ and $P=100$. Choosing $t=200,150,250,140$ gives offsets $0,0,+1,-1$ respectively at event 2. All four records return to zero at event 3. Only the first is uniform. At the two half turns the least jitter bound is 25 in both cases, but the optimal origins are $-25$ and $+25$. At $t=250$ even the slightest decrease removes the positive offset. Supply the original decimal text or an exact fraction when those digits matter. No parser can recover digits lost before input.
+
+For freely varying errors within the bound, the first-arrival comparison uses $\varepsilon_i-\varepsilon_0$, whose full range for $i>0$ is $[-2J,2J]$. A positive offset first becomes possible at $J=P/4$ and a negative one only above it. Throughout $P/4\le J<P/2$, every event is uniquely nearest its assigned appointment on the actual schedule, yet the first-arrival comparison can show a turn offset. The reference has its own error.
+
+#### Which additional evidence does each timing comparison use?
+
+**Work counts.** Put $\Phi_m(d)_h=\lfloor(d+h)/m\rfloor$ for $0\le h<m$ and integral $d,h,m$ with $m>0$. Divide $d+h$ first and add $e$ to its remainder. This gives $\Phi_m(d+e)_h=\Phi_m(d)_h+\Phi_m(e)_{(h+d)\bmod m}$. Counts divisible by $m$ leave the index fixed. Equal residues give the same shift. Writing $d=qm+r$ shows that $r$ entries equal $q+1$ and the rest equal $q$. The entries sum to $d$ and each is monotone, so $\|\Phi_m(d)-\Phi_m(e)\|_1=|d-e|$. This checks the size of each jump independently. The size alone forgets the affected phases. A separate companion benchmark reported a factor of 3.2 for jitter reduction. The identity alone supplies no performance factor. For integer $b,x$ write $x=qm+r$, $0\le r<m$. Then $\lfloor bx/m\rfloor-b\lfloor x/m\rfloor=\lfloor br/m\rfloor$.
+
+#### What moves when the reference changes?
+
+For observations $S_i$ and references $M_i$ in common additive coordinates, let $Z_i=S_i-M_i$. Relative to contact $a$ the display is $Z_i-Z_a$. Moving the reference to $b$ subtracts the same signed difference from every entry,
+
+$$Z_b-Z_a=(S_b-S_a)-(M_b-M_a).$$
+
+This difference adds along successive changes of reference. No period is needed. Self-comparison always gives zero. Keeping $Z_a$ as well restores the original offsets. If a clock wraps, retain the turns with the phase to apply this identity to the full displacement.
+
+#### Which four lanes settle the tie?
+
+Eight clocks report signed errors relative to their expected ticks. Write a 1 in bit $i$ of a mask when lane $i$ has a nonzero error. Suppose the local check reports only the parity $p$ of the number of changes and the bitwise XOR $m$ of their addresses, numbered 0 through 7. Its syndrome is $2m+p$.
+
+Suppose the syndrome is zero. You also observe that lanes 0, 1, 2 and 3 are quiet. Could anything have changed? Try observing lane 4 **instead of** lane 3. A missing flag is `None`.
+
+```python
+from relative_perspectives.geometry import lane_masks
+
+print(lane_masks(0, [0, 0, 0, 0, None, None, None, None]))  # (0, 240)
+print(lane_masks(0, [0, 0, 0, None, 0, None, None, None]))  # (0,)
+print(lane_masks(0, [0, 0, 0, 1, None, None, None, None]))  # ()
+```
+
+The first record permits a change on all of 4, 5, 6, 7 together. The second rules it out. The third contradicts the syndrome. Two possible masks with the same syndrome differ by a set of even size with zero address XOR. A nonempty difference needs at least four places. Any three addresses $i,j,k$ complete a unique such quartet with $i$ XOR $j$ XOR $k$. Thus four observed flags suffice exactly when the unobserved four have nonzero XOR. The eight addresses together have XOR zero, so the same test works on the observed four. Of the 70 choices, $56/4=14$ quartets fail, counting each by its four triples. Fewer flags cannot distinguish the 16 masks per syndrome. Each syndrome has one representative as described below, and the differences from it are the empty set, the fourteen quartets and the full set. Six changes cannot have zero XOR since the remaining pair would too.
+
+**What if a report fails?** Keep the syndrome trustworthy. With five to eight fixed flags, any missing set has at most three places and extends to such a quartet. The least disagreement visible on the chosen flags is therefore four minus the number omitted. To survive a known loss, an unknown wrong flag, or both, the least disagreement must be at least 2, 3 or 4 respectively. A loss can hide one difference and rival corrections can account for two more. Conversely, if that many differences can be hidden, erase one when allowed and split the remaining disagreements between the rivals. So the respective minima are six, seven and eight flags. Errors shared across checks require their own comparison.
+
+**Which updates succeed?** The program chooses a mask of smallest weight, called the leader. Odd parity selects lane $m$. Even parity selects no lane when $m=0$, otherwise the pair $h$ and $h$ XOR $m$, where $h$ is the chosen horizon. This is exactly what translating addresses by XOR with $h$, selecting at zero and translating back gives. Translation changes the moment by $h$ only for odd weight.
+
+Apply the signed errors only at the leader’s lanes and add the positive tick periods. This succeeds precisely when every changed lane was selected, hence when the minimum-weight leader was the actual mask. At each horizon it handles eight singletons and seven pairs among 255 nonempty masks. A particular pair succeeds at either of its own horizons. All 15 nonempty zero-syndrome masks look quiet at every horizon.
+
+In `retime_8lane_untime_window`, XOR the leader with the chosen zero-syndrome codeword to obtain `AFT`. The difference `UN` between this and the actual mask also has zero syndrome. Their XOR recovers the mask in all $16\cdot8$ charts. For next ticks the signed errors already supply the mask. Flags alone cannot say how far a clock moved. The mask operation allows zero wrap counts. Tick spacings must be positive and default to one when omitted.
+
+**Would every reference together recover the signed updates?** Take expected ticks 10 through 17, spacings 1 through 8 and errors $(0,0,0,0,1,1,-1,-1)$. Negate every error. Both assignments have mask 240 and syndrome zero. Each entry of `pin_masks` marks exactly the lanes whose errors differ from that lane's error. Both lists are $(240,240,240,240,207,207,63,63)$. They determine the partition into equal errors. Changing the codeword section or horizon preserves that ambiguity.
+
+Even the multiset of errors leaves the two pairs exchangeable. One signed reading on lanes 4 through 7 resolves the choice. More generally, with the multiset known, $b$ groups of the same size admit $b!$ assignments of the corresponding values. Reading one member of each of $b-1$ groups suffices and leaving two groups unread permits an exchange. Apply this separately at each group size.
+
+The two scheduled updates are $(11,13,15,17,20,22,22,24)$ and $(11,13,15,17,18,20,24,26)$. In the program `true_next` means the schedule that retains each signed error. If the main reference advances by $P_i$, the next observation is $S_i+P_i+(Z'_i-Z_i)$. It agrees with that schedule exactly when the error persists. A common change keeps every relative difference intact while shifting every arrival.
+
+**Can those ticks be used again?** Even perfect arithmetic can reproduce an old update. With both epoch IDs, `replay_rejected` flags a nonincreasing ID. With either ID absent it returns `None`. Try `python3 -m exact_residuals timing-jitter --mod10 None,0,10,-1,2 --epoch-id 3 --summary`. The epoch check remains open. A missing channel (`NULL`), the integers 0 and 10 (both at residue zero, `VOID`), residue 9 and an active residue with complement 7 retain their positions. Add `--last-epoch-id 3`. The replay verdict changes while every channel remains fixed.
+
+#### When do matching values lead to different motions?
+
+**Can a successful reset hide the wrong delay?** At step $t$ try $u=e_t-gd$, with $d$ the error $\tau$ steps earlier. Start with constant history 540. Without resets at lag four the first **five** trials use the initial error, since the fifth reads step zero. With $g=17/25$ the third and fifth updates reach $-2808/5$ and $-1296$. At lag three the fifth reads $e_1$ and gives $-130788/125$ instead.
+
+When $e_t\ne0$ and $ue_t\le0$, replace the proposal by $\kappa e_t$ and start a new constant history there. Otherwise accept $u$. With $\kappa=5/6$ and **any** positive integer lag, starting at $x>0$ gives $8x/25$, then a trial of $-9x/25$, so the reset leaves $4x/15$. After 24 steps both lags give $540(4/15)^{12}<1/2$. The controlled trace alone can never tell them apart. To reproduce a buffer of four slots that includes the current error, use lag three.
+
+**Can we find the lag with the reset rule still active?** Try five updates at gain $1/6$. Lag three gives 105 and lag four gives 90. More generally, for $N$ updates choose $0<g<1/N$ and start at $x>0$. Each update subtracts at most $gx$, so no reset intervenes. Up to step $\tau+1$ the error is $x(1-tg)$. At step $\tau+2$ it first exceeds that line by $g^2x$, because the delayed value is now $(1-g)x$. This first departure identifies the lag. If all $N$ updates stay on the line, exactly the lags $\tau\ge N-1$ remain possible. Even perfectly measured values cannot separate them yet.
+
+For $g>0$ and $0<\kappa<1$ the magnitude contracts by a factor at most $\max(1-g,\kappa)$ even at lag zero. Indeed the retained values start equal. Inductively the delayed value has the current sign and at least the current magnitude. A proposal retaining the sign therefore has magnitude at most $(1-g)|e_t|$. The reset covers every other case. Zero stays zero. From a nonzero start, zero gain holds the error and negative gain increases its magnitude at every step.
+
+**Equal static responses.** For symmetric blocks with entries $(A,C,D)=(3,-1,2)$ and $(9/2,-4,8)$, both $A-C^2/D=5/2$ and $-C/D=1/2$ agree. Under unit mobility, solving $\dot y=-Dy-Cx$ and substituting in $-Cy$ gives the initial term $-Ce^{-Dt}y(0)$ and convolution kernel $C^2e^{-Dt}$. The kernels $e^{-2t}$ and $16e^{-8t}$ meet at $\log(16)/6$. Their logarithmic derivatives still differ, as do the conditional variances $1/D$ in the Gaussian precision model. The program evaluates the crossing in floating point.
+
+At a singular covariance block $B$ the condition $v-BB^+v=0$ asks if $v$ belongs to the range. For the two-by-two matrix of ones, orthogonal projection replaces both entries by their mean. Inputs $(3,3)$ and $(3,4)$ give residuals $(0,0)$ and $(-1/2,1/2)$. Copying the first entry makes the same accept or reject decision but returns the wrong residual in the second case.
+
+[Suites 45 and 46](../relative_perspectives/verify.py) exercise the control and timing calculations. [The clock tests](../tests/test_clock.py) follow the signed turns into the reports and check the exact origin limits independently.
 
 ---
 
@@ -622,7 +844,7 @@ In the four-camera example, two simultaneous faults exceed the single-fault guar
 1. **Overlapping Gluing & Loop Flip:** Consistent local flat views satisfy $\tau_{\gamma\beta} \circ \tau_{\beta\alpha} = \tau_{\gamma\alpha}$ on triple overlaps; handoff sign products $\prod \mathrm{sgn}\det J_{\beta\alpha} = \pm 1$ detect one-sided twists.
 2. **Flat-View Stretch Tensor ($M = g^{-1} J^T J$):** Relative stretch $M$ separates size ($\det M$), shape defect ($M - \frac{\mathrm{tr}\, M}{d} I_d$), and distance defect ($M - I_d$); keeping both shape and size forces $M = I_d$ (already flat).
 3. **Three Complementary Views of $S^2(\mathbb{Q})$:** Opposite-pole stereographic views $(x,y,z) = (\frac{2u}{1+r^2}, \frac{2v}{1+r^2}, \frac{r^2-1}{1+r^2})$ glued by inversion $(u/r^2, v/r^2)$ with $\lambda^2 = 4/(1+r^2)^2$; central straight-path view $(x/z, y/z)$ tearing at $z = 0$; equal-area wrapping ($\det M = 1$).
-4. **Seam Shortcuts vs. Hidden Full Turns:** Wrapping seam steps into $(-P/2, P/2]$ minimizes periodic displacement; dually, $H(u) = 6u^5 - 15u^4 + 10u^3$ ($H(0)=0, H(1)=1, H'=H''=0$ at $\{0,1\}$) inserts $k \in \mathbb{Z}$ full turns invisibly to sampled endpoint positions, speeds, and accelerations.
+4. **Which turns can the endpoints hide?** For period $P>0$ the [clock](#can-one-clock-explain-every-arrival) takes the nearest turn, rounding ties up. This leaves a shortest displacement in $[-P/2,P/2)$. Adding $kH(u)$ turns to a trajectory, with $k$ integral and $H(u)=6u^5-15u^4+10u^3$, preserves the wrapped endpoints, their velocities and their accelerations.
 5. **Corner-Gap Balance & Dual Swap:** Measuring full circle as `1` turn, $\sum_v (1 - \sigma_v) = \chi = V - E + F$, conserved identically under face-vertex swap $(V^*, E^*, F^*) = (F, E, V)$.
 6. **Sightline Crossing & Blind Ring:** Two sightlines fix a point iff $\det[d_0, d_1] \neq 0$; three-landmark angle sightings fail strictly on the circumcircle $\det[x_i^2 + y_i^2, x_i, y_i, 1] = 0$.
 7. **Shifting Weighted Anchor Kernel:** For moving weights ($\sum w_i = 1, \sum \dot{w}_i = 0$), $\dot{b} = \sum w_i v_i + \sum \dot{w}_i(x_i - b)$ leaves an exact rational $(2N - 2 - 2d)$-dimensional family of unresolved weight histories invisible to $(b, \dot{b})$ alone.
@@ -633,7 +855,9 @@ In the four-camera example, two simultaneous faults exceed the single-fault guar
 1. On $U_\alpha \cap U_\beta \cap U_\gamma$, $\tau_{\gamma\beta}(\tau_{\beta\alpha}(p)) = (\varphi_\gamma \circ \varphi_\beta^{-1})(\varphi_\beta \circ \varphi_\alpha^{-1}(p)) = \varphi_\gamma(\varphi_\alpha^{-1}(p)) = \tau_{\gamma\alpha}(p)$; multiplying Jacobians around a closed chart loop multiplies $\mathrm{sgn}\det J_{\beta\alpha} \in \{\pm 1\}$.
 2. If $M = \lambda I_d$ (zero shape defect) and $\det M = \lambda^d = 1$ (zero size defect) on positive-definite $M$, then $\lambda > 0$ forces $\lambda = 1$, hence $M = I_d$.
 3. Direct squaring verifies $(2u)^2 + (2v)^2 + (r^2 - 1)^2 = (1 + r^2)^2$ ($r^2 = u^2 + v^2$), and replacing $(u, v)$ by $(u/r^2, v/r^2)$ negates $z$ while fixing $(x, y)$.
-4. Differentiating $H(u) = 6u^5 - 15u^4 + 10u^3$ gives $H'(u) = 30u^2(1-u)^2$ and $H''(u) = 60u(1-u)(1-2u)$, both vanishing at $u \in \{0, 1\}$, so $k \cdot H(u)$ adds $k$ full turns with zero change to endpoint values, velocities, or accelerations.
+4. Subtracting $P\lfloor x/P+1/2\rfloor$ leaves a remainder of magnitude at most $P/2$. A whole turn cannot shorten it. At $P=360$, steps $-180$ and $180$ both leave $-180$, with turn counts 0 and 1. Choosing the other tied representative would shift each count down by one. For the added motion, $H(0)=0$, $H(1)=1$ and both $H'(u)=30u^2(1-u)^2$ and $H''(u)=60u(1-u)(1-2u)$ vanish at both endpoints.
+
+   <a id="interior-phases"></a> **What does a look inside recover?** Compare with the same known reference in turns. At $u=1/2$ the added phase reveals parity, since $H(1/2)=1/2$. At $1/3$ it gives $17k/81$ modulo one. Together they determine $k$ modulo 162. In general each reduced denominator of $H(u)$ must divide the difference between rival turn counts, and their least common multiple suffices for every rational sample in a finite list. Adding the reflected sample at $2/3$ gains nothing since $H(1-u)=1-H(u)$. The signed velocity difference at the midpoint, measured per unit $u$, gives $15k/8$ and recovers $k$ exactly. A change of clock requires its rate too.
 5. Each $k$-gon face contributes $(k - 2)/2$ full turns of interior angles; summing across all $F$ faces using $\sum k_f = 2E$ gives $\sum_v \sigma_v = E - F$, hence $\sum_v(1 - \sigma_v) = V - E + F = \chi$, unchanged by $(V, E, F) \mapsto (F, E, V)$.
 6. Four planar points $(x_i, y_i)$ satisfy a nontrivial circle/line equation $a(x^2 + y^2) + bx + cy + d = 0$ iff the $4 \times 4$ matrix $[x_i^2 + y_i^2,\, x_i,\, y_i,\, 1]$ is singular ($\det = 0$).
 7. Imposing $\sum w_i = 1, \sum \dot{w}_i = 0, \sum w_i x_i = b \in \mathbb{Q}^d, \sum (w_i v_i + \dot{w}_i x_i) = \dot{b} \in \mathbb{Q}^d$ imposes $2 + 2d$ linear equations on $2N$ rational unknowns $(w, \dot{w})$, leaving exact kernel dimension $2N - 2 - 2d$ whenever rows have full rank (`4` at $N = 5, d = 2$).
@@ -1044,7 +1268,7 @@ flowchart TD
 | `8` | `series` | III | Zero-sum $S_n$ centering, confluent jets, Schur & poles | Weights $1 + E_i/\bar{E}$, orthogonal $r_{\mathrm{ret}}$, exact poles |
 | `9` | `mesh` | III | Rational Hodge–Helmholtz, cographic faults & edge bounds | Node potentials $\phi$, `0`-smear fault bonds, bound guard |
 | `10` | `tomography` | I/III | Float-free $\mathbb{Q}[z]$ base shear & Dirichlet carry kernel | $O(m)$ sheared inverse, $\mathrm{tr}(T_+^{-1}) = 1$ |
-| `11` | `timing` | III | Arrival jitter, 8-lane slip lock, static ties & lag flush | `255/255` slip lock, `0`-overshoot delayed contraction |
+| `11` | `timing` | III | [Which clocks fit?](#which-periods-remain-possible) · [Which direction?](#can-the-same-probe-recover-the-direction) | Periods, origins, next arrivals, signed turns, lag slopes, 255 active masks and delayed control |
 | `12` | `arena` | II | 4-way byte codec, `4,096` router, `EpochInverse` & Golay | Unique $q_{\mathrm{sec}}$, `1.000x` $O(1)$ read, 3-bit Golay |
 | `13` | `jet` | III | $2^k - 1$ operator cube, curved 2-jets & optical curl | $a = J^{-1}(b - K[v,v])$, Möbius $\Xi_S$, $b[U_2, U_1]$ |
 | `14` | `nonabelian` | III | Rooted-tree gauge holonomy & Cayley $\mathrm{SO}(3,\mathbb{Q})$ | Rational $R(u)$, Wilson loops $H_c$, single-fault $\Delta$ |
@@ -1081,7 +1305,7 @@ All commands below use `python3 -B -O -m exact_residuals` (with `python3 -B -O -
 6. **Periodic Base-Shear Tomography & Cross-Instrument Bijection:** Test $\gcd_{\mathbb{Q}[z]}(P_{m,b}, z^m - 1) = 1$, unblind via sheared base $b' = b + mh$, or check $\ker(f) = \ker(g)$ across aligned tables.
    - `python3 -B -O -m exact_residuals cyclotomic-shear --m 12 --b 3 --bounds "7:0:10,10:0:7,11:2:6"`
    - `python3 -B -O -m exact_residuals reciprocal-match a.csv b.csv --col-a reading --col-b code`
-7. **Arrival Jitter, 8-Lane Cycle Slips & Zero-Overshoot Delayed Control:** Separate predecessor jitter $r_k \in [-2J, +2J]$, out-of-order swaps ($\Delta t_k < 0$), full-turn slips, and flush lag buffers on `u_t * e_t <= 0`.
+7. **Can a jump identify a missed appointment?** At observation 3 the 207-tick gap requires a period of at least 191 for consecutive appointments. The earlier arrivals cap it at 108. Repeat with `--appointments 0,1,2,4,5`. Period 100 now permits every origin in $[-6,3]$ and the next arrival in $[586,611]$. The jump can be explained by that numbering. The timing data alone cannot tell us why that appointment went unobserved.
    - `python3 -B -O -m exact_residuals timing-jitter --ticks -5,98,195,402,495 --period 100 --jitter-bound 8 --delay-tau 4 --lag-and-chiral`
 8. **Binary/Ternary Streams, `EpochInverse` & Golay `[24,12,8]`:** Pack `1.000x` $O(1)$-seekable streams via zero-syndrome resets, decode 3-bit Golay errors, or run `CRT(8, 9) = 72`.
    - `python3 -B -O -m exact_residuals automaton-4096 --audit-all`

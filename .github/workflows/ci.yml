@@ -54,9 +54,12 @@ jobs:
           from pathlib import Path
           tree = Path(os.environ["TREE_PATH"])
           weights = Path(os.environ["WEIGHTS_PATH"])
-          assert not tree.samefile(weights)
-          assert json.loads(tree.read_text())["kind"] == os.environ["TREE_KIND"]
-          assert json.loads(weights.read_text())["answer"]["bf16_hex"] == ["0x4040", "0x4080"]
+          if tree.samefile(weights):
+              raise SystemExit("second report replaced the first")
+          if json.loads(tree.read_text())["kind"] != os.environ["TREE_KIND"]:
+              raise SystemExit("tree report changed")
+          if json.loads(weights.read_text())["answer"]["bf16_hex"] != ["0x4040", "0x4080"]:
+              raise SystemExit("wrong weights in the second report")
           PY
       - name: Reject a misspelled audit mode
         if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12'
@@ -92,6 +95,23 @@ jobs:
       - name: Verify clean packaging (isolated wheel/install & no tracked bytecode)
         run: |
           python -m pip install .
+          # Import the installed package without the checkout on its path.
+          # Discovery can pass with a missing file or an empty challenge.
+          python3 -I -B -O - "$GITHUB_WORKSPACE/tests" <<'PY'
+          import sys
+          import exact_residuals as er
+          sys.path.insert(0, sys.argv[1])
+          from test_clock import challenge_checks
+          expected = {"un_cycle_slip_indices", "un_turn_changes", "timing_common_origin_interval", "naive_trace_preview",
+                      "persistence", "period", "last_error_matches", "timing_last_error", "half_turns",
+                      "upper_requirement", "replay_rejected", "lanes", "untime_next", "next_arrival_interval",
+                      "omitted", "empty", "duplicate", "swapped"}
+          if challenge_checks() != expected:
+              raise SystemExit("incomplete clock challenges")
+          got = er.inspect([0, 100, 300, 400])["answer"]["un_cycle_slip_indices"]
+          if got != (2, 3):
+              raise SystemExit(f"installed clock reported {got}")
+          PY
           (cd "$RUNNER_TEMP" && python3 -B -O -c "$(printf 'import exact_residuals as er, relative_perspectives as rp\nif er.inspect is not rp.inspect: raise SystemExit("alias mismatch")\nprint(er.__all__[:8])')")
           (cd "$RUNNER_TEMP" && python3 -B -O -m exact_residuals verify --python)
           (cd "$RUNNER_TEMP" && python3 -B -O -m relative_perspectives verify --python)

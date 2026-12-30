@@ -50,6 +50,8 @@ from .axioms_bridge import (
 )
 from .discrete import dissolve_collatz_operators, egyptian_aha_inline, epoch_inverse_844_encode
 from .geometry import (
+    _checked_arrival_timing,
+    _last_error,
     analyze_timing_and_jitter_differentials,
     hodge_helmholtz_graph_solve,
     sparse_cographic_fault_decode,
@@ -59,7 +61,10 @@ from .one import (
     ClosureEngine,
     ObservationPacket,
     Persistence,
+    _TIMING_KEYS,
     _packet_result,
+    _payload_json,
+    _repeat_finding,
     analyze,
     showcase,
 )
@@ -268,7 +273,9 @@ def _build_domain_view(
         "domain_title": prof["title"],
         "domain_summary": prof["summary"],
         "adapted_title": adapted_title or base_title,
-        "status_label": translate_label(pers, eff_dom),
+        "status_label": ("Observed gaps compared with the first modal positive gap"
+                         if kind == "timing_sequence" else pers if kind == "timing_stream"
+                         else translate_label(pers, eff_dom)),
         "verdict_label": translate_label(verdict_raw, eff_dom) if verdict_raw else None,
         "balance_labeled": format_balance_for_domain(packet, eff_dom, fmt_fn=_fmt_val),
         "balance_labels": dict(prof["balance_labels"]),
@@ -380,13 +387,33 @@ def _derive_method_from_evidence(
         blind = f"Exact nullspace kernel has dimension {ker_m} (vectors in ker(A) map to 0); non-integral rescalings lie outside Z-lattice torsion"
         return mech, meas, blind
 
-    if kind in ("timing_sequence", "rational_recurrence_sequence"):
+    if kind == "timing_stream":
+        motion = answer.get("final_result", answer)["motion_commutator_ledger"]
+        if "timing_period" in motion:
+            return (
+                "Subtract each appointment number times the period from its arrival. Half the range is the least bound.",
+                f"Appointments {list(motion['timing_appointments'])}. Signed turns {list(motion['timing_un_full_turn_slips'])}.",
+                "A turn relative to the first event does not prove an appointment was missed.",
+            )
+        return ("Check each supplied observation at its own index.",
+                ", ".join(motion["timing_observations"]),
+                "A mask cannot determine the signed lane errors. A single epoch cannot establish order.")
+    if kind == "timing_sequence":
+        best = answer["free_clock"]
+        return (
+            "Sum each gap minus the period from event 0. Round the sum in periods to the nearest integer, taking the larger at a tie.",
+            f"At the selected period {answer['nominal_step_period']} the least bound is {answer['minimum_jitter_bound']}. "
+            f"Across positive periods it is {best['infimum']} at period {best['period']}. "
+            + _repeat_finding(answer["last_error"]),
+            "These bounds use consecutive appointments. Other numberings can change both the turn count and the least bound.",
+        )
+    if kind == "rational_recurrence_sequence":
         n_samp = int(answer.get("sample_count", 0) or 0)
         max_ord = max(0, (n_samp - 1) // 2)
         rec = answer.get("minimal_recurrence")
-        mech = f"Exact predecessor step-differential jitter + GapNotSpace voids + overdetermined rational Hankel/RREF recurrence (N={n_samp})"
+        mech = f"Rational Hankel/RREF recurrence (N={n_samp})"
         meas = (
-            f"nominal_period={answer.get('nominal_step_period')}, recurrence_order={rec.get('order') if isinstance(rec, Mapping) else None}, "
+            f"recurrence_order={rec.get('order') if isinstance(rec, Mapping) else None}, "
             f"residual_span={_fmt_val(v_un)}"
         )
         blind = f"Overdetermined Hankel identification is bounded by order d <= {max_ord} on N={n_samp} samples; perturbations beyond sample prefix are unseen"
@@ -574,6 +601,9 @@ def _make_report(
     method: Optional[Mapping[str, Any]] = None,
 ) -> InspectionReport:
     pkt_dict = packet.to_dict() if isinstance(packet, ObservationPacket) else dict(packet)
+    if kind == "timing_stream":
+        title = "Timing evidence"
+        naive_trap = "The calculation can finish even when the observations exclude every allowed clock."
     eff_dom, dom_view = _build_domain_view(
         kind=kind,
         packet=pkt_dict,
@@ -2924,6 +2954,10 @@ def _inspect_impl(
         norm_t = ClosureEngine.normalize_payload(target, threshold=threshold)
         if norm_t is not target and any(k in norm_t for k, _ in ClosureEngine._KEY_DISPATCH):
             return _report_from_closure(norm_t, close=close, threshold=threshold, domain=domain, target_col=target_col)
+        # Paired lane readings or appointments and arrivals can look like
+        # equal-length table columns. Keep their declared roles together.
+        if any(key in target for key in _TIMING_KEYS) and target_col is None and views is None:
+            return _report_from_closure(target, close=close, threshold=threshold, domain=domain)
         unwrapped = _unwrap_json_container(target)
         if unwrapped is not target:
             eff_bounds = bounds if bounds is not None else (target.get("edge_bounds") if isinstance(target, Mapping) else None)
@@ -3013,7 +3047,7 @@ def _inspect_impl(
                         packet=pkt_idx,
                         details=idx_info,
                     )
-                parsed = json.loads(p.read_text(encoding="utf-8"))
+                parsed = _payload_json(p.read_text(encoding="utf-8"))
                 return _inspect_impl(parsed, target_col=target_col, bounds=bounds, threshold=threshold, views=views, close=close, stream=stream, domain=domain)
             # Full-file bounded-RAM binary audit via Mersenne-61 combine + 1.000x streaming [8,4,4] journal
             if close:
@@ -3228,10 +3262,13 @@ def _inspect_impl(
         st = target.strip()
         if st.startswith(("[", "{")):
             try:
-                parsed = json.loads(st)
-                return _inspect_impl(parsed, target_col=target_col, bounds=bounds, threshold=threshold, views=views, close=close, stream=stream, domain=domain)
-            except Exception:
+                parsed = _payload_json(st)
+            except json.JSONDecodeError:
                 pass
+            else:
+                # A valid request with conflicting readings must reach the
+                # caller as an error, not fall through to a text signature.
+                return _inspect_impl(parsed, target_col=target_col, bounds=bounds, threshold=threshold, views=views, close=close, stream=stream, domain=domain)
         if "=" in st:
             if close:
                 sys_lin = _try_parse_linear_system(st)
@@ -3255,7 +3292,14 @@ def _inspect_impl(
                 )
             return _audit_table_scene(sc_inline, target_col=target_col, label="inline_table", domain=domain)
         if "," in st:
-            parts_csv = [p.strip() for p in st.split(",") if p.strip()]
+            parts_csv = [p.strip() for p in st.split(",")]
+            # Keep integer spelling for dispatch. Converting the same ticks
+            # to Fractions here sends them to the weight inspector instead.
+            if any(parts_csv) and all(not p or re.fullmatch(r"[+-]?[0-9]+", p) for p in parts_csv):
+                if not all(parts_csv):
+                    raise PRCTInputError("empty integer position would renumber later observations")
+                return _inspect_impl([int(p) for p in parts_csv], target_col=target_col, bounds=bounds,
+                                     threshold=threshold, views=views, close=close, stream=stream, domain=domain)
             if parts_csv and all(p.lower().startswith("0x") for p in parts_csv):
                 return protect_weights(parts_csv, u16_words=True, domain=domain)
             try:
@@ -3524,27 +3568,37 @@ def _inspect_impl(
                     pos_diffs = [d for d in diffs if d > 0]
                     modal_p = Counter(pos_diffs).most_common(1)[0][0]
                     tj = analyze_timing_and_jitter_differentials(ticks=target, period=modal_p)
-                    arr = tj.get("arrival_timing", {})
-                    slips = arr.get("un_cycle_slip_indices", ())
-                    resids = arr.get("ll19_step_residuals", ())
+                    # Equal endpoints can hide opposite excursions. Recover
+                    # each gap before deciding uniformity, even on older reports.
+                    arr = _checked_arrival_timing(tj.get("arrival_timing"), ticks=target, period=modal_p)
+                    arr["period_source"] = "first_modal_positive_gap"
+                    # This period was selected here. It was never a condition
+                    # on which earlier events could match the last one.
+                    arr["last_error"] = _last_error(arr)
+                    tj["arrival_timing"] = arr
+                    resids = arr["ll19_step_residuals"]
                     gap_enc = GapNotSpaceCodec.encode(target) if all(d > 0 for d in diffs) else None
-                    has_jitter = any(r != 0 for r in resids)
-                    if has_jitter and rec_q is not None and rec_q["order"] >= 2 and rec_q["next_hankel_det"] == 0:
+                    changed = [k for k, r in enumerate(resids, 1) if r]
+                    if changed and rec_q is not None and rec_q["order"] >= 2 and rec_q["next_hankel_det"] == 0:
                         headline = (
                             f"Exact order-{rec_q['order']} linear recurrence found (coeffs={_fmt_val(rec_q['coeffs'])}, "
-                            f"next={_fmt_val(rec_q['next_predicted_term'])}); step period P={modal_p} shows {sum(1 for r in resids if r != 0)} non-uniform jump(s)."
+                            f"next={_fmt_val(rec_q['next_predicted_term'])}). "
+                            f"{len(changed)} gaps differ from P={modal_p}."
                         )
                         pers = Persistence.CLOSED
-                    elif has_jitter:
-                        nz_steps = [i for i, r in enumerate(resids) if r != 0]
+                    elif changed:
                         headline = (
-                            f"Timing/sequence drift on nominal period P={modal_p}: "
-                            f"{len(nz_steps)} jitter deviation(s) at step indices {nz_steps[:6]}."
+                            f"With period {modal_p}, the gap first differs at event {changed[0]} "
+                            f"(counting from 0)."
                         )
                         pers = Persistence.DISPLACEABLE
                     else:
                         headline = f"Exact uniform integer progression (step={modal_p}, zero jitter across {len(target)} samples)."
                         pers = Persistence.CLOSED
+                    if changed:
+                        shifts = arr["un_turn_changes"]
+                        headline += (f" First turn change {shifts[0][1]:+d} at event {shifts[0][0]}."
+                                     if shifts else " No whole-turn offset.")
                     tot_span = Fraction(target[-1] - target[0])
                     est_span = Fraction(modal_p * (len(target) - 1))
                     pkt = ObservationPacket(
@@ -3564,7 +3618,11 @@ def _inspect_impl(
                         "sample_count": len(target),
                         "nominal_step_period": modal_p,
                         "step_residuals": resids,
-                        "un_cycle_slip_indices": slips,
+                        **{key: arr[key] for key in (
+                            "period_source", "mean_drift_per_step", "minimum_jitter_bound", "free_clock", "last_error",
+                            "un_cycle_slip_indices", "un_full_turn_slips", "un_turn_changes",
+                            "has_un_period_slip", "nt_signed_phase_offsets",
+                        )},
                         "gap_not_space_voids": gap_enc["excluded_void_count"] if gap_enc else None,
                     }
                     if rec_q is not None:
@@ -3573,7 +3631,7 @@ def _inspect_impl(
                         kind="timing_sequence", domain=domain,
                         title="Monotone Integer Sequence, Clock Jitter & Exact Recurrence Audit",
                         headline=headline,
-                        naive_trap="Treating ordered integer sequences as raw floats discards step-slip residuals, cycle offsets, and exact Hankel linear recurrences.",
+                        naive_trap="Use the most frequent positive gap, taking the first in a tie. A turn offset can persist or return to zero. It does not prove an event was lost.",
                         answer=ans_seq,
                         packet=pkt,
                         details={"timing_jitter": tj, "gap_not_space": gap_enc, "minimal_recurrence": rec_q},
@@ -3702,7 +3760,8 @@ def generate_report(
         rep = source.in_domain(domain) if (isinstance(source, InspectionReport) and normalize_domain_name(domain) != "auto") else (source if isinstance(source, InspectionReport) else inspect(source, domain=domain))
         dv_u = rep.get("domain_view", {})
         ans_rows = "".join(
-            f"<tr><th>{_html.escape(str(k))}</th><td><code>{_html.escape(_fmt_val(v))}</code></td></tr>"
+            f"<tr><th>{_html.escape(str(k))}</th><td><code>{_html.escape(_fmt_val(v, full=rep['kind'] in ('timing_stream', 'timing_sequence')))}</code></td></tr>"
+            if k != "result" or rep["kind"] != "timing_stream" else ""
             for k, v in (rep.get("answer", {}) if isinstance(rep.get("answer"), Mapping) else {"result": rep.get("answer")}).items()
         )
         user_section_html = f"""
@@ -3795,15 +3854,14 @@ def make_report_httpd(
             try:
                 clen = min(1_048_576, max(0, int(self.headers.get("Content-Length", "0"))))
                 body = self.rfile.read(clen) if clen else b"{}"
-                req = json.loads(body.decode("utf-8"))
-                raw_val = req.get("input", "collatz")
-                close_flag = bool(req.get("close", True))
+                req = _payload_json(body.decode("utf-8"), envelope=True)
+                if not isinstance(req, Mapping) or "input" not in req:
+                    raise PRCTInputError("expected an object with an input field")
+                raw_val = req["input"]
+                close_flag = req.get("close", True)
+                if not isinstance(close_flag, bool):
+                    raise PRCTInputError("close must be true or false")
                 req_dom = normalize_domain_name(req.get("domain", default_domain))
-                if isinstance(raw_val, str) and raw_val.strip().startswith(("[", "{")):
-                    try:
-                        raw_val = json.loads(raw_val)
-                    except Exception:
-                        pass
                 rep = inspect(raw_val, close=close_flag, domain=req_dom)
                 self._send_json(
                     200,
@@ -3818,7 +3876,7 @@ def make_report_httpd(
                         "trace_preview": _build_closure_trace_preview(rep, domain=req_dom),
                     },
                 )
-            except PRCTInputError as exc:
+            except (PRCTInputError, UnicodeDecodeError, json.JSONDecodeError) as exc:
                 self._send_json(400, {"error": str(exc)})
             except Exception as exc:
                 self._send_json(500, {"error": str(exc)})
@@ -3930,7 +3988,7 @@ def capabilities() -> dict[str, Any]:
             {
                 "name": "Spectral Poles, Periodic Base-Shear, V4 & Timing/Control",
                 "summary": "Thiele/Jacobi rational poles, O(m) cyclotomic base-shear unblinding, asymmetric window resolution & flux, flat-view stretch+curl, Klein-4 syzygies, arrival jitter & lag-flush stabilization.",
-                "python_api": ("analyze", "thiele_rational_aha", "v4_klein_projector_syzygy", "invert_base_shear_eq75", "audit_asymmetric_window_resolution", "analyze_flat_view_stretch", "analyze_timing_and_jitter_differentials"),
+                "python_api": ("analyze", "thiele_rational_aha", "v4_klein_projector_syzygy", "invert_base_shear_eq75", "audit_asymmetric_window_resolution", "analyze_flat_view_stretch", "analyze_timing_and_jitter_differentials", "clock_from_contacts", "lane_masks", "rank_one_order"),
                 "cli_commands": ("perspective", "tessellate", "cyclotomic-shear", "timing-jitter", "analyze-residuals", "wrap-cleave", "postlinear"),
             },
             {

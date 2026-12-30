@@ -26,6 +26,7 @@ from ._core import (
     VISUAL_SPATIAL_QEC_OPERATORS,
     _EXACT_RATIONAL_RE,
     _cf_to_poly_pair_q,
+    _clock_quantity,
     _cyclotomic_poly_int,
     _det_q,
     _eval_poly_q,
@@ -207,6 +208,9 @@ from .geometry import (
     RECIPROCAL_DET_D_6,
     RECIPROCAL_INV_B_6,
     RECIPROCAL_READER_6,
+    _checked_arrival_timing,
+    _epoch_check,
+    _mod10_audit,
     _stoer_wagner_component_min_cut,
     affine_1d_matrix_q,
     analyze_flat_view_stretch,
@@ -299,6 +303,140 @@ def _rows_are_binary01(rows: Sequence[Sequence[Any]]) -> bool:
     )
 
 
+_ARRIVAL_KEYS = ("ticks", "arrivals", "arrival_ticks")
+_TIMING_KEYS = (*_ARRIVAL_KEYS, "shared_errors", "affected8", "expected8", "periods8", "arrivals8_ticks",
+                "expected8_ticks", "epoch_id", "last_epoch_id", "mod10_channels",
+                "include_lag_and_chiral", "delay_tau", "initial_error")
+
+
+def _payload_json(text: str, *, timing: bool = False, envelope: bool = False) -> Any:
+    """Keep decimal timing literals intact before their first arithmetic use."""
+    if timing:
+        return json.loads(text, parse_float=Fraction)
+    data = json.loads(text)
+    # A web request may contain the clock directly, or as text to be
+    # inspected later. Re-parsing an already rounded number loses the tie.
+    source = data.get("input") if envelope and isinstance(data, Mapping) else data
+    if isinstance(source, Mapping) and any(key in source for key in _ARRIVAL_KEYS):
+        return json.loads(text, parse_float=Fraction)
+    return data
+
+
+def _arrival_ticks(payload: Mapping[str, Any]) -> Optional[tuple[Fraction, ...]]:
+    # Empty timestamps are an invalid observation. Falling through to a
+    # second alias could silently assign another clock's offsets here.
+    ticks = None
+    for key in _ARRIVAL_KEYS:
+        if key not in payload:
+            continue
+        values = payload[key]
+        if not isinstance(values, Sequence) or isinstance(values, (str, bytes)) or len(values) < 2:
+            raise PRCTInputError(f"{key} needs at least 2 arrival timestamps")
+        other = tuple(map(_clock_quantity, values))
+        if ticks is not None and ticks != other:
+            raise PRCTInputError("conflicting arrival timestamps")
+        ticks = other
+    return ticks
+
+
+def _timing_input(payload: Any) -> Any:
+    """Parse an explicit clock before a general series can round its timestamps."""
+    if isinstance(payload, Path):
+        payload = str(payload)
+    if isinstance(payload, str):
+        text = payload.strip()
+        if text.startswith(("[", "{")):
+            return _payload_json(text, timing=True)
+        if text.lower().endswith(".json"):
+            return _payload_json(Path(text).read_text(encoding="utf-8"), timing=True)
+        return _parse_num_list(text, clock=True)
+    return payload
+
+
+_CLOCK_ALIASES = {"P": "period", "J": "jitter_bound", "timing_period": "period"}
+_CLOCK_OPTIONS = (*_CLOCK_ALIASES, "period", "jitter_bound", "appointments", "shared_errors", "work_counts")
+
+
+def _timing_request(payload: Any, **options: Any) -> dict[str, Any]:
+    """Keep the requested reference attached even when a chain also supplies options."""
+    payload = _timing_input(payload)
+    data = dict(payload) if isinstance(payload, Mapping) else {"ticks": payload}
+    if "mod10_channels" in data and data["mod10_channels"] is None:
+        raise PRCTInputError("supply a channel list, using null at each missing position")
+    if any(data[k] is None for k in ("affected8", "arrivals8_ticks", "expected8_ticks") if k in data):
+        raise PRCTInputError("supply the requested lane readings or omit the lane fields")
+
+    def comparison(v):
+        # JSON arrays and tuples encode the same ordered labels.
+        if isinstance(v, (tuple, list)):
+            return tuple(comparison(x) for x in v)
+        return typed_reading_key(v)
+
+    # Changing the period can reverse a turn on the same arrivals. Neither
+    # spelling takes precedence, even if the endpoint means happen to agree.
+    supplied = [(target, data.pop(k)) for k, target in _CLOCK_ALIASES.items() if k in data]
+    supplied.extend((_CLOCK_ALIASES.get(k, k), options.get(k)) for k in _CLOCK_OPTIONS)
+    for key, option in supplied:
+        if option is None:
+            continue
+        if key in data:
+            measure = _clock_quantity if key in ("period", "jitter_bound") else comparison
+            if measure(data[key]) != measure(option):
+                raise PRCTInputError(f"conflicting timing {key}")
+        data[key] = option
+    return data
+
+
+def _check_lane_evidence(timing: Mapping[str, Any], request: Mapping[str, Any]) -> None:
+    """Check the returned tick schedule against this acquisition, including its epoch."""
+    arrivals = request.get("arrivals8_ticks")
+    expected = request.get("expected8_ticks")
+    channels = request.get("mod10_channels")
+    epochs = _epoch_check(request.get("epoch_id"), request.get("last_epoch_id"))
+    audit = None if channels is None else _mod10_audit(channels)
+    if arrivals is None and expected is None:
+        if "lane8_integer_ticks" in timing:
+            raise PRCTInputError("unexpected lane ticks")
+        ids_given = "epoch_id" in request or "last_epoch_id" in request
+        for key, value in (("epoch_check", epochs if ids_given else None), ("mod10_audit", audit)):
+            if typed_reading_key(timing.get(key)) != typed_reading_key(value):
+                raise PRCTInputError(f"inconsistent {key}")
+        return
+
+    row = timing.get("lane8_integer_ticks")
+    if not isinstance(row, Mapping) or arrivals is None or expected is None:
+        raise PRCTInputError("missing signed lane evidence")
+    # Reversing every error preserves every equality and every mask.
+    # Reconstruct signed updates from the request, even at a zero syndrome.
+    periods = (1,) * 8 if request.get("periods8") is None else tuple(request["periods8"])
+    residuals = tuple(a - b for a, b in zip(arrivals, expected))
+    current = sum(1 << i for i in range(8) if residuals[i])
+    scheduled = tuple(a + p for a, p in zip(arrivals, periods))
+    pin_masks = tuple(255 ^ sum(1 << i for i in range(8) if residuals[i] == r) for r in residuals)
+    facts = {"residuals": residuals, "periods": periods, "affected_mask": current, "pin_masks": pin_masks,
+             "returned_mask": current, "true_next": scheduled, "untime_next": scheduled,
+             **{k: 0 if request.get(k) is None else request[k] for k in ("section", "horizon")},
+             "mod10_audit": audit, **epochs}
+    for key, value in facts.items():
+        if key not in row or typed_reading_key(row[key]) != typed_reading_key(value):
+            raise PRCTInputError(f"inconsistent lane field {key}")
+
+
+def _arrival_evidence(timing: Mapping[str, Any], request: Optional[Mapping[str, Any]]) -> Optional[dict[str, Any]]:
+    """A lane mask alone supplies no timestamps and cannot attest to zero drift."""
+    ticks = _arrival_ticks(request) if request is not None else None
+    if ticks is None and "arrival_timing" not in timing:
+        return None
+    if ticks is None and request is not None:
+        raise PRCTInputError("arrival timing was not requested for this record")
+    options = _timing_request(request or {})
+    return _checked_arrival_timing(timing.get("arrival_timing"), ticks=ticks,
+                                   period=options.get("period"), jitter_bound=options.get("jitter_bound"),
+                                   appointments=options.get("appointments"),
+                                   shared_errors=options.get("shared_errors"),
+                                   work_counts=options.get("work_counts"))
+
+
 def _auto_detect_cowork_mode(
     payload: Any,
     *,
@@ -328,15 +466,7 @@ def _auto_detect_cowork_mode(
             return "tropical", payload
         if "aha" in payload or "equation" in payload or ("coeffs" in payload and "target" in payload):
             return "aha", payload
-        if (
-            "arrivals" in payload
-            or "arrival_ticks" in payload
-            or "ticks" in payload
-            or "affected8" in payload
-            or "arrivals8_ticks" in payload
-            or "include_lag_and_chiral" in payload
-            or "delay_tau" in payload
-        ):
+        if any(key in payload for key in _TIMING_KEYS):
             return "timing", payload
         if "y_obs" in payload or ("m" in payload and "b" in payload):
             return "tomography", payload
@@ -355,17 +485,17 @@ def _auto_detect_cowork_mode(
         return "table", payload
     if isinstance(payload, str):
         s = payload.strip()
-        p = Path(s) if len(s) < 512 else None
+        p = Path(s) if len(s) < 512 and not s.startswith(("[", "{")) else None
         if p is not None and p.exists() and p.is_file():
             suf = p.suffix.lower()
             if suf in (".bin", ".dat", ".inode"):
                 return "stream", p.read_bytes()
             if suf == ".json":
-                parsed = json.loads(p.read_text(encoding="utf-8"))
+                parsed = _payload_json(p.read_text(encoding="utf-8"))
                 return _auto_detect_cowork_mode(parsed, shear_m=shear_m, shear_b=shear_b, target_col=target_col)
             return "table", p
         if s.startswith("[") or s.startswith("{"):
-            parsed = json.loads(s)
+            parsed = _payload_json(s)
             return _auto_detect_cowork_mode(parsed, shear_m=shear_m, shear_b=shear_b, target_col=target_col)
         if "\n" not in s and "," not in s and "\t" not in s:
             if "=" in s and (re.search(r"(?:aha|x)", s, re.I) or ")/(" in s or "x^" in s.lower()):
@@ -415,6 +545,8 @@ def cowork_auto_pipeline(
       - `stream`: Automaton256 PUSH/POP -> 4096 Arena SIP + 1.000x [8,4,4] EpochInverse O(1) random-access + Golay [24,12,8].
     """
     handoffs: list[str] = []
+    if mode == "auto" and any(v is not None for v in (timing_period, jitter_bound, work_counts)):
+        mode = "timing"
     if mode == "auto":
         if payload == "collatz" or (isinstance(payload, Mapping) and any(k in payload for k, _ in ClosureEngine._KEY_DISPATCH)):
             step_res = ClosureEngine.run_step(payload)
@@ -422,21 +554,19 @@ def cowork_auto_pipeline(
         resolved_mode, resolved_payload = _auto_detect_cowork_mode(payload, shear_m=shear_m, shear_b=shear_b, target_col=target_col)
     else:
         resolved_mode, resolved_payload = mode, payload
-        if isinstance(payload, str):
-            p = Path(payload.strip()) if len(payload.strip()) < 512 else None
+        if isinstance(payload, str) and mode != "timing":
+            p = Path(payload.strip()) if len(payload.strip()) < 512 and not payload.strip().startswith(("[", "{")) else None
             if p is not None and p.exists() and p.is_file():
                 if resolved_mode == "stream":
                     resolved_payload = p.read_bytes()
                 elif p.suffix.lower() == ".json":
-                    resolved_payload = json.loads(p.read_text(encoding="utf-8"))
+                    resolved_payload = _payload_json(p.read_text(encoding="utf-8"))
                 elif resolved_mode == "table":
                     resolved_payload = p
-            elif resolved_mode in ("mesh", "tomography", "timing", "aha") and payload.strip().startswith(("[", "{")):
-                resolved_payload = json.loads(payload)
+            elif resolved_mode in ("mesh", "tomography", "aha") and payload.strip().startswith(("[", "{")):
+                resolved_payload = _payload_json(payload)
             elif resolved_mode == "residuals":
                 resolved_payload = _parse_num_list(payload)
-            elif resolved_mode == "timing":
-                resolved_payload = {"ticks": _parse_num_list(payload)}
             elif resolved_mode == "stream":
                 resolved_payload = payload.encode("utf-8")
 
@@ -542,55 +672,35 @@ def cowork_auto_pipeline(
                 return None
             return int(v, 0) if isinstance(v, str) else exact_int(v, "byte")
 
-        if isinstance(resolved_payload, Mapping):
-            raw_ticks = (
-                resolved_payload.get("ticks")
-                or resolved_payload.get("arrivals")
-                or resolved_payload.get("arrival_ticks")
-            )
-            per_v = resolved_payload.get("period", timing_period)
-            jb_v = resolved_payload.get("jitter_bound", jitter_bound)
-            wc_v = resolved_payload.get("work_counts", work_counts)
-            aff8 = _byte_opt(resolved_payload.get("affected8"))
-            exp8 = _byte_opt(resolved_payload.get("expected8", 0)) or 0
-            per8 = tuple(resolved_payload.get("periods8", (0, 0, 0, 0, 0, 0, 0, 0)))
-            arr8_t = resolved_payload.get("arrivals8_ticks")
-            exp8_t = resolved_payload.get("expected8_ticks")
-            ep_id = resolved_payload.get("epoch_id")
-            last_ep_id = resolved_payload.get("last_epoch_id")
-            mod10_c = resolved_payload.get("mod10_channels")
-            sec8 = exact_int(resolved_payload.get("section", 0), "section")
-            hor8 = exact_int(resolved_payload.get("horizon", 0), "horizon")
-            dtau = resolved_payload.get("delay_tau")
-            e0 = resolved_payload.get("initial_error", 540)
-            inc_lc = bool(resolved_payload.get("include_lag_and_chiral", False))
-        else:
-            raw_ticks = list(resolved_payload)
-            per_v, jb_v, wc_v = timing_period, jitter_bound, work_counts
-            aff8, exp8, per8, sec8, hor8, dtau, e0 = None, 0, (0,) * 8, 0, 0, None, 540
-            arr8_t, exp8_t, ep_id, last_ep_id, mod10_c, inc_lc = None, None, None, None, None, False
-
-        tres = analyze_timing_and_jitter_differentials(
-            ticks=raw_ticks,
-            period=per_v,
-            jitter_bound=jb_v,
-            work_counts=wc_v,
-            affected8=aff8,
-            expected8=exp8,
-            periods8=per8,
-            arrivals8_ticks=arr8_t,
-            expected8_ticks=exp8_t,
-            epoch_id=ep_id,
-            last_epoch_id=last_ep_id,
-            mod10_channels=mod10_c,
-            section=sec8,
-            horizon=hor8,
-            delay_tau=dtau,
-            initial_error=e0,
-            include_lag_and_chiral=inc_lc,
-        )
-        handoffs.append("analyze_timing_and_jitter_differentials ((NOT, N'T, UN) decomposition)")
+        request = _timing_request(resolved_payload, period=timing_period,
+                                  jitter_bound=jitter_bound, work_counts=work_counts)
+        inputs = {key: request[key] for key in (*_TIMING_KEYS, "period", "appointments",
+                  "jitter_bound", "work_counts", "section", "horizon") if key in request and key not in _ARRIVAL_KEYS}
+        for key in ("affected8", "expected8"):
+            if key in inputs:
+                inputs[key] = _byte_opt(inputs[key])
+        # A request with both identifiers unavailable still asks about
+        # replay. It must never turn into the no-input feedback example.
+        ticks = _arrival_ticks(request)
+        unknown_epoch = (("epoch_id" in inputs or "last_epoch_id" in inputs)
+                         and inputs.get("epoch_id") is None and inputs.get("last_epoch_id") is None
+                         and "arrivals8_ticks" not in inputs)
+        has_input = ticks is not None or any(v is not None for k, v in inputs.items()
+                                             if k != "include_lag_and_chiral" or v is not False)
+        if not has_input and not unknown_epoch:
+            raise PRCTInputError("timing needs observations or a requested calculation")
+        tres = analyze_timing_and_jitter_differentials(ticks=ticks, **inputs) if has_input else {}
+        if unknown_epoch:
+            tres["epoch_check"] = _epoch_check(None, None)
+        if has_input:
+            handoffs.append("analyze_timing_and_jitter_differentials ((NOT, N'T, UN) decomposition)")
+        if unknown_epoch:
+            handoffs.append("Epoch order unavailable without both identifiers")
         out["timing_jitter"] = tres
+        _check_lane_evidence(tres, request)
+        received = _arrival_evidence(tres, request)
+        if received is not None:
+            tres["arrival_timing"] = received
         if "arrival_timing" in tres and len(tres["arrival_timing"]["ll19_step_residuals"]) >= 3:
             step_res = tres["arrival_timing"]["ll19_step_residuals"]
             if len(set(step_res)) > 1:
@@ -601,7 +711,7 @@ def cowork_auto_pipeline(
             handoffs.append("retime_8lane_untime_window (128-chart AFT ^ UN rescue + RM(1,3) syndrome)")
             out["lane8_rm33_flux"] = rm33_anf_mobius(l8["WHOLE"])
         if "lane8_integer_ticks" in tres:
-            handoffs.append("observe_8lane_integer_ticks (8-lane integer tick AutoTimingWindow + replay/mod10)")
+            handoffs.append("observe_8lane_integer_ticks (signed lane errors and next ticks)")
         if "lag_and_chiral_ring" in tres:
             handoffs.append("audit_continuous_lag_and_chiral_jitter (crossing/gyrator/singular-Schur/FOR^AFT ring)")
         return out
@@ -902,7 +1012,7 @@ class PRCTCarrier:
                 raise PRCTInputError(f"Input file does not exist: {payload}")
             suf = payload.suffix.lower()
             if suf == ".json":
-                parsed_f = json.loads(payload.read_text(encoding="utf-8"))
+                parsed_f = _payload_json(payload.read_text(encoding="utf-8"))
                 sub_f = cls.from_payload(parsed_f)
                 sub_f.raw_input = parsed_f
                 return sub_f
@@ -934,12 +1044,14 @@ class PRCTCarrier:
             c.bytes_trace = s.encode("utf-8")
             if s.startswith(("[", "{")):
                 try:
-                    parsed = json.loads(s)
+                    parsed = _payload_json(s)
                     sub = cls.from_payload(parsed)
                     sub.raw_input = parsed
                     if not sub.bytes_trace:
                         sub.bytes_trace = s.encode("utf-8")
                     return sub
+                except PRCTInputError:
+                    raise
                 except Exception:
                     pass
             # Comma-separated numeric list
@@ -986,11 +1098,11 @@ class PRCTCarrier:
                     c.integers = [abs(w.numerator) for _, _, w in c.edges if w != 0][:16]
                 if payload.get("edge_bounds") is not None:
                     c.edge_bounds = [permissive_rational(b) for b in payload["edge_bounds"]]
-            if any(k in payload for k in ("ticks", "arrivals", "arrival_ticks", "affected8", "arrivals8_ticks")):
+            if any(k in payload for k in _TIMING_KEYS):
                 c.timing_dict = dict(payload)
-                raw_t = payload.get("ticks") or payload.get("arrivals") or payload.get("arrival_ticks")
-                if raw_t:
-                    c.residuals = [permissive_rational(v) for v in raw_t]
+                raw_t = _arrival_ticks(payload)
+                if raw_t is not None:
+                    c.residuals = list(raw_t)
             if "values" in payload:
                 c.residuals = [permissive_rational(v) for v in payload["values"]]
                 c.scalars = list(c.residuals[:8])
@@ -1159,11 +1271,11 @@ PRCT_MULTITOOL_ASPECTS: tuple[dict[str, Any], ...] = (
         "blade_no": 11,
         "blade": "timing",
         "title": "(NOT, N'T, UN) Timing, AutoTimingWindow, Crossing & NOT-Flush",
-        "directionalities": "Predecessor delta (t_k - t_{k-1} - P) & lag slope R'(0+) separating static ties",
-        "kept_primary": "255/255 8-lane integer-tick lock, replay gate, K_2 vs K_8 rates, & monotone NOT-flush",
-        "empowered_residual": "UN full-period slips, [-2J, +2J] N'T bounce, skewed J, & scale-floor wraps",
+        "directionalities": "Compare each gap with the elapsed appointments times P. Try a shared error or a change of reference.",
+        "kept_primary": "Least bound over positive periods, common origins, signed lane schedules and epoch order when known",
+        "empowered_residual": "Which errors can recur together, which turns change, and which next arrivals still fit?",
         "feeds_next": ("series", "arena", "appose"),
-        "python_api": "analyze_timing_and_jitter_differentials, observe_8lane_integer_ticks, audit_continuous_lag_and_chiral_jitter",
+        "python_api": "clock_from_contacts, analyze_timing_and_jitter_differentials, observe_8lane_integer_ticks, audit_continuous_lag_and_chiral_jitter",
     },
     {
         "blade_no": 12,
@@ -1523,8 +1635,12 @@ class PRCTSwissMultitool:
             gone = {"spurious_count": detail["spurious_count"], "remaining_spurious_count": detail["remaining_spurious_count"]}
 
         elif name == "series":
-            if carrier is not None:
-                vec_s: Any = carrier.residuals if len(carrier.residuals) >= 3 else (carrier.scalars if len(carrier.scalars) >= 3 else [Fraction(-1, 28), 0, Fraction(1, 10), Fraction(1, 2), -2, Fraction(-5, 2), Fraction(7, 4)])
+            if carrier is not None and carrier.timing_dict is not None:
+                if len(carrier.residuals) < 2:
+                    raise PRCTInputError("timing series requires at least two recorded gaps")
+                vec_s = carrier.residuals
+            elif carrier is not None:
+                vec_s = carrier.residuals if len(carrier.residuals) >= 3 else (carrier.scalars if len(carrier.scalars) >= 3 else [Fraction(-1, 28), 0, Fraction(1, 10), Fraction(1, 2), -2, Fraction(-5, 2), Fraction(7, 4)])
             else:
                 vec_s = payload if payload is not None else [Fraction(-1, 28), 0, Fraction(1, 10), Fraction(1, 2), -2, Fraction(-5, 2), Fraction(7, 4)]
             detail = analyze_arbitrary_residuals(vec_s, x_nodes=kwargs.get("x_nodes"), rational_pq=kwargs.get("rational_pq"))
@@ -1553,12 +1669,18 @@ class PRCTSwissMultitool:
         elif name == "timing":
             if carrier is not None and carrier.timing_dict is not None:
                 src_t: Any = carrier.timing_dict
+            elif carrier is not None and not carrier.lineage and isinstance(raw_p, (str, Path, tuple, list)):
+                src_t = raw_p
             elif carrier is not None and len(carrier.residuals) >= 4 and all(carrier.residuals[i] < carrier.residuals[i + 1] for i in range(len(carrier.residuals) - 1)):
                 src_t = {"arrivals": list(carrier.residuals), "include_lag_and_chiral": True}
             else:
                 src_t = raw_p if raw_p is not None else {"arrivals": [0, 105, 196, 304, 397, 500], "period": 100, "jitter_bound": 5, "include_lag_and_chiral": True}
+            src_t = _timing_request(src_t, **kwargs)
             detail = cowork_auto_pipeline(src_t, mode="timing")
-            kept = detail["timing_jitter"].get("arrival_timing")
+            _check_lane_evidence(detail["timing_jitter"], src_t)
+            kept = _arrival_evidence(detail["timing_jitter"], src_t)
+            if kept is not None:
+                detail["timing_jitter"]["arrival_timing"] = kept
             left = detail["timing_jitter"].get("lag_and_chiral_ring")
             gone = detail["timing_jitter"].get("lane8_untime")
 
@@ -1919,11 +2041,19 @@ class PRCTSwissMultitool:
             if rems:
                 carrier.residuals = rems
         elif b_name == "timing":
-            arr_t = det.get("timing_jitter", {}).get("arrival_timing")
-            if isinstance(arr_t, Mapping) and arr_t.get("ll19_step_residuals"):
-                carrier.residuals = [permissive_rational(v) for v in arr_t["ll19_step_residuals"]]
-                if arr_t.get("un_cycle_slip_indices"):
-                    carrier.ambiguities.append({"source": "timing", "un_slips": arr_t["un_cycle_slip_indices"]})
+            # open_blade verified this record against the combined request.
+            # Re-reading the original payload here would drop chain options.
+            arr_t = step_res["kept_primary"]
+            if arr_t is not None:
+                carrier.residuals = list(arr_t["ll19_step_residuals"])
+                if arr_t["has_un_period_slip"]:
+                    carrier.ambiguities.append({
+                        "source": "timing", "un_slips": arr_t["un_cycle_slip_indices"],
+                        "appointments": arr_t["appointments"],
+                        "period": arr_t["period"], "period_source": arr_t["period_source"],
+                        "un_full_turn_slips": arr_t["un_full_turn_slips"],
+                        "un_turn_changes": arr_t["un_turn_changes"],
+                    })
         elif b_name == "flux":
             fx = det["jacobi_bond_flux_sexton"]
             carrier.scalars.append(fx["stieltjes_L_a"])
@@ -2019,7 +2149,17 @@ class PRCTSwissMultitool:
         """Run a zero-silo multi-blade pipeline threaded by a single exact-rational `PRCTCarrier`."""
         if not blades:
             raise PRCTInputError("blades sequence must be nonempty")
+        clock_first = cls.resolve_blade_name(blades[0]) == "timing"
+        if clock_first and payload is not None and not isinstance(payload, PRCTCarrier):
+            # Use one reading of the file. A timing chain needs these exact
+            # arrivals even when the next operation sees only their gaps.
+            payload = _timing_input(payload)
         carrier = PRCTCarrier.from_payload(payload)
+        if clock_first and isinstance(payload, (tuple, list)):
+            times = tuple(map(_clock_quantity, payload))
+            carrier.timing_dict = {"ticks": times}
+            if len(times) >= 4 and all(a < b for a, b in zip(times, times[1:])):
+                carrier.timing_dict["include_lag_and_chiral"] = True
         steps: list[dict[str, Any]] = []
         raw_details: list[dict[str, Any]] = []
         for raw_b in blades:
@@ -2027,14 +2167,15 @@ class PRCTSwissMultitool:
             cls._absorb_blade_into_carrier(carrier, step_res)
             if _include_details:
                 raw_details.append(step_res)
-            steps.append({
-                "blade": step_res["blade"],
-                "blade_no": step_res["blade_no"],
-                "kept_primary": step_res["kept_primary"],
-                "what_is_left": step_res["what_is_left"],
-                "what_is_gone_becoming_not": step_res["what_is_gone_becoming_not"],
-                "next_suggested_blades": step_res["next_suggested_blades"],
-            })
+            step = {k: v for k, v in step_res.items() if k not in ("detail", "direction")}
+            if step_res["blade"] == "timing":
+                # Arrival timing, lag and mask already have their own fields.
+                # Stripping the detail alone would also lose a rejected replay.
+                other = {k: v for k, v in step_res["detail"]["timing_jitter"].items()
+                         if k not in ("arrival_timing", "lag_and_chiral_ring", "lane8_untime")}
+                if other:
+                    step["timing_observations"] = other
+            steps.append(step)
         out: dict[str, Any] = {
             "multitool": "PRCTSwissMultitool",
             "direction": direction,
@@ -2060,6 +2201,8 @@ class PRCTSwissMultitool:
         Dissolves blade silos by routing each payload archetype through a multi-blade orthogonal chain
         that shares one live `PRCTCarrier` residual bus and emits cross-blade consistency certificates.
         """
+        if any(kwargs.get(k) is not None for k in _CLOCK_OPTIONS) and not isinstance(payload, PRCTCarrier):
+            payload = _timing_request(payload, **kwargs)
         carrier = PRCTCarrier.from_payload(payload)
 
         # Select orthogonal complementary blade suite by payload archetype
@@ -2071,7 +2214,18 @@ class PRCTSwissMultitool:
             chosen = ("mesh", "series", "flux", "calibrate")
         elif carrier.timing_dict is not None:
             archetype = "timing_stream"
-            chosen = ("timing", "series", "arena", "calibrate")
+            # A timestamp list supplies one residual per gap. Shorter
+            # records and lane-only inputs must not borrow a demo series.
+            ticks = _arrival_ticks(carrier.timing_dict)
+            gaps = len(ticks) - 1 if ticks is not None else 0
+            chosen = ("timing",)
+            if gaps >= 2:
+                chosen += ("series",)
+            # Arena uses the serialized input, independently of the gaps.
+            if carrier.bytes_trace:
+                chosen += ("arena",)
+            if 2 <= gaps <= 24:
+                chosen += ("calibrate",)
         elif carrier.table_rows is not None:
             archetype = "relational_table"
             chosen = ("table", "views", "calibrate")
@@ -2409,24 +2563,41 @@ class PRCTWhole:
                 td = carrier.timing_dict or {}
                 cw_t = cowork_auto_pipeline(td, mode="timing")
                 tj = cw_t["timing_jitter"]
-                arr_t = tj.get("arrival_timing") or {}
-                step_r = arr_t.get("ll19_step_residuals") or ()
-                if step_r:
-                    carrier.residuals = [permissive_rational(v) for v in step_r]
-                    motion_ledger["timing_mean_drift"] = arr_t.get("mean_drift_per_step")
-                    motion_ledger["timing_un_slips"] = arr_t.get("un_cycle_slip_indices", ())
+                _check_lane_evidence(tj, td)
+                arr_t = _arrival_evidence(tj, td)
+                if arr_t is not None:
+                    step_r = arr_t["ll19_step_residuals"]
+                    carrier.residuals = list(step_r)
+                    motion_ledger["timing_mean_drift"] = arr_t["mean_drift_per_step"]
+                    motion_ledger["timing_un_slips"] = arr_t["un_cycle_slip_indices"]
+                    for key in ("period", "period_source", "appointments", "free_clock", "un_full_turn_slips", "un_turn_changes",
+                                "nt_signed_phase_offsets",
+                                "minimum_jitter_bound", "minimum_jitter_origin", "jitter_bound", "last_error",
+                                "common_origin_interval", "next_arrival_interval", "first_jitter_conflict"):
+                        motion_ledger["timing_" + key] = arr_t[key]
+                    for key in ("schedule_family", "shared_clock"):
+                        if key in arr_t:
+                            motion_ledger["timing_" + key] = arr_t[key]
                 if "lane8_untime" in tj:
-                    rest_ledger["lane8_untime_rescue_exact"] = bool(tj["lane8_untime"]["exact_rescue_when_section_matched"])
+                    mask = tj["lane8_untime"]
+                    # The original certificate is conditional on a matched
+                    # section. The actual mask returns even off that section.
+                    rest_ledger["lane8_untime_rescue_exact"] = mask["exact_rescue_when_section_matched"]
+                    rest_ledger["lane8_mask_returned"] = mask["returned_slip"] == mask["slip_true"]
+                other = {k: v for k, v in tj.items() if k != "arrival_timing"}
+                if other:
+                    motion_ledger["timing_observations"] = other
                 summary_rec = {
-                    "step_residual_count": len(step_r),
-                    "un_slips": motion_ledger.get("timing_un_slips", ()),
+                    "step_residual_count": len(step_r) if arr_t is not None else None,
+                    "un_slips": motion_ledger.get("timing_un_slips"),
                 }
-                if len(step_r) >= 2 and any(v != 0 for v in carrier.residuals):
+                if arr_t is not None and len(step_r) >= 2 and any(v != 0 for v in carrier.residuals):
                     queue.append({"kind": "unresolved_spectral_tail", "source": "ll19_step_residuals"})
                     spawned.append("unresolved_spectral_tail")
                     outcome = "LIFTED"
                 else:
-                    collapsed_nts.append({"kind": kind, "precipitated_into_NOT": "NOT_NT_UN_timing_split"})
+                    collapsed_nts.append({"kind": kind, "precipitated_into_NOT":
+                                          "NOT_NT_UN_timing_split" if arr_t is not None else ", ".join(tj)})
 
             elif kind == "byte_stream_and_codeword_un":
                 raw_b = carrier.bytes_trace if carrier.bytes_trace else b"PRCT_WHOLE"
@@ -2533,6 +2704,79 @@ class Persistence:
     REPAIRABLE = "REPAIRABLE"
     DISPLACEABLE = "DISPLACEABLE"
     INCOMPATIBLE = "INCOMPATIBLE"
+
+
+def _repeat_finding(last: Optional[Mapping[str, Any]]) -> str:
+    """Keep a failed schedule distinct from an error which has to be new."""
+    if last is None:
+        return "No clock satisfies all the requirements together."
+    groups = last["repeats"]
+    if not groups:
+        return "Under these requirements the last error must be new."
+    if not last["new_possible"]:
+        p, ids = groups[0]
+        return f"At P={p} the last error must match exactly these earlier events: {list(ids)}."
+    return "The last error can be new or repeat one group: " + ", ".join(
+        f"{list(ids)} at P={p}" for p, ids in groups) + "."
+
+
+def _timing_decision(motion: Mapping[str, Any]) -> tuple[str, str]:
+    """Report the requested comparisons separately from completion of the calculation."""
+    findings = []
+    rejected = pending = False
+    if "timing_period" in motion:
+        p, source = motion["timing_period"], motion["timing_period_source"]
+        shifts, best = motion["timing_un_turn_changes"], motion["timing_free_clock"]
+        event = (f"First turn change {shifts[0][1]:+d} at event {shifts[0][0]} (from 0)."
+                 if shifts else "No whole-turn offset.")
+        findings.append(f"P={p} ({source}). {event} Least bound here {motion['timing_minimum_jitter_bound']}.")
+        if best["period"] is None:
+            findings.append(f"The bound approaches {best['infimum']} as P tends to zero from above.")
+        else:
+            findings.append(f"With free errors the least bound is {best['infimum']} at P={best['period']}.")
+        if "timing_schedule_family" in motion:
+            bound, family = motion["timing_jitter_bound"], motion["timing_schedule_family"]
+            allowed = family["period_interval"]
+            origins = motion["timing_common_origin_interval"]
+            findings.append(f"At J={bound}, P={p} " + ("works." if origins else "fails."))
+            if allowed:
+                opening = "(" if family["lower_open"] else "["
+                findings.append(f"Possible periods {opening}{allowed[0]}, {allowed[1]}] before requiring shared errors.")
+            else:
+                findings.append(f"No positive period works from event {family['first_conflict'][0]} onward.")
+        if motion.get("timing_shared_clock", {}).get("requirements"):
+            shared = motion["timing_shared_clock"]
+            if shared["period"] is None:
+                findings.append("The shared errors preclude every positive period.")
+            else:
+                findings.append(f"Shared errors require P={shared['period']} and a bound of at least {shared['infimum']}.")
+                if shared["within_bound"] is False:
+                    findings.append("This exceeds the allowed bound.")
+                if source == "supplied" and not shared["matches_reference"]:
+                    findings.append("This conflicts with the required period.")
+        last = motion["timing_last_error"]
+        findings.append(_repeat_finding(last))
+        rejected = last is None
+    observations = motion.get("timing_observations", {})
+    ticks = observations.get("lane8_integer_ticks")
+    if ticks:
+        findings.append(f"If lane errors persist, the next ticks are {ticks['untime_next']}.")
+    epochs = ticks or observations.get("epoch_check")
+    if epochs:
+        pending = not epochs["replay_checked"]
+        rejected |= epochs["replay_rejected"] is True
+        findings.append("Epoch order unchecked. Both identifiers are needed." if pending else
+                        "Epoch order rejected." if epochs["replay_rejected"] else "Epoch identifiers increase.")
+    audit = (ticks or observations).get("mod10_audit")
+    if audit:
+        findings.append(f"Of {len(audit['lanes'])} channels, {audit['null_count']} are missing "
+                        f"and {audit['void_count']} have residue zero.")
+    if "lane8_untime" in observations:
+        findings.append(f"Returned mask {observations['lane8_untime']['returned_slip']}.")
+    if not findings:
+        findings.append("Timing results for " + ", ".join(observations) + ".")
+    status = Persistence.INCOMPATIBLE if rejected else Persistence.UNVERIFIED if pending else Persistence.CLOSED
+    return status, " ".join(findings)
 
 
 @dataclass(frozen=True)
@@ -3281,6 +3525,10 @@ class ClosureEngine:
         n_lift = exact_int(sum(1 for r in rounds_rec if r.get("outcome") == "LIFTED"), "lifted_count")
         n_irred = n_tot - n_coll - n_lift
         disc = irred[0]["exact_minimal_discriminator"] if irred else "All fibers closed at Rest fixpoint"
+        if arch == "timing_stream":
+            # Finishing a spectral calculation does not certify the clock,
+            # and a blind frequency cannot invalidate a schedule witness.
+            pers, disc = _timing_decision(motion)
         count = motion.get("cographic_fault_hypotheses") if arch == "graph_holonomy" else None
         if count is not None:
             disc = ("No repair within two faults." if count == 0 else
@@ -3680,13 +3928,18 @@ class ClosureEngine:
         res = stabilize_delayed_feedback_not_flush(**kw)
         e0 = res["initial_error"]
         ef = res["flushed_final_error"]
-        ok = bool(res["monotone_nonincreasing_abs"] and res["zero_overshoot_sign_flips"])
+        if res["converges_to_zero"]:
+            behavior = "converges to zero without overshoot"
+        else:
+            behavior = "stays constant" if res["gain"] == 0 else "grows in magnitude"
         pkt = ObservationPacket(
             whole=e0, view_for=ef, lift_aft=e0 - ef, residual_un=Fraction(0),
             carrier_kind=carrier_hint or CarrierKind.ORDERED,
-            persistence=Persistence.CLOSED if ok else Persistence.INCOMPATIBLE,
-            recomposed_exact=ok,
-            minimal_discriminator=f"Polarity-flush stabilizes delayed control ({e0} -> {ef}) with 0 overshoot vs naive peak {res['naive_peak_abs']}",
+            persistence=Persistence.CLOSED if res["converges_to_zero"] else Persistence.INCOMPATIBLE,
+            recomposed_exact=True,
+            minimal_discriminator=f"At lag {res['delay_tau']} the controlled error {behavior}. "
+                                  f"After {res['steps']} steps, {e0} -> {ef}. "
+                                  f"Peak without resets {res['naive_peak_abs']}.",
             provenance="geometry.stabilize_delayed_feedback_not_flush",
             algebra_law="additive",
             unit="error",
@@ -4405,7 +4658,8 @@ class ClosureEngine:
             return payload
         if "rows" in payload and "views" in payload:
             return {"view_join_repair": payload}
-        if "J" in payload and any(isinstance(k, str) for k in payload):
+        # Beside arrivals J is a bound. A matrix request uses a Jacobian.
+        if "J" in payload and not any(k in payload for k in _ARRIVAL_KEYS):
             return {"flat_view_stretch": payload}
         if "roots" in payload and isinstance(payload["roots"], (list, tuple)):
             return {"neighbor_gap_roots": payload["roots"]}
@@ -4475,7 +4729,7 @@ class ClosureEngine:
             if suf == ".safetensors":
                 res = cls._handle_safetensors({"safetensors_scan": payload}, carrier_hint=carrier_hint)
             elif suf == ".json":
-                return cls.run_step(json.loads(payload.read_text(encoding="utf-8")), carrier_hint=carrier_hint, modulus=modulus, target=target, threshold=threshold, domain=domain)
+                return cls.run_step(_payload_json(payload.read_text(encoding="utf-8")), carrier_hint=carrier_hint, modulus=modulus, target=target, threshold=threshold, domain=domain)
             elif suf in (".csv", ".tsv", ".jsonl"):
                 res = cls._handle_tabular_scene({"source": payload, "target_col": target if isinstance(target, str) else None}, carrier_hint=carrier_hint, target=target)
             else:
