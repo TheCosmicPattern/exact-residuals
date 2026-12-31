@@ -157,6 +157,26 @@ class IndexedResiduals(unittest.TestCase):
             with self.assertRaisesRegex(ArithmeticError, "signed differences"):
                 er.analyze_arbitrary_residuals([1,-2,3,1,-2,3])
 
+    def test_mesh_selects_calibration_after_absorption(self):
+        # The same 24 edges can leave 24 supplied weights or 25 potentials.
+        for n, supplied, length in ((1,False,2), (23,False,24), (24,False,25), (24,True,24)):
+            edges = [(0,i,F(1)) for i in range(1,n+1)]
+            graph = er.PRCTCarrier(edges=edges, residuals=[F(1)]*n if supplied else [])
+            result = er.PRCTSwissMultitool.synthesize(graph)
+            values = result["steps"][1]["kept_primary"]["values"]
+            self.assertEqual(len(values), length)
+            certs = result["cross_blade_certificates"]
+            self.assertTrue(certs["all_blades_ran_on_shared_carrier"])
+            self.assertEqual("calibrate" in result["blades_executed"], length <= 24)
+            self.assertEqual("live_cyclotomic_blind_orders" in certs, length <= 24)
+        rows = [{"a": 0, "b": 0}, {"a": 1, "b": 1}]
+        result = er.PRCTSwissMultitool.synthesize(rows)
+        self.assertIn("live_cyclotomic_blind_orders",result["cross_blade_certificates"])
+        rows = [{"a": "u", "b": "a"}, {"a": "w", "b": "d"}]
+        result = er.PRCTSwissMultitool.synthesize(rows)
+        self.assertNotIn("calibrate", result["blades_executed"])
+        self.assertNotIn("live_cyclotomic_blind_orders",result["cross_blade_certificates"])
+
     def test_cut_and_normalization(self):
         for consumer in (er.cowork_auto_pipeline, er.PRCTWhole.unfold):
             with self.assertRaisesRegex(ValueError, "empty position"):

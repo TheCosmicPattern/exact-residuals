@@ -1977,6 +1977,7 @@ class PRCTSwissMultitool:
             mp_d = moving_pin_covariant_five_family_and_falsifiers()
             detail = {
                 "not_not_and_period_six": nn_d,
+                "uses_recorded_series": live_seq_cal is not None,
                 "cyclotomic_shunts_and_blind_modes": sh_d,
                 "type_free_bilinear_hardware": hw_d,
                 "andnot_twill_and_em18": tw_d,
@@ -2115,7 +2116,7 @@ class PRCTSwissMultitool:
                 carrier.scalars.extend(ov["global_Q_relation"][:4])
         elif b_name == "calibrate":
             bm = det["cyclotomic_shunts_and_blind_modes"]["blind_mode_sieve"]
-            if bm["blind_orders"]:
+            if det["uses_recorded_series"] and bm["blind_orders"]:
                 carrier.ambiguities.append({"source": "calibrate", "blind_orders": bm["blind_orders"]})
         elif b_name == "unfreeze":
             trp = det["tropical_creases"]
@@ -2182,6 +2183,7 @@ class PRCTSwissMultitool:
         *,
         direction: str = "apposed",
         _include_details: bool = False,
+        _auto_calibrate: bool = False,
         **kwargs: Any,
     ) -> dict[str, Any]:
         """Run a zero-silo multi-blade pipeline threaded by a single exact-rational `PRCTCarrier`."""
@@ -2201,6 +2203,10 @@ class PRCTSwissMultitool:
         steps: list[dict[str, Any]] = []
         raw_details: list[dict[str, Any]] = []
         for raw_b in blades:
+            # A conservative mesh can supply vertex potentials, while a
+            # nonzero curl supplies edge values. Decide at the handoff.
+            if _auto_calibrate and raw_b == "calibrate" and not 2 <= len(carrier.residuals) <= 24:
+                continue
             step_res = cls.open_blade(raw_b, carrier, direction=direction, **kwargs)
             cls._absorb_blade_into_carrier(carrier, step_res)
             if _include_details:
@@ -2249,9 +2255,7 @@ class PRCTSwissMultitool:
             chosen: tuple[str, ...] = ("arena", "relate", "extension", "calibrate")
         elif carrier.edges:
             archetype = "graph_mesh"
-            chosen = ("mesh", "series", "flux")
-            if 2 <= len(carrier.edges) <= 24:
-                chosen += ("calibrate",)
+            chosen = ("mesh", "series", "flux", "calibrate")
         elif carrier.timing_dict is not None:
             archetype = "timing_stream"
             # A timestamp list supplies one residual per gap. Shorter
@@ -2264,7 +2268,7 @@ class PRCTSwissMultitool:
             # Arena uses the serialized input, independently of the gaps.
             if carrier.bytes_trace:
                 chosen += ("arena",)
-            if 2 <= gaps <= 24:
+            if gaps >= 2:
                 chosen += ("calibrate",)
         elif carrier.table_rows is not None:
             archetype = "relational_table"
@@ -2274,9 +2278,7 @@ class PRCTSwissMultitool:
             chosen = ("aha", "seked", "appose", "vision")
         elif len(carrier.residuals) >= 7:
             archetype = "residual_vector_long"
-            chosen = ("series", "flux", "extension")
-            if len(carrier.residuals) <= 24:
-                chosen += ("calibrate",)
+            chosen = ("series", "flux", "extension", "calibrate")
         elif len(carrier.residuals) >= 2:
             archetype = "residual_vector_short"
             chosen = ("series", "flux", "unfreeze", "calibrate")
@@ -2287,13 +2289,15 @@ class PRCTSwissMultitool:
             archetype = "byte_stream"
             chosen = ("arena", "relate", "extension", "calibrate")
 
-        ch = cls.chain(carrier, blades=chosen, direction=direction, _include_details=True, **kwargs)
+        ch = cls.chain(carrier, blades=chosen, direction=direction, _include_details=True,
+                       _auto_calibrate=payload is not None, **kwargs)
         det_by_blade = {d["blade"]: d["detail"] for d in ch["_details"]}
 
         # Assemble cross-blade consistency certificates from the live execution
         certs: dict[str, Any] = {
             "carrier_lineage_depth": len(ch["carrier_summary"]["lineage"]),
-            "all_blades_ran_on_shared_carrier": len(ch["carrier_summary"]["lineage"]) == len(chosen),
+            "all_blades_ran_on_shared_carrier": (
+                len(ch["carrier_summary"]["lineage"]) - len(carrier.lineage) == len(ch["blades_executed"])),
             "zero_silo_handoffs": ch["residual_empowered_handoffs"],
         }
         if "flux" in det_by_blade and det_by_blade["flux"].get("spectral_sturm_pade_thiele"):
@@ -2321,7 +2325,8 @@ class PRCTSwissMultitool:
             series = det_by_blade.get("series")
             if series is not None and series["sn_pressure"]["values"] != sieve["seq"]:
                 raise ArithmeticError("calibration used another residual sequence")
-            certs["live_cyclotomic_blind_orders"] = sieve["blind_orders"]
+            if cal["uses_recorded_series"]:
+                certs["live_cyclotomic_blind_orders"] = sieve["blind_orders"]
             certs["all_10_falsifiers_pass"] = bool(cal["moving_pin_five_family_falsifiers"]["all_10_falsifiers_pass"])
         if "extension" in det_by_blade:
             certs["overlapping_real_h_global_return_exact"] = bool(
