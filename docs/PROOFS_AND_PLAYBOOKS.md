@@ -831,7 +831,7 @@ In the four-camera example, two simultaneous faults exceed the single-fault guar
 ### Theorem III.10 — Square-Root-Free Jacobi Bond-Flux Chain, Sturm Three-Count Timing & Jacobi–Thiele Pole Isomorphism
 **Statement.** Given any symmetric finite atomic measure $\mu = \sum_{j=1}^M \frac{w_j}{2}(\delta_{+x_j} + \delta_{-x_j})$ ($x_1 > \dots > x_M > 0$, $w_j > 0$, $\sum w_j = 1$):
 1. The square-root-free monic orthogonal recurrence $p_{n+1}(t) = t p_n(t) - b_n p_{n-1}(t)$ ($b_n = h_n / h_{n-1}$) terminates at $p_{2M}(t) = \prod_{j=1}^M (t^2 - x_j^2)$, with bond flux $f_k(a) := a p_k(a) p_{k-1}(a) / h_{k-1}$ obeying exact site population $f_k + f_{k+1} = a^2 p_k(a)^2 / h_k$, reciprocal Stieltjes sum $\sum_{k=1}^n 1/f_k(a) = q_n^{(2)}(a)/(a p_n(a))$, and three-count timing $K(a) = z_n(a) + g_n(a) + t_n(a)$ (keeping unresolved tail $t_n$ explicit).
-2. **How many readings determine the poles?** Let $L(u)=\sum_{j=1}^M w_j/(u-x_j^2)$ with the positive weights summing to one. Then **$2M-1$ distinct pole-free values suffice**. In general $2M-2$ do not. This counts exact scalar readings with $M$ known. It includes the single-site case, where $x_1^2=u-1/L(u)$.
+2. **How many readings determine the poles?** Let $L(u)=\sum_{j=1}^M w_j/(u-x_j^2)$ with the positive weights summing to one. Given only exact scalar readings at fixed distinct arguments away from the poles, **$2M-1$ suffice** among such transforms with $M$ known. No fixed choice of $2M-2$ arguments suffices in general. For a single pole, $x_1^2=u-1/L(u)$. [Other readings from the same record](#what-if-we-already-have-the-other-readings) can remove the need to sample $L$ at all.
 
 **Proof.** The monic product over the $2M$ sites vanishes on the support and terminates the chain. In the bond identity take $1\le k<2M$ and use $a p_k=p_{k+1}+b_k p_{k-1}$. For the reciprocal sum assume the displayed denominators are nonzero. The identity $q_k^{(2)}p_{k-1}-q_{k-1}^{(2)}p_k=h_{k-1}$ telescopes after division by $a p_k p_{k-1}$. Pairing the two signs of each site gives $L(a^2)=q_{2M}^{(2)}(a)/(a p_{2M}(a))$ away from the poles and zero.
 
@@ -855,7 +855,69 @@ assert left[:2] == right[:2] == [Fraction(-5, 43), Fraction(-13, 129)]
 assert (left[2], right[2]) == (Fraction(-31, 344), Fraction(-73, 817))
 ```
 
-These are arguments of the rational function in $u$, including negative arguments. If the experiment requires positive squares, use two such arguments below every chosen pole in the construction above. The [program](../relative_perspectives/geometry.py) takes the largest six distinct nonzero magnitudes when more occur, renormalizes their counts and uses $2M+1$ samples with a further comparison. It tests a particular reconstruction and can fall back to a linear solve. The theorem requires neither the extra readings nor a guarantee that a particular pivot succeeds.
+These are arguments of the rational function in $u$. For positive square arguments choose the poles above them as in the construction. The [bridge](../relative_perspectives/geometry.py) instead chooses its sampling range from the largest magnitude. It uses $2M+1$ values for interpolation, with a linear solve if needed, and compares a further value by the Jacobi recurrence. The two calculations start from the **same** empirical atoms. They check arithmetic. They cannot detect an occurrence omitted from both.
+
+#### Recover six unknowns with three more readings
+
+Keep the six coefficients $(1,-2,3,1,-2,3)$. After a full cyclic measurement, **exchange the first two coefficients and read shifts 0, 1 and 2**. These three numbers finish the recovery. Moving every coefficient one place together adds no information.
+
+Here a reading at shift $j$ is $\sum_x r_{(x+j)\bmod n}v_x$. The same unknown vector $v$ participates throughout. The first six readings determine the three opposite sums. Indeed the three distinct rows on those sums have determinant of magnitude 38. So the remaining uncertainty is $(a,b,c,-a,-b,-c)$. On that difference the three exchanged rows give
+
+$$3(b-a),\qquad 3(a+c),\qquad 3(b-c).$$
+
+Vanishing forces $a=b=c=-a$, hence zero. Shifts three apart give opposite answers on this uncertainty. Exactly eight triples work, one choice from each of the three opposite pairs. Fewer than three scalar readings cannot remove three free dimensions. If only whole passes are available, one further pass is necessary and sufficient.
+
+```python
+from exact_residuals import PRCTWhole, rref_fraction
+
+mask = (1, -2, 3, 1, -2, 3)
+plan = PRCTWhole.unfold(mask)["unfolding_rounds"][1]["summary"]["swap_example"]
+i, j = plan["positions"]
+second = list(mask)
+second[i], second[j] = second[j], second[i]
+rows = [mask[k:] + mask[:k] for k in range(6)]
+rows += [second[k:] + second[:k] for k in plan["extra_shifts"]]
+readings = [18, 20, 4, 18, 20, 4, 21, 5, 7]
+print(rref_fraction(rows, readings)["particular"])  # 1, 2, 3, 4, 5, 6
+```
+
+**Why did position matter?** Replace the mask by $(-1,2,-3,1,2,3)$. The total is still 4. Every indexed square, both spectral weightings and the poles $9,4,1$ agree. Now the first pass has rank six. No second measurement is needed. The distinction is already in the signed steps.
+
+Write $R(z)=\sum r_jz^j$. Close the adjacent differences by appending minus their sum. At each $n$th root of unity the resulting polynomial is $(z^{-1}-1)R(z)$. Thus the differences alone determine every nonconstant frequency lost by this measurement. Only the constant mode needs the zero status of the total. Cyclic shifts multiply the response at each frequency by phases, and the plus convention reverses the frequency index. The Fourier basis is invertible, so rank is the number of nonvanishing responses. The first mask loses orders 2 and 6. The floor mask $(0,0,0,1,1,1)$ loses order 3. Their lengths agree but a remedy derived for the floor mask needs a new argument here.
+
+**Which exchanges work?** A nonzero transfer between positions separated by $k$ changes the polynomial by a nonzero multiple of $z^j(1-z^k)$. An exchange is such a transfer precisely when the entries differ. A second full pass supplies every missing frequency exactly when **no lost order divides $k$**. A lost constant survives every transfer. Changing one coefficient alone restores all lost frequencies if that intervention is available. For arbitrary permitted linear measurements restrict the new rows to the common kernel of **all** existing readings. Select a basis there to recover the vector, or stop when the requested linear functional lies in their span. A difference in the remaining kernel proves necessity.
+
+#### What if we already have the other readings?
+
+In `analyze-residuals` the roles change. Here $r$ is the observed sequence. Keep its indexed pressure $p_i=nr_i-\sum r_j$ and hide the sequence, its sum and mean. The only possible entries are $r_i=c_i+t$ with $c_i=p_i/n$ and a common unknown mean $t$. Put $V=\sum c_i^2/n$. The same record supplies weights $w_i=1+r_i^2/(V+t^2)$ when the energy is positive. At zero energy the program gives all ones.
+
+**Two indexed weights suffice whenever there are at least three distinct levels.** Take one occurrence at each of the two lowest levels $x<y$ of $c$. Each weight gives the quadratic
+
+$$(2-w_i)t^2+2c_i t+c_i^2-(w_i-1)V=0.$$
+
+If different means $t,u$ agree at a level $c$, cross-multiplication and cancellation give $(t+u)(V-c^2)+2c(V-tu)=0$. For $u=-t$ this requires $c=0$. Otherwise two distinct shared levels would have product $-V$. Yet the average of $(c_i-x)(c_i-y)$ is $V+xy>0$ because there is a higher level and none between the two. No transform sample is required.
+
+**With only two levels, neither complete report need suffice alone.** For $(1,2)$ the pressure is $(-1,1)$. The normalized spectrum also fits $(-2,-1)$. The indexed weights also fit $(-1/3,2/3)$. Only the first vector fits both reports with that pressure.
+
+Try `python3 -m exact_residuals analyze-residuals 1,2 --json`. Under `means_from_pressure_and_weights` both $1/6$ and $3/2$ survive. Move the first weight to the other position in the last calculation below, leaving out the second weight. Now the spectrum and that one weight pick out $-3/2$ instead.
+
+```python
+from fractions import Fraction as F
+from exact_residuals import indexed_residual_means
+
+p = (-1, 1)
+weights = [(0, F(7,5)), (1, F(13,5))]
+atoms = [(2, F(1,2)), (1, F(1,2))]
+print(indexed_residual_means(p, weights=weights))               # 1/6 and 3/2
+print(indexed_residual_means(p, atoms=atoms))                   # -3/2 and 3/2
+print(indexed_residual_means(p, weights=weights, atoms=atoms))  # 3/2
+```
+
+For the largest reported magnitude $X$, the mean must be $X-\max c$ or $-X-\min c$. Try both against every retained count. The bridge excludes zeros, keeps the six largest distinct magnitudes if necessary and normalizes over **retained occurrences**. Supply `truncated=True` only when smaller magnitudes were dropped. In contrast, the series Jacobi calculation uses count times magnitude squared and runs for one through six distinct nonzero magnitudes. Its $h_0=n(V+t^2)$ fixes $t^2$. One weight at any nonzero $c_i$ then fixes $t$, even if every pole was withheld. At constant nonzero input even the absolute magnitudes leave the sign free. A signed total would fix the mean immediately.
+
+For rational poles, clearing denominators of the monic polynomial gives integer leading coefficient $D$. A reduced rational root has denominator dividing $D$. The [root calculation](../relative_perspectives/_core.py) therefore uses Sturm counts on intervals $(l/D,r/D]$ of the square-free part, starting outside the Cauchy root bound. At width $1/D$ only the right endpoint can be a rational root. Test it exactly and divide the original polynomial repeatedly to obtain its multiplicity. An irrational root in the same interval supplies no extra rational candidate.
+
+The [tests](../tests/test_indexed_residuals.py) move a weight to another index, repeat it, contradict it and vary the mask through all 90 arrangements. A changed index can reverse the recovered sign. Keep the correspondence to the same vector before joining reports.
 
 ---
 
@@ -967,7 +1029,8 @@ These are arguments of the rational function in $u$, including negative argument
 1. The exact remaining defect obeys the sequential operator product
    $$I_Y - L Q^{[k]} = E_k E_{k-1} \cdots E_1 =: P.$$
 2. Exact correction follows at once for $P=0$, after repeated passes for nilpotent $P$, or by $Q^*=Q^{[k]}(I_Y-P)^{-1}$ if $I_Y-P$ is invertible. For singular $I_Y-P$, a target belongs to the range of this composite correction exactly when every dual fixed mode annihilates it. This restriction belongs to the chosen route. Taking $L=I$ and all $Q_j=0$ blocks every nonzero target on that route although $Lx=y$ has the solution $x=y$.
-3. Threading one exact-rational `PRCTCarrier` across arbitrary blade chains $C_j = \mathrm{Absorb}(B_j(C_{j-1}))$ preserves exact rational typing and lineage across all `21` blades while enforcing live edge-bound checks inside graph solves.
+
+**Which corrections concern the same input?** A `PRCTCarrier` passes results between operations. In `PRCTSwissMultitool.synthesize` compare the signed sequence used by the series, spectral and calibration calculations. The [two six-place masks](#recover-six-unknowns-with-three-more-readings) have identical poles, totals and squares in every position. Substituting one for the other would spend three readings on a vector already recoverable in one pass.
 
 **Proof.** Induct on $k$. Base case $k = 1$: $I_Y - L Q^{[1]} = E_1$. Step $k - 1 \to k$:
 $$I_Y - L Q^{[k]} = (I_Y - L Q^{[k-1]}) - L Q_k (E_{k-1} \cdots E_1) = (I_Y - L Q_k)(E_{k-1} \cdots E_1) = E_k \cdots E_1.$$
@@ -981,12 +1044,12 @@ If $I_Y-P$ is invertible then $LQ^*=(I_Y-P)(I_Y-P)^{-1}=I_Y$. Otherwise a functi
 **Statement.** For observers $S \subseteq \mathcal{O}$ and states $K \subseteq X$, define tie kernel $\mathrm{Tie}(S) := \{v \in X : \forall h \in S,\, h(v) = 0\}$ and invariant annihilator $\mathrm{Excl}(K) := \{h \in \mathcal{O} : \forall v \in K,\, h(v) = 0\}$.
 1. **Rest Closure:** $(\mathrm{Tie}, \mathrm{Excl})$ is an antitone Galois connection obeying $\mathrm{Excl} \circ \mathrm{Tie} \circ \mathrm{Excl} = \mathrm{Excl}$ and $\mathrm{Tie} \circ \mathrm{Excl} \circ \mathrm{Tie} = \mathrm{Tie}$, unifying rational conservation $(\ker A)^\perp = \mathrm{row}\, A$, the `30 -> 172` Fano Moore closure lattice + `64` discriminators, relational precipitation $\Delta E = -\Delta U$, and cyclotomic blind-mode ideals (including $d = 1$ zero-drift jitter $\Phi_1(z) = z - 1 \mid P_r(z)$).
 2. **Motion Generation:** Operational complement and boundary step do not commute (`+2` modular step, odd mirror carry-flip `-2`, remainder carry coboundary $\kappa_M - \kappa_W$), driving exact transitions and dimensional lifts.
-3. **Finite-State Fixed-Point Dispatch (`PRCTWhole.unfold`):** Given an input file path (`.json/.csv/.tsv/.jsonl`) or inline payload, the engine checks the flat Delta-Cancellation gate first and dispatches a finite-state fixed-point loop over an explicit finite catalog of residual analyzers, marking each visited residual class closed so execution terminates in $\le \text{max\_rounds}$ steps — returning either exact collapsed invariants or an explicit minimal external discriminator (handling both phantom-join and clean lossless tables cleanly).
+3. **When to stop in `PRCTWhole.unfold`.** For a residual list, read the outcome of each round. The cyclic comparison runs for lengths 2 through 24. For 25 ones the queue empties with `UNVERIFIED`. For $(1,-2,3,1,-2,3)$ the first round finds two lost orders. With `max_rounds=1` the exchange is still pending. The second round gives [three shifts that suffice](#recover-six-unknowns-with-three-more-readings).
 
 **Proof.**
 1. $K \subseteq \mathrm{Tie}(S) \iff \forall v \in K, \forall h \in S, h(v) = 0 \iff S \subseteq \mathrm{Excl}(K)$, which forces antitonicity, extensivity, and triple-composition idempotence across all four domain pairings. For zero-drift residuals ($\sum r_k = 0$), $P_r(1) = \sum r_k = 0 \iff (z - 1) \mid P_r(z)$.
 2. Proven by Theorems II.9(2), II.10(1), and II.13(1).
-3. Because the fiber-kind catalog is finite and `visited_kinds` prevents re-entry under `max_rounds`, the queue empties in finitely many steps. $\blacksquare$
+3. Each kind of question in the residual queue runs at most once and adds only finitely many entries from a finite list of kinds. Thus the loop terminates. At the round limit, `fixpoint_reached` tests whether the queue is empty. A separate dispatch to `ClosureEngine.close` reports that engine’s own convergence test. $\blacksquare$
 
 *Failing twin:* Clean lossless 6-column tables and live JSON/CSV file paths are verified directly alongside phantom-join and edge-bound failing twins. (*Verified:* `not_nt_galois_self_closure_audit`, `PRCTWhole.unfold`, `reveal_from_nots_and_nts` — Suites `60, 63`.)
 
@@ -1263,16 +1326,13 @@ Run `python3 -B -m relative_perspectives verify --lean` from the checkout. The [
 
 ```mermaid
 flowchart TD
-    IN["Any Input (File Path, JSON, CSV, Equation, Graph, Residuals, Ticks, Bytes, BF16, Wind13, SECDED, Safetensors, SNF, Causal-do, Collatz)"] --> GATE["ClosureEngine & Carrier-Bias Gate"]
-    GATE --> Q{"Open Tie Fiber Queue / next_cut Nonempty?"}
-    Q -->|Pop Fiber / next_cut| CUT["Apply Transverse Cut / Horizon Decimation / Lift (Factor E_j = I - L Q_j)"]
-    CUT -->|U -> 0| COL["COLLAPSED -> Rest Ledger (ObservationPacket + CertifiedInterval Verified)"]
-    CUT -->|Survives| LIFT["LIFT -> Higher-Space Fiber / Chained next_cut"]
-    CUT -->|Unseparable Here| IRR["IRREDUCIBLE -> Exact Minimal External Discriminator / Torsion Witness"]
-    COL --> Q
-    LIFT --> Q
-    IRR --> Q
-    Q -->|Queue Empty| FIX["Certified Fixpoint (+0 != -0, Non-Inline Curvature, 18 Safeguards & Lean 4 Invariants)"]
+    IN["Compare (1,-2,3,1,-2,3) with (-1,2,-3,1,2,3)"] --> STEP["Close the signed differences and check the total"]
+    STEP --> Q{"Which cyclic frequencies vanish?"}
+    Q -->|None in the second mask| FULL["Rank six. Recover the unknown in one pass"]
+    Q -->|Orders 2 and 6 in the first| PART["Rank three. Recover opposite sums"]
+    PART -->|Stop after one round| WAIT["Exchange still pending"]
+    PART -->|Allow an exchange| NEXT["Swap the first two coefficients and read shifts 0, 1 and 2"]
+    NEXT --> DONE["Recover all six entries"]
 ```
 
 ### The 21 Zero-Silo Blades (`PRCTSwissMultitool`)
@@ -1285,7 +1345,7 @@ flowchart TD
 | `5` | `table` | I | Multi-view roles, minimal probes, forbidden tuples & certainty | Roles, hitting sets, guarded target certainty ($I_{t,\mathrm{eq}}$) |
 | `6` | `cleave` | I | Continuous quantization + intra-bin threshold seam splitter | Lossless $\mathrm{Hol}_{(a,b)}(x) = (a(x), b(a(x)) - x)$ |
 | `7` | `views` | I | Split-view natural-join phantom detector & collider auditor | Irredundant repair views (`0` phantoms handled cleanly) |
-| `8` | `series` | III | Zero-sum $S_n$ centering, confluent jets, Schur & poles | Weights $1 + E_i/\bar{E}$, orthogonal $r_{\mathrm{ret}}$, exact poles |
+| `8` | `series` | III | [Pressure and indexed weights](#what-if-we-already-have-the-other-readings), confluent jets and Schur splits | Possible means, orthogonal $r_{\mathrm{ret}}$, poles and [cyclic rank](#recover-six-unknowns-with-three-more-readings) |
 | `9` | `mesh` | III | Rational Hodge–Helmholtz, cographic faults & edge bounds | Node potentials $\phi$, `0`-smear fault bonds, bound guard |
 | `10` | `tomography` | I/III | Exact base shear and Dirichlet carry kernel | Linear-time shear inverse, $\mathrm{tr}(T_+^{-1})=1$ for $s\ge2$ |
 | `11` | `timing` | III | [Which clocks fit?](#which-periods-remain-possible) · [Which direction?](#can-the-same-probe-recover-the-direction) | Periods, origins, next arrivals, signed turns, lag slopes, 255 active masks and delayed control |
@@ -1295,7 +1355,7 @@ flowchart TD
 | `15` | `unfreeze` | I/III | General $b^m - 1$ rings, `3:8` lag & tropical tie creases | Sub-cycle folds, lower-hull breakpoints ($U_{\mathrm{trop}} \ge 1$) |
 | `16` | `relate` | I | Confluent cyclic fixpoints & inspectable `[8,4,4]` learner | Unique arc-support fixpoint, exact count tables |
 | `17` | `vision` | III | $K \ge 4$ sightline QEC ($d_{\min} = K-1$) & radix-as-check | Exact `(X,Y,Z)`, single-eye repair, ghost collapse $2 \to 0$ |
-| `18` | `flux` | III | Square-root-free Jacobi bond-flux & Sturm 3-count timing | $f_k + f_{k+1} = a^2 P_k^2$, $K = z_n + g_n + t_n$, class twists |
+| `18` | `flux` | III | Square-root-free Jacobi bond flux and Sturm counts | $f_k + f_{k+1} = a^2 p_k(a)^2/h_k$, $K = z_n + g_n + t_n$, class twists |
 | `19` | `seked` | II | Three-modulus reciprocity, `[4,2,3]` & `CRT(8,9) = 72` | Remainder carry $\kappa_M - \kappa_W$, `72`-syndrome product code |
 | `20` | `extension` | II | `10`-class reachability, `2,048` punctures & `172` Fano lattice | Depth-2 closure, `64` discriminators, overlapping `P + Q = I` |
 | `21` | `calibrate` | IV | Double-annihilator $(\ker A)^\perp = \mathrm{row}\, A$, shunts & profiling | $N_d \in \mathbb{Z}[X]$, type-free `Eq/Im/Miss`, `10/10` falsifiers |

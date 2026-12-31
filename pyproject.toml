@@ -7,7 +7,6 @@ name = "exact-residuals"
 version = "2.2.0"
 description = "Exact integer and rational diagnostics in pure Python 3.9+ and Lean 4: catch Simpson reversals, integer torsion, BF16 rounding cliffs, and graph fault smearing without dropping remainders."
 readme = "README.md"
-authors = [{ name = "TheCosmicPattern" }]
 requires-python = ">=3.9"
 license = { text = "Apache-2.0" }
 dependencies = []

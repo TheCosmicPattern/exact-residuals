@@ -1861,6 +1861,92 @@ def sn_zero_sum_pressure(values: Sequence[Any]) -> dict[str, Any]:
     }
 
 
+def indexed_residual_means(
+    pressure: Sequence[Any], *,
+    weights: Iterable[tuple[int, Any]] = (),
+    energy: Optional[Any] = None,
+    atoms: Optional[Sequence[tuple[Any, Any]]] = None,
+    truncated: bool = False,
+) -> dict[str, Any]:
+    """Recover every rational mean compatible with the supplied observations.
+
+    All readings must concern the same vector. Give the pressure column
+    alone, (zero-based index, praat weight) pairs, optional total squared
+    energy, and/or the bridge's empirical (magnitude, frequency) pairs.
+    Set truncated only if the bridge dropped smaller nonzero magnitudes.
+    Each surviving mean t gives vector entry i as t + pressure[i]/n.
+    A missing mean list denotes the stated infinite family.
+    """
+    n = len(pressure)
+    if not n:
+        raise PRCTInputError("pressure needs at least one occurrence")
+    c = tuple(permissive_rational(p) / n for p in pressure)
+    if sum(c):
+        raise PRCTInputError("pressure must sum to zero")
+    observed = [(exact_int(i, "weight index"), permissive_rational(w)) for i, w in weights]
+    if any(i < 0 or i >= n for i, _ in observed):
+        raise PRCTInputError("weight index outside the pressure column")
+    if type(truncated) is not bool or (truncated and (atoms is None or len(atoms) != 6)):
+        raise PRCTInputError("truncation requires the six retained magnitudes")
+    variance = sum(x*x for x in c) / n
+    target = None if energy is None else permissive_rational(energy)
+    profile = None if atoms is None else sorted(
+        (permissive_rational(x), permissive_rational(w)) for x, w in atoms)
+    candidates = None
+
+    def roots(square):
+        if square < 0:
+            return set()
+        a, b = math.isqrt(square.numerator), math.isqrt(square.denominator)
+        r = Fraction(a, b)
+        return {r, -r} if r*r == square else set()
+
+    if profile is not None:
+        # Truncation keeps the largest magnitude. It must occur at an
+        # extreme of the centered values, but its sign is still unknown.
+        peak = profile[-1][0] if profile else Fraction(0)
+        candidates = {peak - max(c), -peak - min(c)}
+    elif target is not None:
+        candidates = roots(target / n - variance)
+    elif observed:
+        if not variance:
+            # At zero energy the forward convention gives 1, not 2.
+            if all(w == 2 for _, w in observed):
+                return {"domain": "nonzero_rational", "means": None}
+            candidates = {Fraction(0)}
+        else:
+            i, w = observed[0]
+            # (c_i + t)^2 = (w - 1)(variance + t^2).
+            a, b, d = 2 - w, c[i], c[i]**2 - (w-1)*variance
+            if a:
+                candidates = {(r-b)/a for r in roots(b*b-a*d)}
+            else:
+                candidates = {-d/(2*b)} if b else set()
+    if candidates is None:
+        return {"domain": "all_rational", "means": None}
+
+    def fits(t):
+        power = variance + t*t
+        if target is not None and n*power != target:
+            return False
+        # Keep every observation, including conflicting repeats at one index.
+        for i, w in observed:
+            if w != (1 + (c[i]+t)**2 / power if power else 1):
+                return False
+        if profile is not None:
+            counts = Counter(abs(x+t) for x in c if x+t)
+            if (len(counts) > 6) != truncated:
+                return False
+            kept = sorted(counts)[-6:]
+            total = sum(counts[x] for x in kept)
+            if profile != [(x, Fraction(counts[x], total)) for x in kept]:
+                return False
+        return True
+
+    means = tuple(sorted(t for t in candidates if fits(t)))
+    return {"domain": "finite" if means else "incompatible", "means": means}
+
+
 def exact_difference_routing(values: Sequence[Any]) -> dict[str, Any]:
     """Compute exact adjacent forward difference orders (`Delta^1, Delta^2, Delta^3`) and check triangle additivity.
 
@@ -2272,25 +2358,29 @@ def analyze_arbitrary_residuals(
     # Additional exact rational diagnostics:
     # 1. Overlapping real-H 7-window global lossless return & all-7-pin V18 pressure check
     overlapping_h = overlapping_real_h_window_calibration(zv) if n >= 7 else None
-    # 2. Cyclotomic blind-mode sieve on integerized residual stream (2 <= n <= 24)
-    blind_sieve = (
-        cyclotomic_shunts_and_blind_modes(m=n, base=10, seq=int_v)["blind_mode_sieve"]
-        if 2 <= n <= 24
-        else None
-    )
-    # 3. Moving-pin gauge re-anchoring invariance across all pins p -> q
-    moving_pin_ok = True
-    if n >= 2:
-        for p_idx in range(min(n, 8)):
-            d_p = [zv[i] - zv[p_idx] for i in range(n)]
-            for q_idx in range(min(n, 8)):
-                vq = zv[p_idx] + d_p[q_idx]
-                if [vq + (d_p[i] - d_p[q_idx]) for i in range(n)] != list(zv):
-                    moving_pin_ok = False
-                    break
-            if not moving_pin_ok:
-                break
-    # 4. Spectral-Sturm Jacobi bond-flux sexton on distinct positive magnitudes (1 <= M <= 6)
+    blind_sieve = None
+    if 2 <= n <= 24:
+        raw = cyclotomic_shunts_and_blind_modes(m=n, base=10, seq=int_v)
+        blind_sieve = raw["blind_mode_sieve"]
+        # D(z) = (1/z - 1) R(z) at n-th roots. Closing the differences
+        # erases the test at 1. Here the original total supplies that bit.
+        steps = diffs["delta_1"]
+        closed = (*steps, -sum(steps))
+        shared = poly_monic_gcd_q(closed, [-1] + [0]*(n-1) + [1])
+        orders = tuple(d for d in range(1, n+1) if n % d == 0 and
+                       (pressure["total"] == 0 if d == 1 else
+                        not poly_divmod_q(shared, cyclotomic_poly_z(d))[1]))
+        if orders != blind_sieve["blind_orders"]:
+            raise ArithmeticError("signed differences disagree with the cyclic mask")
+        blind_sieve["cyclic_rank"] = n - (len(shared)-1) + int(1 not in orders)
+        blind_sieve["raw_mask_equals_omega_ge_2"] = raw["raw_mask_equals_omega_ge_2"]
+    # Every change of pin factors through the same centered differences.
+    # Check the whole column against the signed steps, including later pins.
+    p = pressure["pressure"]
+    moving_pin_ok = (len(p) == n and len(diffs["delta_1"]) == n-1 and sum(p) == 0 and
+                     all(y-x == n*d for x, y, d in zip(p, p[1:], diffs["delta_1"])))
+    # Multiplicity belongs in the energy here. The bridge uses relative
+    # frequencies instead, even on exactly the same support.
     mag_counts: Counter[Fraction] = Counter(abs(v) for v in zv if v != 0)
     sturm_sexton = None
     if 1 <= len(mag_counts) <= 6:
@@ -2300,7 +2390,13 @@ def analyze_arbitrary_residuals(
         probe_eff = (mags_sorted[0] + mags_sorted[1]) / 2 if len(mags_sorted) >= 2 else (mags_sorted[0] + Fraction(1, 2))
         sturm_sexton = jacobi_bond_flux_sexton(atoms_w, probe_a=probe_eff)
 
+    # Withhold the input, its sum and mean. A second expression computed
+    # from the same data can check the return but cannot replicate a measurement.
+    origins = indexed_residual_means(p, weights=enumerate(praat_weights))
+    if origins["means"] is not None and pressure["mean"] not in origins["means"]:
+        raise ArithmeticError("indexed squared readings contradict the signed differences")
     return {
+        "means_from_pressure_and_weights": origins,
         "n": n,
         "den_lcm": den_lcm,
         "separating_modulus_lcm": sep_mod,
@@ -2320,4 +2416,4 @@ def analyze_arbitrary_residuals(
     }
 
 
-__all__ = ['PreparedScene', '_antichain', '_bit_rows_positive_horn_closure', '_minimal_transversals', 'analyze_arbitrary_residuals', 'audit_and_repair_views', 'audit_pipeline_chart_transport', 'audit_scope_continuation', 'complete_homogeneous_h_q', 'conditional_count_audit_rows', 'confluent_divided_difference_table', 'de_boor_poly_divided_difference', 'decompose_empirical_laws', 'equivalence_kernel_pairs', 'exact_difference_routing', 'invert_rational_poles_cauchy_jacobi', 'linear_code_cocircuit_nkot_census', 'load_any_dataset', 'make_cleave_pair', 'minimal_forbidden_partials_nkots', 'positive_vs_polarized_horn_closure', 'reciprocal_surface_match', 'schur_covariance_split', 'sn_zero_sum_pressure', 'wrap_lossy_cleave']
+__all__ = ['PreparedScene', '_antichain', '_bit_rows_positive_horn_closure', '_minimal_transversals', 'analyze_arbitrary_residuals', 'audit_and_repair_views', 'audit_pipeline_chart_transport', 'audit_scope_continuation', 'complete_homogeneous_h_q', 'conditional_count_audit_rows', 'confluent_divided_difference_table', 'de_boor_poly_divided_difference', 'decompose_empirical_laws', 'equivalence_kernel_pairs', 'exact_difference_routing', 'indexed_residual_means', 'invert_rational_poles_cauchy_jacobi', 'linear_code_cocircuit_nkot_census', 'load_any_dataset', 'make_cleave_pair', 'minimal_forbidden_partials_nkots', 'positive_vs_polarized_horn_closure', 'reciprocal_surface_match', 'schur_covariance_split', 'sn_zero_sum_pressure', 'wrap_lossy_cleave']

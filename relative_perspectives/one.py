@@ -193,6 +193,7 @@ from .tables import (
     decompose_empirical_laws,
     equivalence_kernel_pairs,
     exact_difference_routing,
+    indexed_residual_means,
     invert_rational_poles_cauchy_jacobi,
     linear_code_cocircuit_nkot_census,
     load_any_dataset,
@@ -310,14 +311,16 @@ _TIMING_KEYS = (*_ARRIVAL_KEYS, "shared_errors", "affected8", "expected8", "peri
 
 
 def _payload_json(text: str, *, timing: bool = False, envelope: bool = False) -> Any:
-    """Keep decimal timing literals intact before their first arithmetic use."""
+    """Keep numeric sequence and timing literals intact without retyping table cells."""
     if timing:
         return json.loads(text, parse_float=Fraction)
     data = json.loads(text)
     # A web request may contain the clock directly, or as text to be
     # inspected later. Re-parsing an already rounded number loses the tie.
     source = data.get("input") if envelope and isinstance(data, Mapping) else data
-    if isinstance(source, Mapping) and any(key in source for key in _ARRIVAL_KEYS):
+    if (isinstance(source, Mapping) and (any(key in source for key in _ARRIVAL_KEYS)
+                                         or "values" in source)
+            or isinstance(source, list) and all(type(x) in (int, float) for x in source)):
         return json.loads(text, parse_float=Fraction)
     return data
 
@@ -437,6 +440,17 @@ def _arrival_evidence(timing: Mapping[str, Any], request: Optional[Mapping[str, 
                                    work_counts=options.get("work_counts"))
 
 
+def _numeric_fields(text):
+    fields = [part.strip() for part in text.split(",")]
+    try:
+        numbers = [permissive_rational(field) for field in fields if field]
+    except PRCTInputError:
+        return None
+    if len(numbers) != len(fields):
+        raise PRCTInputError("empty position in numeric series")
+    return numbers
+
+
 def _auto_detect_cowork_mode(
     payload: Any,
     *,
@@ -503,17 +517,39 @@ def _auto_detect_cowork_mode(
             if _EXACT_RATIONAL_RE.fullmatch(s) and "/" in s:
                 return "aha", s
         if "\n" not in s and "," in s:
-            toks = [t.strip() for t in s.split(",") if t.strip()]
-            try:
-                nums = [permissive_rational(t) for t in toks]
-                if nums:
-                    return "residuals", nums
-            except PRCTInputError:
-                pass
+            nums = _numeric_fields(s)
+            if nums:
+                return "residuals", nums
         if "\n" in s or "," in s or "\t" in s:
             return "table", s
         return "stream", s.encode("utf-8")
     raise PRCTInputError(f"cannot auto-detect cowork modality for {type(payload).__name__}")
+
+
+def _joint_spectrum(vec, series, bridge=None):
+    """Compare the energy and occurrence-weighted calculations on one vector."""
+    if bridge is None:
+        bridge = spectral_sturm_pade_thiele_bridge(vec)
+    pressure = series["sn_pressure"]
+    energy = series["spectral_sturm_sexton"]
+    blind = bridge.get("cyclotomic_blind_modes")
+    if blind is not None and tuple(blind["seq"]) != tuple(map(permissive_rational, vec)):
+        raise ArithmeticError("signed mask belongs to another residual sequence")
+    # Keep the signed sum out of recovery. Only the final comparison may
+    # see the actual vector. The bridge omits zeros and may drop magnitudes.
+    joint = indexed_residual_means(
+        pressure["pressure"], weights=enumerate(series["praat_outlier_weights"]),
+        energy=energy["h0"] if energy is not None else None,
+        atoms=bridge["empirical_atoms"] if bridge["applicable"] else (),
+        truncated=bridge.get("truncated_to_top_m") is not None,
+    )
+    if (bridge["length"] != len(vec) or len(pressure["pressure"]) != len(vec)
+            or len(series["praat_outlier_weights"]) != len(vec)
+            or not any(all(t + p/len(vec) == permissive_rational(x)
+                           for p, x in zip(pressure["pressure"], vec))
+                       for t in joint["means"])):
+        raise ArithmeticError("spectral and indexed readings cannot describe this vector")
+    return {**bridge, "means_from_joint_readings": joint}
 
 
 def cowork_auto_pipeline(
@@ -563,7 +599,9 @@ def cowork_auto_pipeline(
                     resolved_payload = _payload_json(p.read_text(encoding="utf-8"))
                 elif resolved_mode == "table":
                     resolved_payload = p
-            elif resolved_mode in ("mesh", "tomography", "aha") and payload.strip().startswith(("[", "{")):
+                elif resolved_mode == "residuals":
+                    resolved_payload = _parse_num_list(payload)
+            elif resolved_mode in ("mesh", "tomography", "aha", "residuals") and payload.strip().startswith(("[", "{")):
                 resolved_payload = _payload_json(payload)
             elif resolved_mode == "residuals":
                 resolved_payload = _parse_num_list(payload)
@@ -775,7 +813,7 @@ def cowork_auto_pipeline(
         handoffs.append("analyze_arbitrary_residuals (S_n + Delta^k + overlapping real-H + blind-modes + Sturm sexton)")
         out["residual_analysis"] = res
         if res.get("spectral_sturm_sexton") is not None and 1 <= res["spectral_sturm_sexton"]["atom_count"] <= 4:
-            out["spectral_sturm_pade_thiele"] = spectral_sturm_pade_thiele_bridge(vec)
+            out["spectral_sturm_pade_thiele"] = _joint_spectrum(vec, res)
             handoffs.append("spectral_sturm_pade_thiele_bridge (Jacobi reciprocal flux == pivoted Thiele CF)")
         nodes_eff = tuple(permissive_rational(x) for x in x_nodes) if x_nodes is not None else tuple(Fraction(i) for i in range(len(vec)))
         # Cascade to confluent Cauchy-Jacobi pole recovery automatically if Delta^3 != 0 and fit holds out-of-sample
@@ -1056,16 +1094,12 @@ class PRCTCarrier:
                     pass
             # Comma-separated numeric list
             if "," in s and "=" not in s and "\n" not in s:
-                toks = [t.strip() for t in s.split(",") if t.strip()]
-                if len(toks) >= 2:
-                    try:
-                        nums = [permissive_rational(t) for t in toks]
-                        c.residuals = nums
-                        c.scalars = list(nums[:8])
-                        c.integers = [abs(v.numerator) for v in nums if v != 0][:16]
-                        return c
-                    except Exception:
-                        pass
+                nums = _numeric_fields(s)
+                if nums:
+                    c.residuals = nums
+                    c.scalars = list(nums[:8])
+                    c.integers = [abs(v.numerator) for v in nums if v != 0][:16]
+                    return c
             # Single rational/integer string
             if "=" not in s and "\n" not in s:
                 try:
@@ -1640,7 +1674,11 @@ class PRCTSwissMultitool:
                     raise PRCTInputError("timing series requires at least two recorded gaps")
                 vec_s = carrier.residuals
             elif carrier is not None:
-                vec_s = carrier.residuals if len(carrier.residuals) >= 3 else (carrier.scalars if len(carrier.scalars) >= 3 else [Fraction(-1, 28), 0, Fraction(1, 10), Fraction(1, 2), -2, Fraction(-5, 2), Fraction(7, 4)])
+                # Even two observations can determine a signed origin.
+                # A longer built-in example would silently change the sites.
+                vec_s = carrier.residuals or carrier.scalars
+                if not vec_s:
+                    raise PRCTInputError("series needs numeric observations")
             else:
                 vec_s = payload if payload is not None else [Fraction(-1, 28), 0, Fraction(1, 10), Fraction(1, 2), -2, Fraction(-5, 2), Fraction(7, 4)]
             detail = analyze_arbitrary_residuals(vec_s, x_nodes=kwargs.get("x_nodes"), rational_pq=kwargs.get("rational_pq"))
@@ -1939,6 +1977,7 @@ class PRCTSwissMultitool:
             mp_d = moving_pin_covariant_five_family_and_falsifiers()
             detail = {
                 "not_not_and_period_six": nn_d,
+                "uses_recorded_series": live_seq_cal is not None,
                 "cyclotomic_shunts_and_blind_modes": sh_d,
                 "type_free_bilinear_hardware": hw_d,
                 "andnot_twill_and_em18": tw_d,
@@ -2077,7 +2116,7 @@ class PRCTSwissMultitool:
                 carrier.scalars.extend(ov["global_Q_relation"][:4])
         elif b_name == "calibrate":
             bm = det["cyclotomic_shunts_and_blind_modes"]["blind_mode_sieve"]
-            if bm["blind_orders"]:
+            if det["uses_recorded_series"] and bm["blind_orders"]:
                 carrier.ambiguities.append({"source": "calibrate", "blind_orders": bm["blind_orders"]})
         elif b_name == "unfreeze":
             trp = det["tropical_creases"]
@@ -2144,6 +2183,7 @@ class PRCTSwissMultitool:
         *,
         direction: str = "apposed",
         _include_details: bool = False,
+        _auto_calibrate: bool = False,
         **kwargs: Any,
     ) -> dict[str, Any]:
         """Run a zero-silo multi-blade pipeline threaded by a single exact-rational `PRCTCarrier`."""
@@ -2163,6 +2203,10 @@ class PRCTSwissMultitool:
         steps: list[dict[str, Any]] = []
         raw_details: list[dict[str, Any]] = []
         for raw_b in blades:
+            # A conservative mesh can supply vertex potentials, while a
+            # nonzero curl supplies edge values. Decide at the handoff.
+            if _auto_calibrate and raw_b == "calibrate" and not 2 <= len(carrier.residuals) <= 24:
+                continue
             step_res = cls.open_blade(raw_b, carrier, direction=direction, **kwargs)
             cls._absorb_blade_into_carrier(carrier, step_res)
             if _include_details:
@@ -2224,7 +2268,7 @@ class PRCTSwissMultitool:
             # Arena uses the serialized input, independently of the gaps.
             if carrier.bytes_trace:
                 chosen += ("arena",)
-            if 2 <= gaps <= 24:
+            if gaps >= 2:
                 chosen += ("calibrate",)
         elif carrier.table_rows is not None:
             archetype = "relational_table"
@@ -2245,17 +2289,22 @@ class PRCTSwissMultitool:
             archetype = "byte_stream"
             chosen = ("arena", "relate", "extension", "calibrate")
 
-        ch = cls.chain(carrier, blades=chosen, direction=direction, _include_details=True, **kwargs)
+        ch = cls.chain(carrier, blades=chosen, direction=direction, _include_details=True,
+                       _auto_calibrate=payload is not None, **kwargs)
         det_by_blade = {d["blade"]: d["detail"] for d in ch["_details"]}
 
         # Assemble cross-blade consistency certificates from the live execution
         certs: dict[str, Any] = {
             "carrier_lineage_depth": len(ch["carrier_summary"]["lineage"]),
-            "all_blades_ran_on_shared_carrier": len(ch["carrier_summary"]["lineage"]) == len(chosen),
+            "all_blades_ran_on_shared_carrier": (
+                len(ch["carrier_summary"]["lineage"]) - len(carrier.lineage) == len(ch["blades_executed"])),
             "zero_silo_handoffs": ch["residual_empowered_handoffs"],
         }
         if "flux" in det_by_blade and det_by_blade["flux"].get("spectral_sturm_pade_thiele"):
             br = det_by_blade["flux"]["spectral_sturm_pade_thiele"]
+            series = det_by_blade["series"]
+            joint = _joint_spectrum(series["sn_pressure"]["values"], series, br)
+            certs["means_from_joint_readings"] = joint["means_from_joint_readings"]
             certs["spectral_sturm_thiele_bridge_exact"] = bool(br.get("bridge_all_exact"))
             certs["recovered_squared_spectral_poles"] = br.get("recovered_thiele_poles")
         if "seked" in det_by_blade:
@@ -2272,7 +2321,12 @@ class PRCTSwissMultitool:
                 cal["not_not_and_period_six"]["first_not_equals_row_A"]
                 and cal["not_not_and_period_six"]["second_not_returns_ker_A"]
             )
-            certs["live_cyclotomic_blind_orders"] = cal["cyclotomic_shunts_and_blind_modes"]["blind_mode_sieve"]["blind_orders"]
+            sieve = cal["cyclotomic_shunts_and_blind_modes"]["blind_mode_sieve"]
+            series = det_by_blade.get("series")
+            if series is not None and series["sn_pressure"]["values"] != sieve["seq"]:
+                raise ArithmeticError("calibration used another residual sequence")
+            if cal["uses_recorded_series"]:
+                certs["live_cyclotomic_blind_orders"] = sieve["blind_orders"]
             certs["all_10_falsifiers_pass"] = bool(cal["moving_pin_five_family_falsifiers"]["all_10_falsifiers_pass"])
         if "extension" in det_by_blade:
             certs["overlapping_real_h_global_return_exact"] = bool(
@@ -2302,18 +2356,16 @@ class PRCTSwissMultitool:
 
 
 class PRCTWhole:
-    """Self-revealing non-dual PRCT engine that unfolds ANY object solely from its own `NOT`s and `n't`s.
+    """Follow unresolved questions raised by the supplied observations.
 
-    Rather than dispatching a static preset blade list, `PRCTWhole` situates the native `(ARE, NOT, n't, UN)`
-    anatomy of `payload`, enters an explicit fixpoint loop over live unresolved `n't` fibers, lets each
-    surviving `n't` summon the exact mathematical cut/lift it requires, precipitates collapsed fibers into
-    `NOT`, proves irreducible fibers alongside their exact minimal external discriminator, and terminates
-    at a certified Rest (Galois closure) / Motion (non-commutation) fixpoint.
+    For a residual vector the signed coefficients decide whether another
+    cyclic measurement could help. Inspect each round's outcome. Even an
+    empty queue can leave a question unverified outside a solver's range.
     """
 
     @classmethod
     def _seed_open_nts(cls, carrier: PRCTCarrier) -> tuple[str, list[dict[str, Any]]]:
-        """Inspect `carrier` with zero external priors and queue every native `n't` fiber present."""
+        """Choose the first applicable input kind and seed its questions."""
         open_nts: list[dict[str, Any]] = []
 
         if isinstance(carrier.raw_input, (bytes, bytearray)):
@@ -2345,7 +2397,7 @@ class PRCTWhole:
 
     @classmethod
     def unfold(cls, payload: Any = None, *, max_rounds: int = 8) -> dict[str, Any]:
-        """Iteratively unfold `payload` from its live `n't` queue until Rest/Motion fixpoint closure."""
+        """Dispatch supported inputs, stopping at convergence or the round limit."""
         rounds_cap = positive_int(max_rounds, "max_rounds")
         if payload == "collatz" or (isinstance(payload, Mapping) and any(k in payload for k, _ in ClosureEngine._KEY_DISPATCH)):
             closed_res = ClosureEngine.close(payload, max_rounds=rounds_cap)
@@ -2424,7 +2476,8 @@ class PRCTWhole:
                 vec = list(carrier.residuals)
                 ar_d = analyze_arbitrary_residuals(vec)
                 rest_ledger["moving_pin_gauge_exact"] = bool(ar_d["moving_pin_gauge_exact"])
-                br_d = spectral_sturm_pade_thiele_bridge(vec)
+                br_d = _joint_spectrum(vec, ar_d)
+                motion_ledger["means_from_joint_readings"] = br_d["means_from_joint_readings"]
                 if br_d.get("applicable"):
                     rest_ledger["sturm_jacobi_equals_thiele_exact"] = bool(br_d["bridge_all_exact"])
                     rest_ledger["thiele_poles_recover_squared_atoms_exact"] = bool(br_d["thiele_poles_recover_squared_atoms_exact"])
@@ -2435,40 +2488,76 @@ class PRCTWhole:
                     rest_ledger["overlapping_real_h_P_plus_Q_equals_I"] = bool(
                         ar_d["overlapping_real_h"]["global_overlap_return_exact"]
                     )
-                bm = ar_d.get("cyclotomic_blind_modes")
-                blind_orders = tuple(bm["blind_orders"]) if (isinstance(bm, Mapping) and bm.get("blind_orders")) else ()
+                bm = ar_d["cyclotomic_blind_modes"]
+                orders = bm["blind_orders"] if bm is not None else None
+                motion_ledger["cyclotomic_blind_orders"] = orders
+                motion_ledger["means_from_pressure_and_weights"] = ar_d["means_from_pressure_and_weights"]
                 summary_rec = {
                     "length": len(vec),
                     "recovered_squared_poles": motion_ledger.get("recovered_squared_spectral_poles"),
-                    "blind_orders_detected": blind_orders,
+                    "truncated_to_top_m": br_d.get("truncated_to_top_m"),
+                    "blind_orders_detected": orders,
+                    "cyclic_rank": bm["cyclic_rank"] if bm is not None else None,
                 }
-                collapsed_nts.append({"kind": kind, "precipitated_into_NOT": "finite_order_2M_sturm_thiele_poles"})
-                # If the vector itself exposes a cyclotomic blind ideal, AUTOMATICALLY spawn blind-mode unblinding!
-                if blind_orders:
-                    queue.append({"kind": "cyclotomic_blind_ideal", "source": "blind_orders_detected", "orders": blind_orders})
+                if not br_d["applicable"]:
+                    result = br_d["reason"]
+                elif br_d["bridge_all_exact"]:
+                    result = ("largest_six_magnitudes" if br_d["truncated_to_top_m"]
+                              else "finite_order_2M_sturm_thiele_poles")
+                else:
+                    result = "spectral_recovery_unverified"
+                if result == "spectral_recovery_unverified":
+                    outcome = "UNVERIFIED"
+                else:
+                    collapsed_nts.append({"kind": kind, "precipitated_into_NOT": result})
+                if orders is None:
+                    outcome = "UNVERIFIED"
+                elif orders:
+                    # Carry this mask's result. A floor mask of the same
+                    # length may lose entirely different frequencies.
+                    rest_ledger["cyclotomic_raw_mask_equals_omega_ge_2"] = bm["raw_mask_equals_omega_ge_2"]
+                    queue.append({"kind": "cyclotomic_blind_ideal", "source": "blind_orders_detected",
+                                  "orders": orders, "mask": tuple(vec), "rank": bm["cyclic_rank"]})
                     spawned.append("cyclotomic_blind_ideal")
                     outcome = "LIFTED"
 
             elif kind == "cyclotomic_blind_ideal":
-                vec = list(carrier.residuals)
-                m_len = len(vec)
-                sh_d = cyclotomic_shunts_and_blind_modes(m=m_len, base=10, seq=vec)
-                orders = sh_d["blind_mode_sieve"]["blind_orders"]
-                # Demonstrate base-shear unblinding at period m_len (Eq. 74/75)
-                b_probe = 2 if math.gcd(2, m_len) > 1 else m_len
-                eq74_d = audit_floor_quotient_blind_trichotomy_eq74(m_len, b_probe)
-                rest_ledger["cyclotomic_raw_mask_equals_omega_ge_2"] = bool(sh_d["raw_mask_equals_omega_ge_2"])
-                motion_ledger["cyclotomic_blind_orders"] = orders
+                orders = nt_item["orders"]
+                mask = nt_item["mask"]
+                m_len = len(mask)
+                # Two masks on the same unknown suffice iff their common
+                # zeros at roots of unity are empty. Moving mass by k
+                # changes the mask by z^j(1-z^k), up to a nonzero factor.
+                shifts = tuple(k for k in range(1, m_len) if all(k % d for d in orders))
                 outcome = "IRREDUCIBLE_WITH_EXACT_DISCRIMINATOR"
-                summary_rec = {
-                    "m": m_len,
-                    "blind_orders": orders,
-                    "eq74_regime_at_m": eq74_d["regime"],
-                }
+                summary_rec = {"m": m_len, "blind_orders": orders,
+                               "separating_transfer_steps": shifts}
+                # Pick an available example of a two-entry exchange. Pivot
+                # columns of the transpose select only the missing readings.
+                swap = next(((j, (j+1) % m_len) for j in range(m_len)
+                             if mask[j] != mask[(j+1) % m_len]), None) if shifts else None
+                if swap:
+                    first, second = swap
+                    changed = list(mask)
+                    changed[first], changed[second] = changed[second], changed[first]
+                    rows = [tuple(q[(x+j) % m_len] for x in range(m_len))
+                            for q in (mask, changed) for j in range(m_len)]
+                    pivots = rref_fraction(list(zip(*rows)))["pivots"]
+                    extra = tuple(j-m_len for j in pivots if j >= m_len)
+                    if len(pivots) != m_len or len(extra) != m_len-nt_item["rank"]:
+                        raise ArithmeticError("exchange does not restore the missing dimensions")
+                    summary_rec["swap_example"] = {"positions": swap, "extra_shifts": extra}
                 irreducible_nts.append({
                     "kind": kind,
-                    "proven_unseparable_in_current_class": f"cyclotomic factors Phi_d(z) for d in {orders} annihilate single-pass cyclic reading",
-                    "exact_minimal_discriminator": f"sheared base pass b' = b + {m_len}*h (Eq. 75) collapsing n't(q_b) cap n't(q_b') = empty",
+                    "proven_unseparable_in_current_class": f"One cyclic convolution loses orders {orders}.",
+                    "exact_minimal_discriminator": (
+                        (f"On the same unknown, swap mask entries at {swap} and add shifts {extra}. "
+                         "This uses the fewest extra scalar readings after a full first pass."
+                         if swap else
+                         "One more full pass on the same unknown suffices if one coefficient can change. "
+                         + ("A constant mask cannot change by permutation." if shifts else
+                            "Every sum-preserving change still loses the constant component."))
+                    ),
                 })
 
             elif kind == "graph_holonomy_and_metric_bound":
@@ -3525,6 +3614,15 @@ class ClosureEngine:
         n_lift = exact_int(sum(1 for r in rounds_rec if r.get("outcome") == "LIFTED"), "lifted_count")
         n_irred = n_tot - n_coll - n_lift
         disc = irred[0]["exact_minimal_discriminator"] if irred else "All fibers closed at Rest fixpoint"
+        if arch == "residual_vector":
+            if motion.get("cyclotomic_blind_orders") is None:
+                pers, disc = Persistence.UNVERIFIED, "No cyclic test at this length."
+            elif not unfold_res["fixpoint_reached"]:
+                pers, disc = Persistence.UNVERIFIED, "Cyclic comparison pending."
+            elif rest.get("sturm_jacobi_equals_thiele_exact") is False:
+                pers, disc = Persistence.UNVERIFIED, "Spectral recovery remains unverified."
+            elif not irred:
+                disc = "The cyclic mask has full rank."
         if arch == "timing_stream":
             # Finishing a spectral calculation does not certify the clock,
             # and a blind frequency cannot invalidate a schedule witness.
@@ -3542,7 +3640,7 @@ class ClosureEngine:
             residual_un=n_irred,
             carrier_kind=ck,
             persistence=pers,
-            recomposed_exact=unfold_res["fixpoint_reached"] and count is None,
+            recomposed_exact=unfold_res["fixpoint_reached"] and count is None and pers != Persistence.UNVERIFIED,
             minimal_discriminator=disc,
             provenance=f"one.PRCTWhole.unfold ({arch})",
             algebra_law="additive",
@@ -3864,7 +3962,7 @@ class ClosureEngine:
             carrier_kind=carrier_hint or CarrierKind.ORDERED,
             persistence=Persistence.CLOSED if ok_j else Persistence.INCOMPATIBLE,
             recomposed_exact=ok_j,
-            minimal_discriminator="Square-root-free Jacobi chain + Sturm K=z+g+t recovers exact atomic spectrum",
+            minimal_discriminator="Checked the recurrence and reciprocal sum on the supplied spectrum.",
             provenance="geometry.jacobi_bond_flux_sexton",
             algebra_law="additive",
             unit="stieltjes_flux",
