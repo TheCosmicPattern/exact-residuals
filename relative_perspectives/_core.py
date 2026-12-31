@@ -81,27 +81,19 @@ def exact_rational(value: Any, label: str = "rational") -> Fraction:
     raise PRCTInputError(f"{label} requires int, Fraction, or exact 'p/q' string, got {value!r}")
 
 
-def permissive_rational(value: Any, max_den: int = 10 ** 9) -> Fraction:
-    """Convert numeric input (including decimal strings/floats from CSV) to bounded exact Fraction."""
-    if type(value) is bool:
-        raise PRCTInputError("bool is not a numeric residual")
-    if isinstance(value, Fraction):
-        return value
-    if type(value) is int:
-        return Fraction(value, 1)
-    if isinstance(value, float):
-        if not math.isfinite(value):
-            raise PRCTInputError(f"non-finite float {value!r}")
-        return Fraction(str(value)).limit_denominator(max_den)
-    if isinstance(value, str):
-        s = value.strip()
-        if _EXACT_RATIONAL_RE.fullmatch(s):
-            return _ratio_literal(s, "rational")
-        try:
-            return Fraction(s).limit_denominator(max_den)
-        except (ValueError, ZeroDivisionError) as exc:
-            raise PRCTInputError(f"cannot parse {value!r} as rational") from exc
-    raise PRCTInputError(f"unsupported rational value {value!r}")
+def permissive_rational(value: Any, max_den: Optional[int] = None) -> Fraction:
+    """Keep the supplied decimal. Floats provide only their Python spelling.
+
+    An explicit max_den requests the legacy approximation for floats and
+    decimal strings. Exact integers, ratios and Fractions keep their values.
+    """
+    q = _decimal_quantity(value, "rational")
+    if max_den is None or not isinstance(value, (str, float)):
+        return q
+    if isinstance(value, str) and _EXACT_RATIONAL_RE.fullmatch(value.strip()):
+        return q
+    return q.limit_denominator(positive_int(max_den, "max_den"))
+
 
 
 def typed_reading_key(value: Any) -> Any:
@@ -120,18 +112,20 @@ def typed_reading_key(value: Any) -> Any:
     return (type(value).__name__, value)
 
 
-def _clock_quantity(value: Any) -> Fraction:
-    """Preserve a decimal timestamp at the precision supplied by the caller."""
-    # Even a tiny difference can put an arrival on the other side of a
-    # half period. The general denominator limit would erase that decision.
+def _decimal_quantity(value: Any, label: str) -> Fraction:
+    # A denominator cap can merge two poles or move a tick onto a tie.
     if isinstance(value, (str, float)):
         if isinstance(value, str) and _EXACT_RATIONAL_RE.fullmatch(value.strip()):
-            return exact_rational(value)
+            return exact_rational(value, label)
         try:
             return Fraction(str(value).strip())
         except (ValueError, ZeroDivisionError) as exc:
-            raise PRCTInputError(f"invalid time {value!r}") from exc
-    return exact_rational(value, "time")
+            raise PRCTInputError(f"invalid {label} {value!r}") from exc
+    return exact_rational(value, label)
+
+
+def _clock_quantity(value: Any) -> Fraction:
+    return _decimal_quantity(value, "time")
 
 
 def normalize_cell_status(value: Any) -> Any:
@@ -593,8 +587,8 @@ PRCT_CROSS_FIELD_GLOSSARY: dict[str, dict[str, str]] = {
         "python_symbols": "schur_covariance_split, stationary_lyapunov_mutual_availability, rank_one_order, audit_continuous_lag_and_chiral_jitter",
     },
     "Base_Shear_and_Blind_Tread": {
-        "plain_english": "Integer-floor periodic histograms go blind along periods dividing b | m ('blind tread'), diagnosed without floating point via Q[z] polynomial GCD; shifting rate by b + m*h yields closed-form deconvolution without matrix inversion.",
-        "formula": "gcd_{Q[z]}(P_{m,b}(z), z^m-1) = 1+z+...+z^{m/b-1} when b | m;  T_+(s)^-1 = (I+J)L / (2s), tr=1",
+        "plain_english": "A second base b+m*h can recover the counts behind the floor mask floor(b*r/m) for m>1 and nonzero integral h. Both passes must use the same counts. For other masks, test which frequencies the new rows actually recover.",
+        "formula": "For 1 < b < m with b dividing m, gcd(P_{m,b}(z), z^m-1) = 1+z+...+z^(m/b-1).",
         "statistics_ml": "Poisson/periodic histogram aliasing detection + exact multi-rate deconvolution",
         "signal_control_timing": "Stroboscopic aliasing resolution via frequency-shifted sampling pass (b -> b + m*h)",
         "databases_systems_coding": "Float-free polynomial Euclidean GCD + closed-form O(m) inverse without matrix LU",
@@ -719,8 +713,8 @@ PRCT_CROSS_FIELD_GLOSSARY: dict[str, dict[str, str]] = {
         "python_symbols": "VISUAL_SPATIAL_QEC_OPERATORS, base_as_h_in_tophat, visual_spatial_qec_scene, collatz_visual_spatial_scene",
     },
     "Jacobi_Bond_Flux_Sexton_and_Sturm_Timing": {
-        "plain_english": "Reading any symmetric spectral measure through ONE zero-diagonal Jacobi chain without losing a sign or tail: bond fluxes f_k = a*p_k(a)*p_{k-1}(a)/h_{k-1} sum to the alternating Hankel quadratic form q_n, add pairwise to site populations a^2 P_k(a)^2, sum reciprocally to the Stieltjes log-derivative via the exact Wronskian, and split the total count K of atoms above probe a at every order n into K = z_n (forward flips) + g_n (site bit) + t_n (tail capacity).",
-        "formula": "f_k + f_{k+1} = a^2 P_k(a)^2;  sum_{k<=n} 1/f_k = Q_n/(a P_n);  K = z_n + g_n + t_n;  sum b_k = h_0",
+        "plain_english": "A symmetric finite spectrum gives a chain of length twice the number of distinct positive magnitudes. Its squared couplings sum to the sum of the distinct squared magnitudes. The total weight h_0 counts repetitions only if the weights do.",
+        "formula": "f_k + f_{k+1} = a^2 p_k(a)^2 / h_k. Where the reciprocals exist, sum_{k<=n} 1/f_k = q2_n(a)/(a p_n(a)).",
         "statistics_ml": "Orthogonal-polynomial spectral quadrature, Gauss-vs-unit node weight gap, & tail-mass accounting",
         "signal_control_timing": "Sturm pace-order bracketing of waveform transitions & size-one Toeplitz first-negative order k* (k*-K odd)",
         "databases_systems_coding": "Exact square-root-free Fraction monic polynomial recurrence & U62/C3C.7 lift-defect character twist",
@@ -791,13 +785,13 @@ PRCT_CROSS_FIELD_GLOSSARY: dict[str, dict[str, str]] = {
         "python_symbols": "moving_pin_covariant_five_family_and_falsifiers",
     },
     "Spectral_Sturm_Pade_Thiele_Bridge": {
-        "plain_english": "Unifies four blades (series, flux, aha, calibrate) on any rational residual vector: forming the empirical symmetric spectral measure of residual magnitudes gives a finite Jacobi chain terminating at order 2M, whose reciprocal bond-flux Stieltjes function L(a) = q_{2M}^{(2)}(a)/(a p_{2M}(a)) equals the pivoted Thiele continued fraction on 2M+1 squared probes u = a^2 and recovers the exact squared spectral magnitudes {x_1^2, ..., x_M^2} as rational Thiele poles while pairing with the cyclotomic blind-mode sieve.",
-        "formula": "L(u) = sum_{j=1}^M w_j/(u - x_j^2) = q_{2M}^{(2)}(sqrt(u))/(sqrt(u) p_{2M}(sqrt(u))) == Thiele_CF(u);  poles(Thiele) = {x_j^2}",
-        "statistics_ml": "Exact rational spectral-density pole extraction & empirical residual-spectrum cross-verification without floats",
-        "signal_control_timing": "Simultaneous continuous Sturm/Padé pole recovery and discrete periodic cyclotomic blind-mode screening",
-        "databases_systems_coding": "Float-free cross-blade consistency certificate linking moments_to_jacobi_chain, thiele_rational_aha, & blind-mode sieve",
-        "physics_applied_math": "Finite-measure Stieltjes-Jacobi-Padé isomorphism & Sturm 3-count timing K = z_n + g_n + t_n on empirical spectra",
-        "python_symbols": "spectral_sturm_pade_thiele_bridge, jacobi_bond_flux_sexton, thiele_rational_aha, cyclotomic_shunts_and_blind_modes",
+        "plain_english": "The bridge normalizes counts on up to six largest nonzero magnitudes. Its poles locate their squares. Exchanging signs can change the rank of the cyclic measurement while preserving every pole.",
+        "formula": "L(u) = sum w_j/(u - x_j^2), sum w_j = 1. With M distinct poles, 2M-1 distinct exact pole-free samples determine L.",
+        "statistics_ml": "analyze_arbitrary_residuals returns the possible means from pressure and weights. Use indexed_residual_means to try a subset or include the measured energy.",
+        "signal_control_timing": "Signed cyclic differences determine the nonconstant blind modes. The sum tests the remaining mode.",
+        "databases_systems_coding": "Keep occurrence indices when combining weights and differences.",
+        "physics_applied_math": "The Jacobi recurrence and rational interpolation check the same retained measure.",
+        "python_symbols": "spectral_sturm_pade_thiele_bridge, analyze_arbitrary_residuals, jacobi_bond_flux_sexton, thiele_rational_aha, cyclotomic_shunts_and_blind_modes",
     },
     "Seked_Carry_Coboundary_and_CRT72_Code": {
         "plain_english": "Two cross-blade exact arithmetic theorems unifying Seked/Rwy reciprocity, Base-as-H carry cocycles, binary [7,4,3], and ternary [4,2,3]: (1) taking the additive coboundary delta f(x,y) = f(x+y) - f(x) - f(y) cancels the linear term mu*C identically so (M*delta r_W - W*delta r_M)/(MW) == kappa_M(x,y) - kappa_W(x,y) in {-1, 0, +1} computes relative carries from remainders alone; (2) because gcd(8,9)=1, combining [7,4,3] and [4,2,3] yields a 72-syndrome mixed-radix perfect product code (10,368 states = 144 codewords x 72 CRT cosets) correcting a simultaneous binary bit flip AND ternary trit flip via one scalar s_72 = (9*s_2 + 64*s_3) mod 72.",
@@ -941,7 +935,7 @@ PRCT_DOMAIN_PROFILES: dict[str, dict[str, Any]] = {
         "status_labels": {
             "CLOSED": "Phase-Locked / Exact Unwrapped Recovery",
             "REPAIRABLE": "Slip / Delay-Flush Correctable",
-            "DISPLACEABLE": "Aliased Period / Single-Rate Blind (Use Sheared Pass)",
+            "DISPLACEABLE": "Ambiguous signal. Check which further measurements separate the alternatives.",
             "INCOMPATIBLE": "Aliasing / Instability Violation",
         },
         "verdict_labels": {
@@ -1166,7 +1160,7 @@ PRCT_CONCEPT_MAP: dict[str, dict[str, Any]] = {
             "plain": "Invisible change missed by a single check",
             "ml": "Zero-syndrome partner shift / exponent overflow boundary",
             "data": "Unmeasured latent confounder invisible in marginals",
-            "signal": "Stroboscopic aliasing when period divides rate (b | m)",
+            "signal": "A cyclic mask misses any frequency where its polynomial vanishes.",
             "systems": "Valid-codeword shift invisible to local checksum",
             "physics": "Pure gauge / kernel mode of forward map",
             "prct": "Kernel blind shift (UN / Φ_d | P_q)",
@@ -1179,7 +1173,7 @@ PRCT_CONCEPT_MAP: dict[str, dict[str, Any]] = {
             "plain": "Cross-checking a second view turns dropped errors into certainty",
             "ml": "Partner-LSB ECC / multi-tier exponent split rescuing truncated weights",
             "data": "Stratification / irredundant view join eliminating phantom rows",
-            "signal": "Sheared second sampling rate (b' = b + mh) unblinding signal",
+            "signal": "Choose new shifts whose rows separate the remaining signals.",
             "systems": "Alternate spanning forest / multi-route check isolating broken edge",
             "physics": "Transverse fiber intersection recovering hidden dynamics",
             "prct": "Transverse Residual Recruitment (Delta E = -Delta U)",
@@ -1572,82 +1566,59 @@ def _eval_poly_q(coeffs: Sequence[Fraction], x: Fraction) -> Fraction:
 
 
 def _rational_roots_of_monic_q(monic_coeffs: Sequence[Fraction]) -> list[tuple[Fraction, int]]:
-    """Extract all rational roots (with multiplicity) of a monic polynomial over Q without divisor hangs."""
-    cur = [Fraction(c) for c in monic_coeffs]
-    roots: list[tuple[Fraction, int]] = []
-    if len(cur) - 1 <= 0:
-        return roots
+    """Isolate every rational root on its exact denominator grid."""
+    poly = poly_trim_q(monic_coeffs)
+    if len(poly) <= 1:
+        return []
+    poly = [v / poly[-1] for v in poly]
+    # Clearing denominators gives leading coefficient D. A reduced
+    # rational root has denominator dividing D, so its grid index is integral.
+    scale = math.lcm(*(v.denominator for v in poly))
+    bound = scale + max(abs(int(scale*v)) for v in poly[:-1]) + 1
 
-    # Strip trivial zero roots first so constant term is nonzero
-    zero_mult = 0
-    while len(cur) > 1 and cur[0] == 0:
-        cur = cur[1:]
-        zero_mult += 1
-    if zero_mult > 0:
-        roots.append((Fraction(0), zero_mult))
-    if len(cur) - 1 <= 0:
-        return roots
+    def derivative(p):
+        return [j*v for j, v in enumerate(p) if j]
 
-    lcm_den = 1
-    for c in cur:
-        lcm_den = (lcm_den * c.denominator) // math.gcd(lcm_den, c.denominator)
-    int_c = [int(c * lcm_den) for c in cur]
+    # A repeated root can zero a whole remainder chain at a cut. Count
+    # distinct roots first and recover multiplicities from the original.
+    first, _ = poly_divmod_q(poly, poly_monic_gcd_q(poly, derivative(poly)))
+    chain = [first, derivative(first)]
+    while len(chain[-1]) > 1:
+        _, rem = poly_divmod_q(chain[-2], chain[-1])
+        chain.append([-x for x in rem])
 
-    def pos_divs(val: int, max_trial: int = 200_000, max_divs: int = 2048) -> list[int]:
-        """Generate positive divisors via prime factorization with safe trial-division and count budgets."""
-        n_v = abs(int(val))
-        if n_v == 0:
-            return [1]
-        facs: dict[int, int] = {}
-        d = 2
-        while d * d <= n_v and d <= max_trial:
-            if n_v % d == 0:
-                cnt = 0
-                while n_v % d == 0:
-                    n_v //= d
-                    cnt += 1
-                facs[d] = cnt
-            d += 1 if d == 2 else 2
-        if n_v > 1:
-            facs[n_v] = facs.get(n_v, 0) + 1
-        divs = [1]
-        for p_f, exp_f in facs.items():
-            new_divs: list[int] = []
-            p_pow = 1
-            for _ in range(exp_f + 1):
-                for base_d in divs:
-                    new_divs.append(base_d * p_pow)
-                    if len(new_divs) >= max_divs:
-                        return sorted(set(new_divs))
-                p_pow *= p_f
-            divs = new_divs
-        return sorted(set(divs))
+    # Positive row scalings preserve variations. Evaluate at integer k
+    # instead of repeatedly constructing the same powers of 1/D.
+    rows = []
+    for row in chain:
+        multiplier = math.lcm(*(v.denominator for v in row))
+        rows.append([int(v*multiplier) * scale**(len(row)-1-j) for j,v in enumerate(row)])
 
-    cands: set[Fraction] = set()
-    p_list = pos_divs(abs(int_c[0]))
-    q_list = pos_divs(abs(int_c[-1]))
-    for p_div in p_list:
-        for q_div in q_list:
-            cands.add(Fraction(p_div, q_div))
-            cands.add(Fraction(-p_div, q_div))
-            if len(cands) >= 8192:
-                break
-        if len(cands) >= 8192:
-            break
+    def changes(k):
+        return _sturm_sign_changes_exact([_eval_poly_q(row, k) for row in rows])
 
-    for r_cand in sorted(cands):
-        mult = 0
-        while len(cur) - 1 >= 1 and _eval_poly_q(cur, r_cand) == 0:
-            d_cur = len(cur) - 1
-            nxt = [Fraction(0)] * d_cur
-            nxt[-1] = cur[-1]
-            for k in range(d_cur - 2, -1, -1):
-                nxt[k] = cur[k + 1] + r_cand * nxt[k + 1]
-            cur = nxt
-            mult += 1
-        if mult > 0:
-            roots.append((r_cand, mult))
-    return roots
+    # V(left)-V(right) counts (left,right]. Splitting on a root keeps
+    # it exactly once. A surviving interval may contain only irrational roots.
+    stack = [(-bound, bound, changes(-bound), changes(bound))]
+    roots = []
+    while stack:
+        lo, hi, left, right = stack.pop()
+        if left == right:
+            continue
+        if hi - lo == 1:
+            x = Fraction(hi, scale)
+            multiplicity = 0
+            while len(poly) > 1 and not _eval_poly_q(poly, x):
+                poly, _ = poly_divmod_q(poly, [-x, Fraction(1)])
+                multiplicity += 1
+            if multiplicity:
+                roots.append((x, multiplicity))
+            continue
+        mid = (lo + hi) // 2
+        middle = changes(mid)
+        stack.extend(((mid, hi, middle, right), (lo, mid, left, middle)))
+    # Preserve the existing zero-first convention for consumers.
+    return sorted(roots, key=lambda pair: (pair[0] != 0, pair[0]))
 
 
 def phi_m_profile(u: int, m: int) -> tuple[int, ...]:
@@ -2056,12 +2027,11 @@ def _parse_num_list(spec: str, *, clock: bool = False) -> list[Fraction]:
         # A long inline sequence may exceed the length of a file name.
         from_file = False
     txt = p.read_text(encoding="utf-8") if from_file else spec
-    if clock:
-        # Silently dropping an empty event would renumber every later turn.
-        return [_clock_quantity(tok) for field in re.split(r"[,;]", txt)
-                for tok in (field.split() or [""])]
-    tokens = re.split(r"[\s,;]+", txt.strip()) if from_file else spec.split(",")
-    return [permissive_rational(tok) for tok in tokens if tok.strip()]
+    # A missing field would shift every subsequent observation to a
+    # different address. Whitespace alone separates tokens within a field.
+    parse = _clock_quantity if clock else permissive_rational
+    return [parse(tok) for field in re.split(r"[,;]", txt)
+            for tok in (field.split() or [""])]
 
 
 __all__ = ['DOMAIN_ALIASES', 'PRCTInputError', 'PRCTResourceLimit', 'PRCT_CONCEPT_MAP', 'PRCT_CROSS_FIELD_GLOSSARY', 'PRCT_DISAMBIGUATIONS', 'PRCT_DOMAIN_PROFILES', 'PRCT_FOUR_FACES', 'VISUAL_SPATIAL_QEC_OPERATORS', '_EXACT_RATIONAL_RE', '_cf_to_poly_pair_q', '_cyclotomic_poly_int', '_det_q', '_eval_poly_q', '_factor_int', '_factor_int_exact', '_floor_q', '_infer_scalar_value', '_int_nth_root_exact', '_is_prime_exact', '_json_safe', '_lcm_ints', '_load_json_or_inline', '_mat_eye_q', '_mat_transpose_q', '_mult_order', '_parse_kv_pins', '_parse_num_list', '_poly_divmod_int', '_poly_eval_exact', '_poly_mul_x', '_rational_roots_of_monic_q', '_sturm_sign_changes_exact', 'ascii_prct_signature', 'bareiss_det', 'cyclotomic_poly_z', 'exact_int', 'exact_rational', 'format_balance_for_domain', 'infer_domain', 'lookup_glossary', 'map_domains', 'mat_inv_q', 'mat_mul_q', 'normalize_cell_status', 'normalize_domain_name', 'permissive_rational', 'phi_m_profile', 'poly_divmod_q', 'poly_monic_gcd_q', 'poly_trim_q', 'popcount', 'positive_int', 'require', 'rref_fraction', 'translate_label', 'typed_reading_key']
