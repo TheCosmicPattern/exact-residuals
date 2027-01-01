@@ -146,5 +146,18 @@ jobs:
         run: |
           lake build
           lake exe check
+          # The build must refuse a theorem that rests on a new axiom, public or private.
+          for decl in "theorem PRCTOne.trialClaim" "private theorem PRCTOne.trialHidden"; do
+            name="${decl##* }"
+            awk -v decl="$decl" '/^open Lean in$/ {
+              print "axiom trialAssumption : True"
+              print decl " : True := trialAssumption"
+            } { print }' Main.lean > "$RUNNER_TEMP/Trial.lean"
+            if lake env lean "$RUNNER_TEMP/Trial.lean" > "$RUNNER_TEMP/trial.log" 2>&1; then
+              echo "::error::the audit accepted $name, which rests on a new axiom"
+              exit 1
+            fi
+            grep -F "unapproved dependency trialAssumption in $name" "$RUNNER_TEMP/trial.log"
+          done
           cd ..
           python3 -B -m relative_perspectives verify --lean

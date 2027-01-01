@@ -3,10 +3,15 @@ import Lean
 
 -- The named reports include the original 74. Check the actual dependencies
 -- of every theorem in this namespace, including additions outside that list.
+-- Lean compiles a `private theorem` under a name beginning with `_private`, so
+-- the test of the compiled name passes over it. Those, and any theorem a
+-- `PRCTOne` module declares outside the namespace, are checked in the second
+-- branch and counted apart, which leaves the first count as it was.
 open Lean in
 run_cmd do
   let env ← getEnv
   let mut count : Nat := 0
+  let mut hidden : Nat := 0
   let mut named : Array String := #[]
   for (name, info) in env.constants do
     if (`PRCTOne).isPrefixOf name && info.isTheorem then
@@ -16,8 +21,19 @@ run_cmd do
           throwError "unapproved dependency {ax} in {name}"
       if name.getPrefix == `PRCTOne then
         named := named.push name.toString
+    else if info.isTheorem then
+      let written := (privateToUserName? name).getD name
+      let declaredHere := match env.getModuleIdxFor? name with
+        | some idx => (`PRCTOne).isPrefixOf env.header.moduleNames[idx.toNat]!
+        | none => false
+      if (`PRCTOne).isPrefixOf written || declaredHere then
+        for ax in ← collectAxioms name do
+          unless [`propext, `Quot.sound, `Classical.choice].contains ax do
+            throwError "unapproved dependency {ax} in {written}"
+        hidden := hidden + 1
   if count < 89 then throwError "only {count} theorem declarations"
   logInfo m!"Checked dependencies of {count} PRCTOne theorems"
+  logInfo m!"Also checked {hidden} private or module-declared theorems"
   logInfo m!"Audited top-level theorems: {String.intercalate " " named.toList}"
 
 #check PRCTOne.transport_negation_iff
